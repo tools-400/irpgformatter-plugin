@@ -777,12 +777,12 @@
     </setAttribute>
     <setAttribute key="selected_workspace_bundles">
         <setEntry value="biz.isphere.adapter@default:default"/>
+        <setEntry value="biz.isphere.antcontrib@default:default"/>
         <setEntry value="biz.isphere.base@default:default"/>
         <setEntry value="biz.isphere.common.libraries@default:default"/>
         <setEntry value="biz.isphere.core@default:default"/>
         <setEntry value="biz.isphere.ide@default:default"/>
         <setEntry value="biz.isphere.rse@default:default"/>
-        <setEntry value="biz.isphere.standalone@default:default"/>
         <setEntry value="biz.isphere.tn5250j.base@default:default"/>
         <setEntry value="biz.isphere.tn5250j.core@default:default"/>
         <setEntry value="biz.isphere.tn5250j.rse@default:default"/>
