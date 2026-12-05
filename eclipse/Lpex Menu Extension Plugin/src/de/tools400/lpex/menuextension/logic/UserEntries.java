@@ -25,7 +25,7 @@ public final class UserEntries {
 
     public UserEntries() {
 
-        entries = new LinkedHashMap<LpexParameter, List<Pair>>();
+        entries = new LinkedHashMap<>();
         for (LpexParameter parameter : LpexParameter.userParameters()) {
             entries.put(parameter, new ArrayList<Pair>());
         }

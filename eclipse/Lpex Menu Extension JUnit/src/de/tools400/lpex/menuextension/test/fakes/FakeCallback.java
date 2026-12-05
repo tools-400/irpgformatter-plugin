@@ -17,8 +17,7 @@ import de.tools400.lpex.menuextension.logic.UserEntries;
 
 /**
  * Records the steps. Removes the legacy entries like
- * <code>AbstractLpexMenuExtension</code> does. Can be made to fail in one
- * step.
+ * <code>AbstractLpexMenuExtension</code> does. Can be made to fail in one step.
  */
 public class FakeCallback implements IExtensionCallback {
 

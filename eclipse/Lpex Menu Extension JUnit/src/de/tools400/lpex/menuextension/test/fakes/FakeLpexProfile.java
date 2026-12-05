@@ -21,8 +21,8 @@ import de.tools400.lpex.menuextension.logic.LpexParameter;
  */
 public class FakeLpexProfile implements ILpexProfile {
 
-    private final Map<LpexParameter, String> defaultValues = new HashMap<LpexParameter, String>();
-    private final Map<LpexParameter, String> installValues = new HashMap<LpexParameter, String>();
+    private final Map<LpexParameter, String> defaultValues = new HashMap<>();
+    private final Map<LpexParameter, String> installValues = new HashMap<>();
     private final List<String> events;
 
     private boolean available = true;

@@ -18,9 +18,9 @@ import de.tools400.lpex.menuextension.logic.ILogger;
  */
 public class FakeLogger implements ILogger {
 
-    private final List<String> errors = new ArrayList<String>();
-    private final List<String> warnings = new ArrayList<String>();
-    private final List<String> traces = new ArrayList<String>();
+    private final List<String> errors = new ArrayList<>();
+    private final List<String> warnings = new ArrayList<>();
+    private final List<String> traces = new ArrayList<>();
 
     public List<String> getErrors() {
         return errors;

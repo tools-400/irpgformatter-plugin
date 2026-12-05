@@ -37,8 +37,8 @@ public class OwnedEntriesMatcherTest {
     @Test
     public void match_ownClassPrefix() {
 
-        UserEntries entries = entries(FORMAT + " " + FORMAT_CLASS + " CMOneCompile de.taskforce.cmoneng.rse.lpexactions.CompileLPEXAction", null, null,
-            null);
+        UserEntries entries = entries(FORMAT + " " + FORMAT_CLASS + " CMOneCompile de.taskforce.cmoneng.rse.lpexactions.CompileLPEXAction", null,
+            null, null);
         OwnedEntriesMatcher matcher = new OwnedEntriesMatcher(new String[] { IRPG_PREFIX }, NONE, Collections.<String> emptyList());
 
         UserEntries owned = matcher.match(entries);
@@ -62,8 +62,8 @@ public class OwnedEntriesMatcherTest {
     public void match_prefixesDoNotOverlap() {
 
         UserEntries entries = entries(
-            "iSphere.Lpex.Comment biz.isphere.lpex.comments.lpex.action.CommentAction SprPrePrc.Edit biz.isphere.strpreprc.lpex.action.EditAction", null,
-            null, null);
+            "iSphere.Lpex.Comment biz.isphere.lpex.comments.lpex.action.CommentAction SprPrePrc.Edit biz.isphere.strpreprc.lpex.action.EditAction",
+            null, null, null);
 
         UserEntries ownedByComments = new OwnedEntriesMatcher(new String[] { "biz.isphere.lpex.comments." }, NONE, Collections.<String> emptyList())
             .match(entries);

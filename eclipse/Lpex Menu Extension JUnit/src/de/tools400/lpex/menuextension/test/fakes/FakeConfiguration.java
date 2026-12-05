@@ -35,8 +35,8 @@ public class FakeConfiguration implements IMenuExtensionConfiguration {
     private String[] classPrefixes = new String[0];
     private String[] actionIdPrefixes = new String[0];
     private UserEntries configuredEntries = new UserEntries();
-    private Set<String> enabledActionIds = new HashSet<String>();
-    private List<MenuMarkers> markers = new ArrayList<MenuMarkers>();
+    private Set<String> enabledActionIds = new HashSet<>();
+    private List<MenuMarkers> markers = new ArrayList<>();
 
     public FakeConfiguration(String markId) {
         this.name = markId;
@@ -44,8 +44,9 @@ public class FakeConfiguration implements IMenuExtensionConfiguration {
     }
 
     /**
-     * Menu extension of iRpgFormatter: action <code>iRPGFormatter.Format</code>,
-     * key action <code>c-a-S</code> from the preferences of iRpgFormatter.
+     * Menu extension of iRpgFormatter: action
+     * <code>iRPGFormatter.Format</code>, key action <code>c-a-S</code> from the
+     * preferences of iRpgFormatter.
      */
     public static FakeConfiguration iRpgFormatter() {
 
@@ -138,7 +139,7 @@ public class FakeConfiguration implements IMenuExtensionConfiguration {
     }
 
     public Set<String> getEnabledActionIds() {
-        return new HashSet<String>(enabledActionIds);
+        return new HashSet<>(enabledActionIds);
     }
 
     public MenuMarkers[] getMenuMarkers() {

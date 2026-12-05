@@ -46,13 +46,13 @@ public class FormatCompilerDirectiveRule extends AbstractCasingRule implements I
      * Directives, whose operand is a name (source member, stream file or
      * condition name), followed by an optional comment.
      */
-    private static final Set<String> NAME_OPERAND_DIRECTIVES = new HashSet<String>(Arrays.asList("COPY", "INCLUDE", "DEFINE", "UNDEFINE"));
+    private static final Set<String> NAME_OPERAND_DIRECTIVES = new HashSet<>(Arrays.asList("COPY", "INCLUDE", "DEFINE", "UNDEFINE"));
 
     /**
      * Directives, whose text is no RPG code: the heading of /title and the
      * comment behind /eject and /space.
      */
-    private static final Set<String> TEXT_DIRECTIVES = new HashSet<String>(Arrays.asList("TITLE", "EJECT", "SPACE"));
+    private static final Set<String> TEXT_DIRECTIVES = new HashSet<>(Arrays.asList("TITLE", "EJECT", "SPACE"));
 
     private final FormatParameterRule parameterRule;
 

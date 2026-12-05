@@ -49,8 +49,8 @@ public class UserEntriesStore implements IUserEntriesStore {
     }
 
     /**
-     * Replaces the remembered entries. An empty list leaves no keys behind.
-     * The node is saved only, if it has been changed.
+     * Replaces the remembered entries. An empty list leaves no keys behind. The
+     * node is saved only, if it has been changed.
      */
     public void replace(UserEntries entries) {
 

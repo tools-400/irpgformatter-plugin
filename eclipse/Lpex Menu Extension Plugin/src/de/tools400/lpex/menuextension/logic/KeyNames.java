@@ -91,7 +91,7 @@ public final class KeyNames {
             text = text.substring(0, dot);
         }
 
-        Set<Character> modifiers = new HashSet<Character>();
+        Set<Character> modifiers = new HashSet<>();
         while (text.length() > 2 && text.charAt(1) == '-' && MODIFIERS.indexOf(Character.toLowerCase(text.charAt(0))) >= 0) {
             modifiers.add(Character.valueOf(Character.toLowerCase(text.charAt(0))));
             text = text.substring(2);

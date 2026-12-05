@@ -28,7 +28,7 @@ public final class PairList {
     private final String remainder;
 
     public PairList(List<Pair> pairs, String remainder) {
-        this.pairs = Collections.unmodifiableList(new ArrayList<Pair>(pairs));
+        this.pairs = Collections.unmodifiableList(new ArrayList<>(pairs));
         this.remainder = remainder;
     }
 
@@ -41,7 +41,7 @@ public final class PairList {
      */
     public static PairList parse(String value) {
 
-        List<Pair> pairs = new ArrayList<Pair>();
+        List<Pair> pairs = new ArrayList<>();
 
         if (value == null) {
             return new PairList(pairs, null);
@@ -98,7 +98,7 @@ public final class PairList {
      */
     public PairList remove(List<Pair> removedPairs) {
 
-        List<Pair> remainingPairs = new ArrayList<Pair>();
+        List<Pair> remainingPairs = new ArrayList<>();
         for (Pair pair : pairs) {
             if (!removedPairs.contains(pair)) {
                 remainingPairs.add(pair);
@@ -114,7 +114,7 @@ public final class PairList {
      */
     public PairList append(List<Pair> addedPairs) {
 
-        List<Pair> allPairs = new ArrayList<Pair>(pairs);
+        List<Pair> allPairs = new ArrayList<>(pairs);
         allPairs.addAll(addedPairs);
 
         return new PairList(allPairs, remainder);

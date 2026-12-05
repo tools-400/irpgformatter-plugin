@@ -81,8 +81,8 @@ public class ViewExtensionTracker implements IWindowListener, IPartListener2, IW
 
         this.extender = extender;
         this.shutdownHandler = shutdownHandler;
-        this.windows = new IdentityHashMap<IWorkbenchWindow, Boolean>();
-        this.multiWindows = new IdentityHashMap<LpexMultiWindow, Boolean>();
+        this.windows = new IdentityHashMap<>();
+        this.multiWindows = new IdentityHashMap<>();
 
         this.activeWindowListener = new LpexActiveWindowListener() {
             public void activeWindowChanged(LpexWindow window) {
@@ -206,12 +206,12 @@ public class ViewExtensionTracker implements IWindowListener, IPartListener2, IW
                 removeExtensions = !PlatformUI.getWorkbench().isClosing();
                 PlatformUI.getWorkbench().removeWindowListener(this);
                 PlatformUI.getWorkbench().removeWorkbenchListener(this);
-                for (IWorkbenchWindow window : new ArrayList<IWorkbenchWindow>(windows.keySet())) {
+                for (IWorkbenchWindow window : new ArrayList<>(windows.keySet())) {
                     unhookWindow(window);
                 }
             }
 
-            for (LpexMultiWindow multiWindow : new ArrayList<LpexMultiWindow>(multiWindows.keySet())) {
+            for (LpexMultiWindow multiWindow : new ArrayList<>(multiWindows.keySet())) {
                 if (!multiWindow.isDisposed()) {
                     multiWindow.removeActiveWindowListener(activeWindowListener);
                     multiWindow.removeDisposeListener(multiWindowDisposeListener);

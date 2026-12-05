@@ -18,7 +18,7 @@ import de.tools400.lpex.menuextension.logic.IPreferencesNode;
  */
 public class FakePreferencesNode implements IPreferencesNode {
 
-    private final Map<String, String> values = new LinkedHashMap<String, String>();
+    private final Map<String, String> values = new LinkedHashMap<>();
     private int flushCount;
     private boolean failing;
 

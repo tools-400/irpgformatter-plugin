@@ -22,8 +22,8 @@ import de.tools400.lpex.menuextension.logic.PopupMenuEditor;
 import de.tools400.lpex.menuextension.model.MenuMarkers;
 
 /**
- * Unit tests for {@link PopupMenuEditor}: the popup menu text of a view and
- * the removal of menu blocks of earlier versions.
+ * Unit tests for {@link PopupMenuEditor}: the popup menu text of a view and the
+ * removal of menu blocks of earlier versions.
  */
 public class PopupMenuEditorTest {
 
@@ -62,7 +62,8 @@ public class PopupMenuEditorTest {
         String popupMenu = TestData.INSTALL_POPUP;
         int location = findStartOfSourceMenu(popupMenu);
 
-        String newPopupMenu = editor.insertBlock(popupMenu, editor.createBlock("iRPGFormatter", MENU_ACTIONS, true), location, PopupMenuEditor.BOTTOM);
+        String newPopupMenu = editor.insertBlock(popupMenu, editor.createBlock("iRPGFormatter", MENU_ACTIONS, true), location,
+            PopupMenuEditor.BOTTOM);
 
         assertTrue(newPopupMenu.contains(SOURCE_MENU + " " + BLOCK_IN_SOURCE_MENU + " separator popup.hexEditLine hexEditLine endSubmenu"));
         assertTrue(newPopupMenu.startsWith("popup.cut cut"));
@@ -147,7 +148,7 @@ public class PopupMenuEditorTest {
 
         String popupMenu = TestData.POPUP;
         String newPopupMenu = editor.insertBlock(popupMenu, BLOCK_IN_SOURCE_MENU, findStartOfSourceMenu(popupMenu), PopupMenuEditor.BOTTOM);
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         assertEquals(popupMenu, PopupMenuEditor.removeBlocks(newPopupMenu, MARKERS, warnings));
         assertTrue(warnings.isEmpty());
@@ -156,7 +157,7 @@ public class PopupMenuEditorTest {
     @Test
     public void removeBlocks_blockAtStartAndEnd() {
 
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         assertEquals("popup.cut cut", PopupMenuEditor.removeBlocks(BLOCK_AS_SUB_MENU + " popup.cut cut", MARKERS, warnings));
         assertEquals("popup.cut cut", PopupMenuEditor.removeBlocks("popup.cut cut " + BLOCK_AS_SUB_MENU, MARKERS, warnings));
@@ -168,7 +169,7 @@ public class PopupMenuEditorTest {
 
         // Version 1.0 removed only the first block (M4).
         String popupMenu = "popup.cut cut " + BLOCK_AS_SUB_MENU + " popup.copy copy " + BLOCK_IN_SOURCE_MENU + " popup.paste paste";
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         assertEquals("popup.cut cut popup.copy copy popup.paste paste", PopupMenuEditor.removeBlocks(popupMenu, MARKERS, warnings));
     }
@@ -177,7 +178,7 @@ public class PopupMenuEditorTest {
     public void removeBlocks_missingEndMarker() {
 
         String popupMenu = "popup.cut cut " + BLOCK_AS_SUB_MENU + " popup.copy copy " + START + " separator \"iFormat\" iRPGFormatter.Format";
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         String newPopupMenu = PopupMenuEditor.removeBlocks(popupMenu, MARKERS, warnings);
 
@@ -193,7 +194,7 @@ public class PopupMenuEditorTest {
         MenuMarkers legacyMarkers = new MenuMarkers("MARK-Source.Start", "MARK-Source.End");
         String popupMenu = TestData.INSTALL_POPUP.replace("popup.hexEditLine hexEditLine",
             "popup.hexEditLine hexEditLine MARK-Source.Start \"Comment\" iSphere.Lpex.Comment MARK-Source.End");
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         assertEquals(TestData.INSTALL_POPUP, PopupMenuEditor.removeBlocks(popupMenu, legacyMarkers, warnings));
         assertTrue(warnings.isEmpty());
@@ -205,7 +206,7 @@ public class PopupMenuEditorTest {
         // Markers of the STRPREPRC sub-menu of iSphere before 2019.
         MenuMarkers legacyMarkers = new MenuMarkers("beginSubmenu \"STRPREPRC\"", "endSubmenu separator ");
         String popupMenu = "beginSubmenu \"STRPREPRC\" \"Edit header\" SprPrePrc.EditHeader endSubmenu separator " + TestData.INSTALL_POPUP;
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         assertEquals(TestData.INSTALL_POPUP, PopupMenuEditor.removeBlocks(popupMenu, legacyMarkers, warnings));
         assertTrue(warnings.isEmpty());
@@ -214,7 +215,7 @@ public class PopupMenuEditorTest {
     @Test
     public void removeBlocks_noBlock() {
 
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
 
         assertEquals(TestData.POPUP, PopupMenuEditor.removeBlocks(TestData.POPUP, MARKERS, warnings));
     }
@@ -228,8 +229,8 @@ public class PopupMenuEditorTest {
     }
 
     /**
-     * Like <code>MenuExtension.findStartOfLpexSubMenu()</code> of iRpgFormatter:
-     * insert at the start of the source menu.
+     * Like <code>MenuExtension.findStartOfLpexSubMenu()</code> of
+     * iRpgFormatter: insert at the start of the source menu.
      */
     static int findStartOfSourceMenu(String popupMenu) {
 

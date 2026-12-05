@@ -61,7 +61,7 @@ public class MenuExtensionLifecycleTest {
 
     @Before
     public void setUp() {
-        events = new ArrayList<String>();
+        events = new ArrayList<>();
         profile = new FakeLpexProfile(events).withInstall(LpexParameter.POPUP, TestData.INSTALL_POPUP);
         store = new FakeUserEntriesStore(events);
         classChecker = new FakeClassChecker().withActions(FORMAT_CLASS, MY_ACTION_CLASS).withCommands(MY_COMMAND_CLASS);
@@ -129,7 +129,8 @@ public class MenuExtensionLifecycleTest {
         // disabled.
         assertFalse(current(LpexParameter.USER_ACTIONS).contains("biz.isphere"));
         assertEquals("c-a-1 CMOneCompile c-a-2 CMOneRecompile c-a-f iRPGFormatter.Format", current(LpexParameter.USER_KEY_ACTIONS));
-        assertTrue(current(LpexParameter.USER_ACTIONS).contains("RemoveColorCodesAction de.tools400.rdp.removecolorcodes.action.RemoveColorCodesAction"));
+        assertTrue(
+            current(LpexParameter.USER_ACTIONS).contains("RemoveColorCodesAction de.tools400.rdp.removecolorcodes.action.RemoveColorCodesAction"));
         assertTrue(current(LpexParameter.USER_ACTIONS).contains("CMOneCompile de.taskforce.cmoneng.rse.lpexactions.CompileLPEXAction"));
         assertEquals(TestData.USER_COMMANDS, current(LpexParameter.USER_COMMANDS));
         assertEquals(TestData.POPUP, current(LpexParameter.POPUP));
@@ -442,10 +443,8 @@ public class MenuExtensionLifecycleTest {
         assertEquals(TestData.USER_ACTIONS, current(LpexParameter.USER_ACTIONS));
         assertEquals(TestData.USER_COMMANDS, current(LpexParameter.USER_COMMANDS));
         assertEquals(TestData.POPUP, current(LpexParameter.POPUP));
-        assertEquals(
-            PairList.parse(TestData.USER_KEY_ACTIONS).remove(Arrays.asList(new Pair("c-a-f", FORMAT))).append(Arrays.asList(new Pair("c-a-f", FORMAT)))
-                .format(),
-            current(LpexParameter.USER_KEY_ACTIONS));
+        assertEquals(PairList.parse(TestData.USER_KEY_ACTIONS).remove(Arrays.asList(new Pair("c-a-f", FORMAT)))
+            .append(Arrays.asList(new Pair("c-a-f", FORMAT))).format(), current(LpexParameter.USER_KEY_ACTIONS));
     }
 
     /*
@@ -626,7 +625,7 @@ public class MenuExtensionLifecycleTest {
 
     private List<String> callbackSteps() {
 
-        List<String> steps = new ArrayList<String>();
+        List<String> steps = new ArrayList<>();
         for (String event : events) {
             if (event.startsWith("callback.")) {
                 steps.add(event);

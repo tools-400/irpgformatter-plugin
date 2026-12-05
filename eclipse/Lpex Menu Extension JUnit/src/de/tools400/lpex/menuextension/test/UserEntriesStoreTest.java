@@ -85,7 +85,8 @@ public class UserEntriesStoreTest {
 
         UserEntries entries = store.load();
 
-        assertEquals(Arrays.asList(new Pair("My.Action", "de.tools400.lpex.irpgformatter.actions.MyAction")), entries.get(LpexParameter.USER_ACTIONS));
+        assertEquals(Arrays.asList(new Pair("My.Action", "de.tools400.lpex.irpgformatter.actions.MyAction")),
+            entries.get(LpexParameter.USER_ACTIONS));
         assertEquals(Arrays.asList(new Pair("myCommand", "de.tools400.lpex.irpgformatter.commands.MyCommand")),
             entries.get(LpexParameter.USER_COMMANDS));
         assertEquals(Arrays.asList(new Pair("c-a-f", "iRPGFormatter.Format")), entries.get(LpexParameter.USER_KEY_ACTIONS));

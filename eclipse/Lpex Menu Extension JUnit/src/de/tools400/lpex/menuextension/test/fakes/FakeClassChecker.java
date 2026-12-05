@@ -19,8 +19,8 @@ import de.tools400.lpex.menuextension.logic.IClassChecker;
  */
 public class FakeClassChecker implements IClassChecker {
 
-    private final Set<String> actionClasses = new HashSet<String>();
-    private final Set<String> commandClasses = new HashSet<String>();
+    private final Set<String> actionClasses = new HashSet<>();
+    private final Set<String> commandClasses = new HashSet<>();
 
     public FakeClassChecker withActions(String... classNames) {
         actionClasses.addAll(Arrays.asList(classNames));

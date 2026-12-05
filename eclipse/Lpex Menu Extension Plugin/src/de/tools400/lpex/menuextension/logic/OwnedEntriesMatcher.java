@@ -39,7 +39,7 @@ public class OwnedEntriesMatcher {
     public OwnedEntriesMatcher(String[] classPrefixes, String[] actionIdPrefixes, Collection<String> configuredActionIds) {
         this.classPrefixes = cleanPrefixes(classPrefixes);
         this.actionIdPrefixes = cleanPrefixes(actionIdPrefixes);
-        this.configuredActionIds = new HashSet<String>(configuredActionIds);
+        this.configuredActionIds = new HashSet<>(configuredActionIds);
     }
 
     /**
@@ -49,7 +49,7 @@ public class OwnedEntriesMatcher {
     public UserEntries match(UserEntries entries) {
 
         UserEntries owned = new UserEntries();
-        Set<String> ownActionIds = new HashSet<String>(configuredActionIds);
+        Set<String> ownActionIds = new HashSet<>(configuredActionIds);
 
         for (Pair userAction : entries.get(LpexParameter.USER_ACTIONS)) {
             if (isOwnedClass(userAction.getSecond())) {
@@ -105,7 +105,7 @@ public class OwnedEntriesMatcher {
 
     private static List<String> cleanPrefixes(String[] prefixes) {
 
-        List<String> cleanPrefixes = new ArrayList<String>();
+        List<String> cleanPrefixes = new ArrayList<>();
         if (prefixes == null) {
             return cleanPrefixes;
         }

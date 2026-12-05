@@ -256,7 +256,7 @@ public class MenuExtensionLifecycle {
             return;
         }
 
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
         String newPopupMenu = popupMenu;
         for (MenuMarkers markers : configuration.getMenuMarkers()) {
             newPopupMenu = PopupMenuEditor.removeBlocks(newPopupMenu, markers, warnings);
@@ -302,9 +302,9 @@ public class MenuExtensionLifecycle {
         UserEntries currentEntries = readUserEntries();
         UserEntries configuredEntries = configuration.getConfiguredEntries();
         restoredEntries = new UserEntries();
-        List<String> skippedEntries = new ArrayList<String>();
+        List<String> skippedEntries = new ArrayList<>();
 
-        Set<String> validActionIds = new HashSet<String>(configuration.getEnabledActionIds());
+        Set<String> validActionIds = new HashSet<>(configuration.getEnabledActionIds());
 
         Set<String> actionNames = getNames(currentEntries, configuredEntries, LpexParameter.USER_ACTIONS);
         actionNames.addAll(validActionIds);
@@ -332,7 +332,7 @@ public class MenuExtensionLifecycle {
             }
         }
 
-        List<Pair> keyActions = new ArrayList<Pair>(currentEntries.get(LpexParameter.USER_KEY_ACTIONS));
+        List<Pair> keyActions = new ArrayList<>(currentEntries.get(LpexParameter.USER_KEY_ACTIONS));
         for (Pair keyAction : rememberedEntries.get(LpexParameter.USER_KEY_ACTIONS)) {
             if (!validActionIds.contains(keyAction.getSecond())) {
                 skippedEntries.add(keyAction + " (action is not defined)"); //$NON-NLS-1$
@@ -344,7 +344,7 @@ public class MenuExtensionLifecycle {
             }
         }
 
-        List<Pair> mouseActions = new ArrayList<Pair>(currentEntries.get(LpexParameter.USER_MOUSE_ACTIONS));
+        List<Pair> mouseActions = new ArrayList<>(currentEntries.get(LpexParameter.USER_MOUSE_ACTIONS));
         for (Pair mouseAction : rememberedEntries.get(LpexParameter.USER_MOUSE_ACTIONS)) {
             if (!validActionIds.contains(mouseAction.getSecond())) {
                 skippedEntries.add(mouseAction + " (action is not defined)"); //$NON-NLS-1$
@@ -415,7 +415,7 @@ public class MenuExtensionLifecycle {
 
     private Set<String> getNames(UserEntries entries1, UserEntries entries2, LpexParameter parameter) {
 
-        Set<String> names = new HashSet<String>();
+        Set<String> names = new HashSet<>();
         for (Pair pair : entries1.get(parameter)) {
             names.add(pair.getFirst());
         }

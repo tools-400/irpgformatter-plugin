@@ -171,7 +171,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
 
     protected UserAction[] parseUserActions(String actions) {
 
-        List<UserAction> actionsList = new ArrayList<UserAction>();
+        List<UserAction> actionsList = new ArrayList<>();
         for (Pair pair : PairList.parse(actions).getPairs()) {
             actionsList.add(new UserAction(pair.getFirst(), pair.getSecond()));
         }
@@ -181,7 +181,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
 
     protected UserKeyAction[] parseUserKeyActions(String actions) {
 
-        List<UserKeyAction> actionsList = new ArrayList<UserKeyAction>();
+        List<UserKeyAction> actionsList = new ArrayList<>();
         for (Pair pair : PairList.parse(actions).getPairs()) {
             actionsList.add(new UserKeyAction(pair.getFirst(), pair.getSecond()));
         }
@@ -194,7 +194,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
         String userKeyActionsString = availableAtions;
         UserKeyAction[] userKeyActions = parseUserKeyActions(userKeyActionsString);
 
-        Map<String, UserKeyAction> userKeyActionsMap = new LinkedHashMap<String, UserKeyAction>();
+        Map<String, UserKeyAction> userKeyActionsMap = new LinkedHashMap<>();
         for (UserKeyAction userKeyAction : userKeyActions) {
             userKeyActionsMap.put(userKeyAction.getActionId(), userKeyAction);
         }
@@ -327,7 +327,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
      */
     protected String[] getOwnedClassPrefixes() {
 
-        Set<String> prefixes = new LinkedHashSet<String>();
+        Set<String> prefixes = new LinkedHashSet<>();
 
         for (UserAction action : nonNull(getEnabledUserActions(), new UserAction[0])) {
             addPackagePrefix(prefixes, action.getClassName());
@@ -418,7 +418,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
             return null;
         }
 
-        List<String> warnings = new ArrayList<String>();
+        List<String> warnings = new ArrayList<>();
         String newMenu = PopupMenuEditor.removeBlocks(menu, new MenuMarkers(startMark, endMark), warnings);
 
         for (String warning : warnings) {
@@ -542,7 +542,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
 
         public Set<String> getEnabledActionIds() {
 
-            Set<String> actionIds = new HashSet<String>();
+            Set<String> actionIds = new HashSet<>();
             for (UserAction action : nonNull(getEnabledUserActions(), new UserAction[0])) {
                 if (action.getActionId() != null) {
                     actionIds.add(action.getActionId());
@@ -554,7 +554,7 @@ public abstract class AbstractLpexMenuExtension implements ILpexMenuExtension {
 
         public MenuMarkers[] getMenuMarkers() {
 
-            List<MenuMarkers> markers = new ArrayList<MenuMarkers>();
+            List<MenuMarkers> markers = new ArrayList<>();
             markers.add(new MenuMarkers(getMarkStart(), getMarkEnd()));
 
             for (MenuMarkers legacyMarkers : nonNull(getLegacyMarkers(), new MenuMarkers[0])) {

@@ -59,8 +59,8 @@ public class ViewExtender extends LpexViewAdapter {
     public ViewExtender(IViewExtension extension, ILpexProfile profile) {
         this.extension = extension;
         this.profile = profile;
-        this.views = new IdentityHashMap<LpexView, Boolean>();
-        this.reportedMessages = new HashSet<String>();
+        this.views = new IdentityHashMap<>();
+        this.reportedMessages = new HashSet<>();
     }
 
     /**
@@ -104,7 +104,7 @@ public class ViewExtender extends LpexViewAdapter {
      */
     public void detachAll(boolean removeExtensions) {
 
-        for (LpexView view : new ArrayList<LpexView>(views.keySet())) {
+        for (LpexView view : new ArrayList<>(views.keySet())) {
             try {
                 view.removeLpexViewListener(this);
                 if (removeExtensions) {

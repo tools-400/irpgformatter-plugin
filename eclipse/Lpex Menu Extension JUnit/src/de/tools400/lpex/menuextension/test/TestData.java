@@ -33,8 +33,7 @@ public final class TestData {
         + "blockShiftLeft popup.blockShiftRight blockShiftRight separator popup.filterSelection filterSelection "
         + "popup.excludeSelection excludeSelection popup.findSelection findSelection popup.blockFill blockFill "
         + "endSubmenu popup.blockUnmark blockUnmark separator popup.showAll showAll separator MARK-Source "
-        + "beginSubmenu popup.sourceMenu separator popup.hexEditLine hexEditLine endSubmenu \"Remove Color "
-        + "Codes\" RemoveColorCodesAction";
+        + "beginSubmenu popup.sourceMenu separator popup.hexEditLine hexEditLine endSubmenu \"Remove Color " + "Codes\" RemoveColorCodesAction";
 
     public static final String USER_ACTIONS = "Indent8 com.linoma.rpgtoolbox.Indent8 ConvertRPGFree com.linoma.rpgtoolbox.ConvertRPGFree Indent9 "
         + "com.linoma.rpgtoolbox.Indent9 InsertSnippet com.linoma.rpgtoolbox.snippets.InsertSnippet "
@@ -48,8 +47,7 @@ public final class TestData {
         + "biz.isphere.lpex.comments.lpex.action.ToggleCommentAction iSphere.Lpex.Comment "
         + "biz.isphere.lpex.comments.lpex.action.CommentAction RemoveColorCodesAction "
         + "de.tools400.rdp.removecolorcodes.action.RemoveColorCodesAction iSphere.Lpex.UnIndent "
-        + "biz.isphere.lpex.comments.lpex.action.UnIndentAction iSphere.Lpex.Indent "
-        + "biz.isphere.lpex.comments.lpex.action.IndentAction";
+        + "biz.isphere.lpex.comments.lpex.action.UnIndentAction iSphere.Lpex.Indent " + "biz.isphere.lpex.comments.lpex.action.IndentAction";
 
     public static final String USER_COMMANDS = "editISeriesMember com.ibm.etools.iseries.edit.commands.EditISeriesMemberCommand browseISeriesMember "
         + "com.ibm.etools.iseries.edit.commands.BrowseISeriesMemberCommand runISeriesCommand "
@@ -66,8 +64,7 @@ public final class TestData {
         + "blockLowerCase popup.blockShiftLeft blockShiftLeft popup.blockShiftRight blockShiftRight separator "
         + "popup.filterSelection filterSelection popup.excludeSelection excludeSelection popup.findSelection "
         + "findSelection popup.blockFill blockFill endSubmenu popup.blockUnmark blockUnmark separator "
-        + "popup.showAll showAll separator MARK-Source beginSubmenu popup.sourceMenu separator "
-        + "popup.hexEditLine hexEditLine endSubmenu";
+        + "popup.showAll showAll separator MARK-Source beginSubmenu popup.sourceMenu separator " + "popup.hexEditLine hexEditLine endSubmenu";
 
     private TestData() {
     }
