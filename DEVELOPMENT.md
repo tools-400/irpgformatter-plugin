@@ -232,6 +232,11 @@ The keys are also the names of the IBM settings in the file of a project and the
 is imported, gets only the IBM settings of the file (`ProfileData.getIbmSettings()`), so that the page knows, whether it
 contains any; they do not count for the check, whether the profile is complete.
 
+Exported profiles are compared with text compare tools, so that the same settings must result in the same file.
+`PreferencesProfileManager` sorts the word lists, because the ones of `Preferences` have the order of a hash table, and
+writes the XML declaration and the line breaks itself, because the output of the `Transformer` with `INDENT` differs between
+Java 8, 11 and 21, the versions of RDi 9.6, 9.8 and 9.9.
+
 ### Own settings
 
 * The keys of the preferences, the IDs of the profile settings and the IDs in `plugin.xml` are persisted. Never rename them.

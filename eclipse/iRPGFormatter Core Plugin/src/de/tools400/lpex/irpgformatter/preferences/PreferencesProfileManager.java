@@ -9,12 +9,18 @@
 package de.tools400.lpex.irpgformatter.preferences;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.ObjIntConsumer;
@@ -31,6 +37,7 @@ import javax.xml.transform.stream.StreamResult;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.helpers.DefaultHandler;
 
@@ -51,6 +58,12 @@ import de.tools400.lpex.irpgformatter.Messages;
  *   &lt;/profile&gt;
  * &lt;/profiles&gt;
  * </pre>
+ * <p>
+ * Exported files can be compared line by line with a text compare tool: the
+ * same settings always result in the same file. Each setting and each entry has
+ * its own line, the settings have a fixed order, the entries are sorted by
+ * their keys and the layout does not depend on the Java version of RDi.
+ * </p>
  */
 public final class PreferencesProfileManager {
 
@@ -69,6 +82,15 @@ public final class PreferencesProfileManager {
     private static final String ATTR_ID = "id";
     private static final String ATTR_VALUE = "value";
     private static final String ATTR_KEY = "key";
+
+    private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+    private static final String INDENTATION = "    ";
+
+    /*
+     * The order of the entries of a map setting: like the word lists of the
+     * preference page, but it keeps keys, that differ only in case.
+     */
+    private static final Comparator<String> ENTRY_KEY_ORDER = String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder());
 
     private static final String FEATURE_DISALLOW_DOCTYPE_DECL = "http://apache.org/xml/features/disallow-doctype-decl";
 
@@ -180,18 +202,52 @@ public final class PreferencesProfileManager {
 
     /**
      * Writes the document to the file with pretty-printing.
+     * <p>
+     * The XML declaration and the line breaks are not left to the transformer,
+     * because its output depends on the Java version. The transformer replaces
+     * the line feeds of the document with the line separator of the system.
+     * </p>
      */
     private static void writeDocument(Document doc, String filePath) throws Exception {
 
+        indentChildElements(doc.getDocumentElement(), "\n");
+
         TransformerFactory transformerFactory = TransformerFactory.newInstance();
         Transformer transformer = transformerFactory.newTransformer();
-        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+        transformer.setOutputProperty(OutputKeys.INDENT, "no");
         transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
-        transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "4");
+        transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
 
-        DOMSource source = new DOMSource(doc);
-        StreamResult result = new StreamResult(new File(filePath));
-        transformer.transform(source, result);
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(filePath), StandardCharsets.UTF_8)) {
+            writer.write(XML_DECLARATION);
+            writer.write(System.lineSeparator());
+            transformer.transform(new DOMSource(doc), new StreamResult(writer));
+            writer.write(System.lineSeparator());
+        }
+    }
+
+    /**
+     * Puts each child element of the given element on its own line. An element
+     * without child elements, e.g. with the text of a setting, does not change.
+     *
+     * @param parent the element, whose child elements are indented
+     * @param lineBreak the line feed and the indentation of the element
+     */
+    private static void indentChildElements(Element parent, String lineBreak) {
+
+        Document doc = parent.getOwnerDocument();
+        String childLineBreak = lineBreak + INDENTATION;
+
+        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element) {
+                parent.insertBefore(doc.createTextNode(childLineBreak), child);
+                indentChildElements((Element)child, childLineBreak);
+            }
+        }
+
+        if (parent.getLastChild() instanceof Element) {
+            parent.appendChild(doc.createTextNode(lineBreak));
+        }
     }
 
     /**
@@ -355,7 +411,9 @@ public final class PreferencesProfileManager {
         Element setting = doc.createElement(TAG_SETTING);
         setting.setAttribute(ATTR_ID, id);
         if (map != null) {
-            for (Map.Entry<String, String> e : map.entrySet()) {
+            Map<String, String> sorted = new TreeMap<>(ENTRY_KEY_ORDER);
+            sorted.putAll(map);
+            for (Map.Entry<String, String> e : sorted.entrySet()) {
                 Element entry = doc.createElement(TAG_ENTRY);
                 entry.setAttribute(ATTR_KEY, e.getKey());
                 entry.setAttribute(ATTR_VALUE, e.getValue());

@@ -223,6 +223,100 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         assertFalse(getSettingIds(export(data)).contains("customPreviewSource"));
     }
 
+    /**
+     * Exported files are compared line by line with a text compare tool. The
+     * layout must be the same with each Java version, so that the test compares
+     * the file as it is.
+     */
+    @Test
+    public void exportProfile_writesOneSettingPerLine() throws Exception {
+
+        ProfileData data = createData();
+        data.setIbmSettings(createMap(IBM_INDENT, "4"));
+        data.setSpecialWords(null);
+        data.setCustomPreviewSource("**free\n\n  dcl-s x char(10); // <&>");
+
+        List<String> expected = Arrays.asList( //
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>", //
+            "<profiles version=\"1\">", //
+            "    <profile kind=\"iRPGFormatterProfile\" name=\"iRPGFormatter\" version=\"1\">", //
+            "        <setting id=\"useConstKeyword\" value=\"true\"/>", //
+            "        <setting id=\"delimiterBeforeParameter\" value=\"true\"/>", //
+            "        <setting id=\"parameterSpacingStyle\" value=\"AFTER\"/>", //
+            "        <setting id=\"alignSubFields\" value=\"false\"/>", //
+            "        <setting id=\"breakBetweenCaseChange\" value=\"true\"/>", //
+            "        <setting id=\"breakBeforeKeyword\" value=\"true\"/>", //
+            "        <setting id=\"sortConstValueToEnd\" value=\"true\"/>", //
+            "        <setting id=\"replacePiName\" value=\"false\"/>", //
+            "        <setting id=\"removeEndProcName\" value=\"false\"/>", //
+            "        <setting id=\"unindentCompilerDirectives\" value=\"false\"/>", //
+            "        <setting id=\"maxNameLength\" value=\"33\"/>", //
+            "        <setting id=\"minNameLength\" value=\"7\"/>", //
+            "        <setting id=\"executeIrpgFormatter\" value=\"false\"/>", //
+            "        <setting id=\"formatCalculations\" value=\"IBM_FORMATTER\"/>", //
+            "        <setting id=\"formatOnSave\" value=\"true\"/>", //
+            "        <setting id=\"removeEmptyCommentLines\" value=\"true\"/>", //
+            "        <setting id=\"removeEmptyLinesBeforeDclPi\" value=\"true\"/>", //
+            "        <setting id=\"conditionParentheses\" value=\"WITHOUT_PARENTHESES\"/>", //
+            "        <setting id=\"formatOperationCodesAndBuiltInFunctions\" value=\"true\"/>", //
+            "        <setting id=\"formatSpecialWordsOfCalculations\" value=\"true\"/>", //
+            "        <setting id=\"dataTypes\">", //
+            "            <entry key=\"CHAR\" value=\"Char\"/>", //
+            "            <entry key=\"VARCHAR\" value=\"VarChar\"/>", //
+            "        </setting>", //
+            "        <setting id=\"declarationTypes\">", //
+            "            <entry key=\"DCL-S\" value=\"Dcl-S\"/>", //
+            "        </setting>", //
+            "        <setting id=\"keywords\">", //
+            "            <entry key=\"A&amp;B&lt;C&quot;\" value=\"Ä'ß\"/>", //
+            "            <entry key=\"LIKEDS\" value=\"LikeDS\"/>", //
+            "        </setting>", //
+            "        <setting id=\"specialWords\"/>", //
+            "        <setting id=\"operationCodes\">", //
+            "            <entry key=\"SETLL\" value=\"SetLL\"/>", //
+            "        </setting>", //
+            "        <setting id=\"builtInFunctions\">", //
+            "            <entry key=\"%SUBDT\" value=\"%SubDt\"/>", //
+            "        </setting>", //
+            "        <setting id=\"RPGLE.FORMATTING.length\" value=\"4\"/>", //
+            "        <setting id=\"customPreviewSource\"><![CDATA[**free", //
+            "", //
+            "  dcl-s x char(10); // <&>]]></setting>", //
+            "    </profile>", //
+            "</profiles>", //
+            "");
+
+        assertEquals(String.join(System.lineSeparator(), expected), read(export(data)));
+    }
+
+    /**
+     * The property page of a project exports the word lists of the preferences,
+     * whose order is not defined.
+     */
+    @Test
+    public void exportProfile_sortsMapEntriesByKey() throws Exception {
+
+        ProfileData data = createData();
+        data.setKeywords(createMap("LIKEDS", "LikeDS", "ALIAS", "Alias", "alias", "alias", "EXT_B", "Ext_B", "EXTA", "ExtA"));
+        String expected = read(export(data));
+
+        assertEquals(Arrays.asList("ALIAS", "alias", "EXT_B", "EXTA", "LIKEDS"), new ArrayList<>(importProfile(export(data)).getKeywords().keySet()));
+
+        data.setKeywords(createMap("EXTA", "ExtA", "alias", "alias", "EXT_B", "Ext_B", "LIKEDS", "LikeDS", "ALIAS", "Alias"));
+        assertEquals(expected, read(export(data)));
+    }
+
+    /**
+     * Importing a profile and exporting it again returns the same file.
+     */
+    @Test
+    public void exportProfile_ofImportedProfileWritesSameFile() throws Exception {
+
+        String expected = read(export(createData()));
+
+        assertEquals(expected, read(export(importProfile(export(createData())))));
+    }
+
     @Test
     public void exportAndImport_restoreAllSettings() throws Exception {
 
@@ -505,7 +599,7 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         data.setFormatSpecialWordsOfCalculations(true);
         data.setDataTypes(createMap("CHAR", "Char", "VARCHAR", "VarChar"));
         data.setDeclarationTypes(createMap("DCL-S", "Dcl-S"));
-        data.setKeywords(createMap("LIKEDS", "LikeDS", "A&B<C\"", "Ä'ß"));
+        data.setKeywords(createMap("A&B<C\"", "Ä'ß", "LIKEDS", "LikeDS"));
         data.setSpecialWords(createMap("*OMIT", "*Omit"));
         data.setOperationCodes(createMap("SETLL", "SetLL"));
         data.setBuiltInFunctions(createMap("%SUBDT", "%SubDt"));
@@ -541,6 +635,10 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         File file = new File(folder.getRoot(), "export.xml");
         PreferencesProfileManager.exportProfile(file.getPath(), data);
         return file;
+    }
+
+    private String read(File file) throws Exception {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private ProfileData importProfile(File file) throws Exception {

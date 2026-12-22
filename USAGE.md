@@ -219,6 +219,9 @@ The settings can be exported to and imported from XML files, e.g. to share a pro
 
 - **Export...** saves all settings of iRPGFormatter, the IBM settings and the custom preview source to an XML file. The IBM
   settings have the names of the RDi preferences, e.g. `RPGLE.FORMATTING.length` for **Indentation**.
+- Two exported files can be compared with a text compare tool, e.g. **Compare By Content** of Total Commander: each setting
+  and each word has its own line, the word lists are sorted, and the same settings result in the same file, whatever the
+  version of RDi is. Files of an earlier version can differ in line breaks and in the order of the word lists.
 - **Import...** loads a profile and shows its settings on the page. They are saved, when you click **Apply** or
   **Apply and Close**. Settings, that are missing in the profile, e.g. in a profile of a former version, keep their current
   values; a message tells so.
