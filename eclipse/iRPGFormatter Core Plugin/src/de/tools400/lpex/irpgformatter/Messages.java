@@ -259,6 +259,10 @@ public class Messages extends NLS {
     public static String Tooltip_IBM_Settings_SQL_Break_on_comma;
     public static String Label_IBM_Settings_SQL_Break_on_and_or;
     public static String Tooltip_IBM_Settings_SQL_Break_on_and_or;
+    public static String Label_IBM_Settings_SQL_Beyond_column_80;
+    public static String Tooltip_IBM_Settings_SQL_Beyond_column_80;
+    public static String Label_IBM_Settings_SQL_Enhanced_formatter;
+    public static String Tooltip_IBM_Settings_SQL_Enhanced_formatter;
     public static String Label_IBM_Settings_SQL_Keyword_casing;
     public static String Tooltip_IBM_Settings_SQL_Keyword_casing;
     public static String Label_IBM_Settings_SQL_Identifier_casing;

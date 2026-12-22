@@ -222,10 +222,18 @@ iRPGFormatter reads these preferences of RDi (plug-in `com.ibm.etools.iseries.ed
 | `RPGLE.FORMATTING.start`, `.end`, `.length`                                          | Formatter (`com.ibm.etools.iseries.edit.preferences.formatter.ISeriesFormatterPreferencePageRPGILE`) | Start column, end column, indentation |
 | `RPGLE.FORMATTING.select`, `.multiple`                                               | Formatter                                                                            | Indent of WHEN/OTHER, relative indentation of continued lines |
 | `SQLRPGLE.FORMATTING.base`, `.onComma`, `.onAndOr`, `SQLRPGLE.INDENT.S1_Blanks`      | Free-form SQL Formatting (`com.ibm.etools.iseries.edit.preferences.sql.ParserPreferencePageSQLRPGLEFormatting`) | Formatting, line breaks, SQL indent |
+| `SQLRPGLE.FORMATTING.column80`, `.AcsSQLFormatter`                                   | Free-form SQL Formatting                                                             | Text beyond column 80, enhanced SQL formatter: only used by RDi |
 | `SQLRPGLE.UPPERCASING.base`, `.base.value`, `.keywords`, `.identifiers`              | Free-form SQL Formatting                                                             | Automatic uppercasing                          |
 | `com.ibm.etools.iseries.edit.preferences.parser.ilerpg.enter.autoclosecontrol.autoclosecontrolvalue` | Key Behavior (`com.ibm.etools.iseries.edit.ui.preferences.ParserPreferencePageRPGILEKeyBehavior.RPGILE`) | Style of **Automatic closure of control block** = keyword casing style |
 
 The order of `SqlBreakStyle` and `SqlCasingStyle` matches the values of the IBM preferences.
+
+* `SQLRPGLE.FORMATTING.column80` has no default value in RDi, so that its text is empty until the user changes it.
+  `getIbmSettingValues()` therefore reads a boolean as a boolean: the import of a profile rejects an empty value.
+* RDi reads `SQLRPGLE.FORMATTING.AcsSQLFormatter` only once, when the first SQLRPGLE source is opened. After the preference
+  page has written the IBM settings into RDi, it calls `IBMRpgleFormatterUtils.switchSqlFormatter()`, like the page of IBM.
+* `SQLRPGLE.FORMATTING.onCase`, `SQLRPGLE.FORMATTING.comments` and `RPGLE.FORMATTING.refactoring.enabled` have only a
+  default value, but no field on the pages of RDi. They are no IBM settings of iRPGFormatter.
 
 The keys are also the names of the IBM settings in the file of a project and the IDs of the IBM settings in a profile
 (`Preferences.getIbmSettingNames()`), with the values as text as RDi stores them, e.g. `*MAX` or `EndXx`. A profile, that
@@ -335,6 +343,8 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
   `com.ibm.ibmi.sql.parser.lpg` 1.0.3 in RDi 9.6.0.12, in `com.ibm.ibmi.sql.parser` 9.8.3 and `com.ibm.ibmi.sql.parser.lpg`
   1.0.3 in RDi 9.8 and in `com.ibm.ibmi.sql.parser` 9.9.0 in RDi 9.9. The classes and methods, that `AcsSqlFormatter`
   uses, are the same in all versions (`javap`).
+* 2026-12-22: the keys of the pages **Formatter** and **Free-form SQL Formatting**, the missing default value of `column80`
+  and `LpexSQLFormatter.toggleSqlFormatterPreference()` are the same in RDi 9.6.0.12, 9.8 and 9.9 (`javap` of `edit.jar`).
 * IBM i 7.5, 2026-10-28: a continued line, that starts with `/count;`, compiles as a division (severity 00). Within a
   statement, only `/IF`, `/ELSEIF`, `/ELSE` and `/ENDIF` are taken as directives.
 * IBM i 7.5, 2026-10-28: `if(found) and x;` is rejected with RNF5048 (operation extender not valid). A parenthesis directly

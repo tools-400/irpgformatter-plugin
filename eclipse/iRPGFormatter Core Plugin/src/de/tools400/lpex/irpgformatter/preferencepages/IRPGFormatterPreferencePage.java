@@ -42,6 +42,7 @@ import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager.ProfileData;
 import de.tools400.lpex.irpgformatter.preferences.SourcePreferences;
 import de.tools400.lpex.irpgformatter.utils.ExceptionUtils;
+import de.tools400.lpex.irpgformatter.utils.IBMRpgleFormatterUtils;
 import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
 
 /**
@@ -481,6 +482,9 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
                 Messages.bind(Messages.Error_IBM_settings_not_saved_A, ExceptionUtils.getLocalizedMessage(e)));
             return false;
         }
+
+        // Unlike the other settings, RDi does not notice a change of this one.
+        IBMRpgleFormatterUtils.switchSqlFormatter(workspacePreferences.isUseEnhancedSqlFormatter());
 
         return true;
     }

@@ -8,6 +8,7 @@
 
 package de.tools400.lpex.irpgformatter.utils;
 
+import com.ibm.etools.iseries.edit.sql.LpexSQLFormatter;
 import com.ibm.etools.iseries.parsers.ISeriesEditorRPGILEParser;
 import com.ibm.lpex.alef.LpexTextEditor;
 import com.ibm.lpex.core.LpexView;
@@ -25,5 +26,17 @@ public class IBMRpgleFormatterUtils {
         com.ibm.etools.iseries.edit.ui.actions.FormatRPGSourceAction ibmFormatRPGSourceAction = new com.ibm.etools.iseries.edit.ui.actions.FormatRPGSourceAction(
             parser, editor);
         ibmFormatRPGSourceAction.run();
+    }
+
+    /**
+     * Lets RDi format embedded SQL statements with the given SQL formatter. RDi
+     * reads its preference "Use the Enhanced SQL Formatter" only once, when the
+     * first SQLRPGLE source is opened. Later its preference page switches the
+     * formatter like this method.
+     *
+     * @param enhanced - <code>true</code> for the enhanced SQL formatter
+     */
+    public static void switchSqlFormatter(boolean enhanced) {
+        LpexSQLFormatter.toggleSqlFormatterPreference(enhanced);
     }
 }

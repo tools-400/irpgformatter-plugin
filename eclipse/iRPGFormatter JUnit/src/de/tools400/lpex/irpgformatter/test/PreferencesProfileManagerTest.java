@@ -43,6 +43,7 @@ import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.preferences.CalculationFormatter;
 import de.tools400.lpex.irpgformatter.preferences.ConditionParentheses;
 import de.tools400.lpex.irpgformatter.preferences.ParameterSpacingStyle;
+import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager.ProfileData;
 
@@ -108,6 +109,22 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         assertEquals("*MAX", settings.get(IBM_END_COLUMN).getAttribute("value"));
         assertEquals("4", settings.get(IBM_INDENT).getAttribute("value"));
         assertEquals("EndXx", settings.get(IBM_KEYWORD_CASING_STYLE).getAttribute("value"));
+    }
+
+    /**
+     * Every IBM setting of RDi gets into the profile and back, also the ones,
+     * whose value RDi does not have yet.
+     */
+    @Test
+    public void importProfile_returnsAllExportedIbmSettingsOfRdi() throws Exception {
+
+        ProfileData data = createData();
+        data.setIbmSettings(Preferences.getInstance().getIbmSettingValues());
+
+        Map<String, String> imported = importProfile(export(data)).getIbmSettings();
+
+        assertEquals(Preferences.getIbmSettingNames(), new ArrayList<>(imported.keySet()));
+        assertEquals(Preferences.getInstance().getIbmSettingValues(), imported);
     }
 
     @Test

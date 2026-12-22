@@ -116,7 +116,9 @@ The preview at the bottom of the page shows the effect of the settings immediate
 
 ### IBM Settings
 
-iRPGFormatter uses some settings of RDi. They are shown read-only. The links of the group open the RDi preference pages at
+iRPGFormatter uses some settings of RDi. They are shown read-only, together with two SQL settings, that only RDi uses: so an
+[exported profile](#import--export) contains all settings of the RDi pages **Formatter** and **Free-form SQL Formatting**. The
+links of the group open the RDi preference pages at
 **Remote Systems > Remote Systems LPEX Editor > IBM i Parsers > ILE RPG**, where the settings are changed. The page of a
 project shows the IBM settings of the project, see [Project Specific Settings](#project-specific-settings).
 
@@ -131,6 +133,8 @@ project shows the IBM settings of the project, see [Project Specific Settings](#
 | **Indent**                                           | Free-form SQL Formatting | The number of blanks of each indent level of an embedded SQL statement                               |
 | **New line on comma**                                | Free-form SQL Formatting | The line break at the commas of an embedded SQL statement                                            |
 | **New line on AND/OR keywords**                      | Free-form SQL Formatting | The line break at AND and OR of an embedded SQL statement                                            |
+| **Treat text beyond column 80 as SQL code**          | Free-form SQL Formatting | Only used by RDi: format the text beyond column 80 as SQL code instead of taking it as a comment     |
+| **Use the Enhanced SQL Formatter**                   | Free-form SQL Formatting | Only used by RDi: iRPGFormatter always uses this formatter, see [Embedded SQL](#embedded-sql)        |
 | **Automatic uppercasing**                            | Free-form SQL Formatting | Change the casing of embedded SQL statements                                                         |
 | **Keywords and built-in functions**                  | Free-form SQL Formatting | The casing of the SQL keywords and built-in functions, if **Automatic uppercasing** is on            |
 | **Identifiers**                                      | Free-form SQL Formatting | The casing of the SQL identifiers, if **Automatic uppercasing** is on                                |

@@ -123,9 +123,11 @@ public final class Preferences implements RpgleSourceConstants {
     private static final boolean DEFAULT_FORMAT_ON_SAVE = false;
 
     /*
-     * The settings of IBM, that iRPGFormatter uses. Their names are the keys of
-     * the preferences of IBM, also in the file of a project and in a profile.
-     * They are persisted: never rename them.
+     * The settings of IBM, that iRPGFormatter uses, and the other settings of
+     * the same preference pages, that only RDi uses, so that a profile contains
+     * all of them. Their names are the keys of the preferences of IBM, also in
+     * the file of a project and in a profile. They are persisted: never rename
+     * them.
      */
     public static final String IBM_START_COLUMN = "RPGLE.FORMATTING.start";
     public static final String IBM_END_COLUMN = "RPGLE.FORMATTING.end";
@@ -136,6 +138,10 @@ public final class Preferences implements RpgleSourceConstants {
     public static final String IBM_SQL_INDENT = "SQLRPGLE.INDENT.S1_Blanks";
     public static final String IBM_SQL_BREAK_ON_COMMA = "SQLRPGLE.FORMATTING.onComma";
     public static final String IBM_SQL_BREAK_ON_AND_OR = "SQLRPGLE.FORMATTING.onAndOr";
+    /** Only RDi uses it. It has no default value in RDi. */
+    public static final String IBM_SQL_COLUMN_80 = "SQLRPGLE.FORMATTING.column80";
+    /** Only RDi uses it: iRPGFormatter always uses the enhanced formatter. */
+    public static final String IBM_SQL_ENHANCED_FORMATTER = "SQLRPGLE.FORMATTING.AcsSQLFormatter";
     public static final String IBM_SQL_UPPERCASING = "SQLRPGLE.UPPERCASING.base";
     public static final String IBM_SQL_CASING_STYLE = "SQLRPGLE.UPPERCASING.base.value";
     public static final String IBM_SQL_KEYWORD_CASING = "SQLRPGLE.UPPERCASING.keywords";
@@ -150,12 +156,13 @@ public final class Preferences implements RpgleSourceConstants {
         .unmodifiableList(Arrays.asList("ENDXX", "EndXx", "Endxx", "endXx", "endxx"));
 
     /**
-     * The settings of IBM, that iRPGFormatter uses, in the order of the group
-     * <i>IBM Settings</i> of the preference page.
+     * The settings of IBM in the order of the group <i>IBM Settings</i> of the
+     * preference page.
      */
-    private static final List<String> IBM_SETTINGS = Collections.unmodifiableList(Arrays.asList(IBM_START_COLUMN, IBM_END_COLUMN, IBM_INDENT,
-        IBM_SELECT_INDENT, IBM_PRESERVE_RELATIVE_INDENT, IBM_SQL_FORMATTING, IBM_SQL_INDENT, IBM_SQL_BREAK_ON_COMMA, IBM_SQL_BREAK_ON_AND_OR,
-        IBM_SQL_UPPERCASING, IBM_SQL_CASING_STYLE, IBM_SQL_KEYWORD_CASING, IBM_SQL_IDENTIFIER_CASING, IBM_KEYWORD_CASING_STYLE));
+    private static final List<String> IBM_SETTINGS = Collections
+        .unmodifiableList(Arrays.asList(IBM_START_COLUMN, IBM_END_COLUMN, IBM_INDENT, IBM_SELECT_INDENT, IBM_PRESERVE_RELATIVE_INDENT,
+            IBM_SQL_FORMATTING, IBM_SQL_INDENT, IBM_SQL_BREAK_ON_COMMA, IBM_SQL_BREAK_ON_AND_OR, IBM_SQL_COLUMN_80, IBM_SQL_ENHANCED_FORMATTER,
+            IBM_SQL_UPPERCASING, IBM_SQL_CASING_STYLE, IBM_SQL_KEYWORD_CASING, IBM_SQL_IDENTIFIER_CASING, IBM_KEYWORD_CASING_STYLE));
 
     /**
      * The settings, that a project can have of its own: the settings of the
@@ -186,8 +193,8 @@ public final class Preferences implements RpgleSourceConstants {
      * The IBM settings, whose values are <code>true</code> or
      * <code>false</code>
      */
-    private static final List<String> IBM_BOOLEAN_SETTINGS = Collections
-        .unmodifiableList(Arrays.asList(IBM_PRESERVE_RELATIVE_INDENT, IBM_SQL_FORMATTING, IBM_SQL_UPPERCASING));
+    private static final List<String> IBM_BOOLEAN_SETTINGS = Collections.unmodifiableList(
+        Arrays.asList(IBM_PRESERVE_RELATIVE_INDENT, IBM_SQL_FORMATTING, IBM_SQL_COLUMN_80, IBM_SQL_ENHANCED_FORMATTER, IBM_SQL_UPPERCASING));
 
     /**
      * <code>true</code> for the preferences of a project. They return the word
@@ -369,9 +376,9 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     /**
-     * Returns the names of the IBM settings, that iRPGFormatter uses, in the
-     * order of the group <i>IBM Settings</i> of the preference page. The names
-     * are the keys of the preferences of IBM.
+     * Returns the names of the IBM settings in the order of the group <i>IBM
+     * Settings</i> of the preference page. The names are the keys of the
+     * preferences of IBM.
      */
     public static List<String> getIbmSettingNames() {
         return IBM_SETTINGS;
@@ -436,7 +443,11 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     /**
-     * Returns the values of the IBM settings: those of the project or of RDi.
+     * Returns the values of the IBM settings: those of the project or of RDi. A
+     * boolean is always <code>true</code> or <code>false</code>, also if RDi
+     * has neither a value nor a default value, like for
+     * {@link #IBM_SQL_COLUMN_80}. Its text would be empty, which the import of
+     * a profile rejects.
      *
      * @return the values as text by the names of the IBM settings, in the order
      *         of {@link #getIbmSettingNames()}
@@ -445,7 +456,8 @@ public final class Preferences implements RpgleSourceConstants {
 
         Map<String, String> values = new LinkedHashMap<>();
         for (String name : IBM_SETTINGS) {
-            values.put(name, getIbmStore(name).getString(name));
+            IPreferenceStore store = getIbmStore(name);
+            values.put(name, IBM_BOOLEAN_SETTINGS.contains(name) ? Boolean.toString(store.getBoolean(name)) : store.getString(name));
         }
 
         return values;
@@ -479,7 +491,8 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     /**
-     * Returns the IBM settings, as the formatter applies them, by their names.
+     * Returns the IBM settings, as the formatter or RDi applies them, by their
+     * names.
      */
     private Map<String, Object> getAppliedIbmSettings() {
 
@@ -493,6 +506,8 @@ public final class Preferences implements RpgleSourceConstants {
         values.put(IBM_SQL_INDENT, getSqlIndent());
         values.put(IBM_SQL_BREAK_ON_COMMA, getSqlBreakOnComma());
         values.put(IBM_SQL_BREAK_ON_AND_OR, getSqlBreakOnAndOr());
+        values.put(IBM_SQL_COLUMN_80, isSqlBeyondColumn80());
+        values.put(IBM_SQL_ENHANCED_FORMATTER, isUseEnhancedSqlFormatter());
         values.put(IBM_SQL_UPPERCASING, isSqlUppercasing());
         values.put(IBM_SQL_KEYWORD_CASING, getSqlKeywordCasingStyle());
         values.put(IBM_SQL_IDENTIFIER_CASING, getSqlIdentifierCasingStyle());
@@ -611,6 +626,26 @@ public final class Preferences implements RpgleSourceConstants {
      */
     public boolean isFormatEmbeddedSql() {
         return getIbmStore(IBM_SQL_FORMATTING).getBoolean(IBM_SQL_FORMATTING);
+    }
+
+    /**
+     * Returns <code>true</code>, if RDi formats the text beyond column 80 as
+     * SQL code, see IBM preference "Treat text beyond column 80 as SQL code to
+     * be formatted" of the ILE RPG SQL formatting. iRPGFormatter does not use
+     * it.
+     */
+    public boolean isSqlBeyondColumn80() {
+        return getIbmStore(IBM_SQL_COLUMN_80).getBoolean(IBM_SQL_COLUMN_80);
+    }
+
+    /**
+     * Returns <code>true</code>, if RDi formats embedded SQL statements with
+     * the SQL formatter of IBM i Access Client Solutions, see IBM preference
+     * "Use the Enhanced SQL Formatter" of the ILE RPG SQL formatting.
+     * iRPGFormatter always uses that formatter.
+     */
+    public boolean isUseEnhancedSqlFormatter() {
+        return getIbmStore(IBM_SQL_ENHANCED_FORMATTER).getBoolean(IBM_SQL_ENHANCED_FORMATTER);
     }
 
     /**
@@ -1120,6 +1155,8 @@ public final class Preferences implements RpgleSourceConstants {
             ibmPreferenceStore.setDefault(IBM_SQL_INDENT, 2);
             ibmPreferenceStore.setDefault(IBM_SQL_BREAK_ON_COMMA, 0);
             ibmPreferenceStore.setDefault(IBM_SQL_BREAK_ON_AND_OR, 0);
+            // Like RDi: IBM_SQL_COLUMN_80 has no default value.
+            ibmPreferenceStore.setDefault(IBM_SQL_ENHANCED_FORMATTER, true);
             ibmPreferenceStore.setDefault(IBM_SQL_UPPERCASING, false);
             ibmPreferenceStore.setDefault(IBM_SQL_CASING_STYLE, 0);
             ibmPreferenceStore.setDefault(IBM_SQL_KEYWORD_CASING, 0);

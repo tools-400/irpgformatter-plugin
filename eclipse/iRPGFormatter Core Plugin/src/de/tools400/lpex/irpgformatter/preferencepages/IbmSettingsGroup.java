@@ -45,8 +45,9 @@ import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
 
 /**
  * The group <i>IBM settings</i> of the preference page. It shows the settings
- * of the IBM formatter, of the SQL formatting and of the key behavior, that
- * iRPGFormatter uses, read-only with links to their preference pages.
+ * of the IBM formatter and of the SQL formatting and the setting of the key
+ * behavior, that iRPGFormatter uses, read-only with links to their preference
+ * pages.
  * <p>
  * The preference page shows the settings of RDi and their new values, when they
  * change. The IBM settings of a profile, that is imported, are written into the
@@ -88,6 +89,8 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     private Text sqlIndentText;
     private Text sqlBreakOnCommaText;
     private Text sqlBreakOnAndOrText;
+    private Button sqlBeyondColumn80Checkbox;
+    private Button sqlEnhancedFormatterCheckbox;
     private Button sqlUppercasingCheckbox;
     private Text sqlKeywordCasingText;
     private Text sqlIdentifierCasingText;
@@ -205,6 +208,14 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         sqlBreakOnAndOrText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_SQL_Break_on_and_or,
             Messages.Tooltip_IBM_Settings_SQL_Break_on_and_or);
         sqlBreakOnAndOrText.setLayoutData(createTextGridData(120));
+
+        // Text beyond column 80, only used by RDi
+        sqlBeyondColumn80Checkbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Beyond_column_80,
+            Messages.Tooltip_IBM_Settings_SQL_Beyond_column_80);
+
+        // Enhanced SQL formatter, only used by RDi
+        sqlEnhancedFormatterCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Enhanced_formatter,
+            Messages.Tooltip_IBM_Settings_SQL_Enhanced_formatter);
 
         // Automatic uppercasing
         sqlUppercasingCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Uppercasing,
@@ -505,6 +516,8 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         sqlIndentText.setText(Integer.toString(shown.getSqlIndent()));
         sqlBreakOnCommaText.setText(shown.getSqlBreakOnComma().getDisplayName());
         sqlBreakOnAndOrText.setText(shown.getSqlBreakOnAndOr().getDisplayName());
+        sqlBeyondColumn80Checkbox.setSelection(shown.isSqlBeyondColumn80());
+        sqlEnhancedFormatterCheckbox.setSelection(shown.isUseEnhancedSqlFormatter());
         sqlUppercasingCheckbox.setSelection(shown.isSqlUppercasing());
         sqlKeywordCasingText.setText(shown.getSqlKeywordCasingStyle().getDisplayName());
         sqlIdentifierCasingText.setText(shown.getSqlIdentifierCasingStyle().getDisplayName());
@@ -568,7 +581,8 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     /**
      * Returns the label of an IBM setting for the list of the differences:
      * without the colon, and the label of an SQL setting starts with "SQL",
-     * e.g. "SQL Indent" unlike "Number of spaces to indent by".
+     * e.g. "SQL Indent" unlike "Number of spaces to indent by", unless it names
+     * SQL itself.
      */
     private static String getDifferenceLabel(String name) {
 
@@ -591,6 +605,10 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
             return ofSql(Messages.Label_IBM_Settings_SQL_Break_on_comma);
         case Preferences.IBM_SQL_BREAK_ON_AND_OR:
             return ofSql(Messages.Label_IBM_Settings_SQL_Break_on_and_or);
+        case Preferences.IBM_SQL_COLUMN_80:
+            return withoutColon(Messages.Label_IBM_Settings_SQL_Beyond_column_80);
+        case Preferences.IBM_SQL_ENHANCED_FORMATTER:
+            return withoutColon(Messages.Label_IBM_Settings_SQL_Enhanced_formatter);
         case Preferences.IBM_SQL_UPPERCASING:
             return ofSql(Messages.Label_IBM_Settings_SQL_Uppercasing);
         case Preferences.IBM_SQL_KEYWORD_CASING:

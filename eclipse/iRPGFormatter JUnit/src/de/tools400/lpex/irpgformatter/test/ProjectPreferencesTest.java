@@ -59,6 +59,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     private static final String SQL_INDENT = "SQLRPGLE.INDENT.S1_Blanks";
     private static final String SQL_BREAK_ON_COMMA = "SQLRPGLE.FORMATTING.onComma";
     private static final String SQL_BREAK_ON_AND_OR = "SQLRPGLE.FORMATTING.onAndOr";
+    private static final String SQL_COLUMN_80 = "SQLRPGLE.FORMATTING.column80";
+    private static final String SQL_ENHANCED_FORMATTER = "SQLRPGLE.FORMATTING.AcsSQLFormatter";
     private static final String SQL_UPPERCASING = "SQLRPGLE.UPPERCASING.base";
     private static final String SQL_CASING_STYLE = "SQLRPGLE.UPPERCASING.base.value";
     private static final String SQL_KEYWORD_CASING = "SQLRPGLE.UPPERCASING.keywords";
@@ -361,10 +363,9 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void getIbmSettingNames_returnsTheIbmSettingsInTheOrderOfThePage() {
 
-        assertEquals(
-            Arrays.asList(START_COLUMN, END_COLUMN, INDENT, SELECT_INDENT, PRESERVE_RELATIVE_INDENT, SQL_FORMATTING, SQL_INDENT, SQL_BREAK_ON_COMMA,
-                SQL_BREAK_ON_AND_OR, SQL_UPPERCASING, SQL_CASING_STYLE, SQL_KEYWORD_CASING, SQL_IDENTIFIER_CASING, KEYWORD_CASING_STYLE),
-            Preferences.getIbmSettingNames());
+        assertEquals(Arrays.asList(START_COLUMN, END_COLUMN, INDENT, SELECT_INDENT, PRESERVE_RELATIVE_INDENT, SQL_FORMATTING, SQL_INDENT,
+            SQL_BREAK_ON_COMMA, SQL_BREAK_ON_AND_OR, SQL_COLUMN_80, SQL_ENHANCED_FORMATTER, SQL_UPPERCASING, SQL_CASING_STYLE, SQL_KEYWORD_CASING,
+            SQL_IDENTIFIER_CASING, KEYWORD_CASING_STYLE), Preferences.getIbmSettingNames());
     }
 
     @Test
@@ -377,7 +378,22 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertEquals("*MAX", values.get(END_COLUMN));
         assertEquals("2", values.get(INDENT));
         assertEquals("true", values.get(PRESERVE_RELATIVE_INDENT));
+        assertEquals("true", values.get(SQL_ENHANCED_FORMATTER));
         assertEquals("endxx", values.get(KEYWORD_CASING_STYLE));
+    }
+
+    /**
+     * RDi has no default value for the text beyond column 80. The value must
+     * not be empty, because the import of a profile rejects an empty value.
+     */
+    @Test
+    public void getIbmSettingValues_returnsFalseForBooleanWithoutDefaultValue() {
+
+        assertEquals("false", workspace.getIbmSettingValues().get(SQL_COLUMN_80));
+
+        PreferenceStoreProvider.setIbmTestValue(SQL_COLUMN_80, "true");
+
+        assertEquals("true", workspace.getIbmSettingValues().get(SQL_COLUMN_80));
     }
 
     @Test
@@ -419,6 +435,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertEquals(5, project.getSqlIndent());
         assertEquals(SqlBreakStyle.BEFORE, project.getSqlBreakOnComma());
         assertEquals(SqlBreakStyle.NONE, project.getSqlBreakOnAndOr());
+        assertTrue(project.isSqlBeyondColumn80());
+        assertFalse(project.isUseEnhancedSqlFormatter());
         assertTrue(project.isSqlUppercasing());
         assertEquals(SqlCasingStyle.INITIAL, project.getSqlKeywordCasingStyle());
         assertEquals(SqlCasingStyle.LOWER, project.getSqlIdentifierCasingStyle());
@@ -622,6 +640,18 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertEquals(Arrays.asList(INDENT, SQL_INDENT, KEYWORD_CASING_STYLE), project.getIbmSettingDifferences(workspace));
     }
 
+    /**
+     * Settings, that only RDi uses, are differences, too: otherwise the page
+     * would not offer to write them into the settings of RDi.
+     */
+    @Test
+    public void getIbmSettingDifferences_returnsSettingsUsedByRdiOnly() {
+
+        project.setIbmSettingValues(settings(SQL_COLUMN_80, "true", SQL_ENHANCED_FORMATTER, "false"));
+
+        assertEquals(Arrays.asList(SQL_COLUMN_80, SQL_ENHANCED_FORMATTER), project.getIbmSettingDifferences(workspace));
+    }
+
     @Test
     public void getIbmSettingDifferences_withSameValues_isEmpty() {
 
@@ -669,8 +699,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     private static Map<String, String> createIbmSettingsOfProject() {
 
         return settings(START_COLUMN, "8", END_COLUMN, "100", INDENT, "4", SELECT_INDENT, "3", PRESERVE_RELATIVE_INDENT, "false", SQL_FORMATTING,
-            "true", SQL_INDENT, "5", SQL_BREAK_ON_COMMA, "1", SQL_BREAK_ON_AND_OR, "2", SQL_UPPERCASING, "true", SQL_CASING_STYLE, "2",
-            SQL_KEYWORD_CASING, "2", SQL_IDENTIFIER_CASING, "1", KEYWORD_CASING_STYLE, "EndXx");
+            "true", SQL_INDENT, "5", SQL_BREAK_ON_COMMA, "1", SQL_BREAK_ON_AND_OR, "2", SQL_COLUMN_80, "true", SQL_ENHANCED_FORMATTER, "false",
+            SQL_UPPERCASING, "true", SQL_CASING_STYLE, "2", SQL_KEYWORD_CASING, "2", SQL_IDENTIFIER_CASING, "1", KEYWORD_CASING_STYLE, "EndXx");
     }
 
     private static Map<String, String> settings(String... namesAndValues) {
