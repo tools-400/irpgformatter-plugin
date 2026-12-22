@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.utils;
 
+import java.util.Locale;
+
 import com.ibm.etools.iseries.parsers.ISeriesEditorRPGILEParser;
 import com.ibm.lpex.core.LpexParser;
 import com.ibm.lpex.core.LpexView;
@@ -110,7 +112,7 @@ public final class LpexViewUtils {
         int numLines = getNumLines(view);
         for (int line = startLine; line <= numLines; line++) {
             String text = getLineText(view, line);
-            if (text == null || text.trim().length() == 0 || text.toUpperCase().startsWith("**FREE")) {
+            if (text == null || text.trim().length() == 0 || text.toUpperCase(Locale.ROOT).startsWith("**FREE")) {
                 continue;
             }
             return StringUtils.getIndent(text).length();

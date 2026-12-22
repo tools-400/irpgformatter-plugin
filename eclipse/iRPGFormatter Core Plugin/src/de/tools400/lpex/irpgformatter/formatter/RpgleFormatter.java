@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -90,12 +91,8 @@ public class RpgleFormatter implements ILineNumberProvider {
         this.calculationStatementFormatter = new CalculationStatementFormatter(config);
     }
 
-    public RpgleFormatter() {
-        this(FormatterConfig.fromPreferences());
-    }
-
     public static boolean isSupportedSourceType(String sourceType) {
-        return sourceType != null && SUPPORTED_SOURCE_TYPES.contains(sourceType.toUpperCase());
+        return sourceType != null && SUPPORTED_SOURCE_TYPES.contains(sourceType.toUpperCase(Locale.ROOT));
     }
 
     public static String validateInput(IRpgleInput input) throws Exception {

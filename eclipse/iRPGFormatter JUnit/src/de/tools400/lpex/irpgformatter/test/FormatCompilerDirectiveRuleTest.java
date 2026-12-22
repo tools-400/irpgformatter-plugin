@@ -27,115 +27,115 @@ public class FormatCompilerDirectiveRuleTest extends AbstractTestCase {
 
     @Test
     public void uppercase_copy() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/COPY library/file.member", rule.format("/copy library/file.member"));
     }
 
     @Test
     public void uppercase_include() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/INCLUDE library/file.member", rule.format("/include library/file.member"));
     }
 
     @Test
     public void lowercase_copy() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/copy library/file.member", rule.format("/COPY library/file.member"));
     }
 
     @Test
     public void lowercase_include() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/include library/file.member", rule.format("/INCLUDE library/file.member"));
     }
 
     @Test
     public void upperCamel_copy() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPER_CAMEL);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPER_CAMEL);
         assertEquals("/Copy library/file.member", rule.format("/COPY library/file.member"));
     }
 
     @Test
     public void firstUpper_include() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.FIRST_UPPER);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.FIRST_UPPER);
         assertEquals("/Include library/file.member", rule.format("/INCLUDE library/file.member"));
     }
 
     @Test
     public void lowerCamel_copy() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWER_CAMEL);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWER_CAMEL);
         assertEquals("/copy library/file.member", rule.format("/COPY library/file.member"));
     }
 
     @Test
     public void with_comment() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWER_CAMEL);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWER_CAMEL);
         assertEquals("/copy library/file.member // a comment", rule.format("/COPY library/file.member   // a comment"));
     }
 
     @Test
     public void function_comment() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/IF DEFINED(MYDEF) // a comment", rule.format("/if defined(MYDEF)   // a comment"));
     }
 
     @Test
     public void withoutParameters_with_comment() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/EOF // a comment", rule.format("/eof   // a comment"));
     }
 
     @Test
     public void directiveWithoutParameters() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/EOF", rule.format("/eof"));
     }
 
     @Test
     public void directiveWithoutParameters_lowercase() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/eof", rule.format("/EOF"));
     }
 
     @Test
     public void nonDirective_passThrough() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("dcl-s myVar char(10);", rule.format("dcl-s myVar char(10);"));
     }
 
     @Test
     public void nullInput() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertNull(rule.format(null));
     }
 
     @Test
     public void emptyInput() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("", rule.format(""));
     }
 
     @Test
     public void parametersPreservedAsIs() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/copy QSYSINC/QRPGLESRC.QUSEC", rule.format("/COPY QSYSINC/QRPGLESRC.QUSEC"));
     }
 
     @Test
     public void uppercase_if() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/IF DEFINED(MYDEF)", rule.format("/if defined(MYDEF)"));
     }
 
     @Test
     public void uppercase_define() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/DEFINE MYDEF", rule.format("/define MYDEF"));
     }
 
     @Test
     public void uppercase_endif() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/ENDIF", rule.format("/endif"));
     }
 
@@ -143,39 +143,39 @@ public class FormatCompilerDirectiveRuleTest extends AbstractTestCase {
 
     @Test
     public void copy_textBehindMember_unchanged() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/copy QCOPYLE,QUSRJOBI Retrieve Job Information (QUSRJOBI) API",
             rule.format("/COPY QCOPYLE,QUSRJOBI                       Retrieve Job Information (QUSRJOBI) API"));
     }
 
     @Test
     public void copy_textWithColon_unchanged() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/copy QBASICS1,PBASICS1 SrvPgm: Basics 1", rule.format("/COPY QBASICS1,PBASICS1                      SrvPgm: Basics 1"));
     }
 
     @Test
     public void copy_textWithKeywords_unchanged() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/COPY QCPYSRC,TYPES Defined(X), not used: Like and Const",
             rule.format("/copy QCPYSRC,TYPES  Defined(X), not used: Like and Const"));
     }
 
     @Test
     public void include_ifsPathWithBlanksAndText_unchanged() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/INCLUDE '/home/my dir/inc.rpgleinc' Types (V2)", rule.format("/include '/home/my dir/inc.rpgleinc'   Types (V2)"));
     }
 
     @Test
     public void define_textBehindName_unchanged() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/DEFINE internal_prototype Prototype (internal)", rule.format("/define internal_prototype   Prototype (internal)"));
     }
 
     @Test
     public void title_textUnchanged() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/TITLE Peek/400: Display (Main)", rule.format("/title Peek/400: Display (Main)"));
     }
 
@@ -183,26 +183,26 @@ public class FormatCompilerDirectiveRuleTest extends AbstractTestCase {
 
     @Test
     public void set_ccsid_keepsTheColon() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/set ccsid(*CHAR: 37) ccsid(*UCS2: 1200)", rule.format("/SET CCSID(*CHAR : 37) CCSID(*UCS2:1200)"));
     }
 
     @Test
     public void set_ccsidDatfmtTimfmt() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.UPPERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/SET CCSID(*UCS2: 13488) DATFMT(*ISO) TIMFMT(*HMS)", rule.format("/set ccsid(*UCS2 : 13488) datfmt(*ISO) timfmt(*HMS)"));
     }
 
     @Test
     public void set_ccsid_parameterSpacingNone() {
         Preferences.getInstance().setParameterSpacingStyle(ParameterSpacingStyle.NONE);
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/set ccsid(*CHAR:37)", rule.format("/SET CCSID(*CHAR : 37)"));
     }
 
     @Test
     public void restore_ccsid() {
-        FormatCompilerDirectiveRule rule = new FormatCompilerDirectiveRule(KeywordCasingStyle.LOWERCASE);
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
         assertEquals("/restore ccsid(*CHAR) datfmt", rule.format("/RESTORE CCSID(*CHAR) DATFMT"));
     }
 
@@ -213,7 +213,7 @@ public class FormatCompilerDirectiveRuleTest extends AbstractTestCase {
     @Test
     public void set_ccsid_inSource_parameterSpacingBoth() throws RpgleFormatterException {
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = createFormatterConfig();
         config.setParameterSpacingStyle(ParameterSpacingStyle.BOTH);
         RpgleFormatter formatter = new RpgleFormatter(config);
         formatter.setSourceLength(100);
@@ -222,5 +222,13 @@ public class FormatCompilerDirectiveRuleTest extends AbstractTestCase {
 
         assertEquals(0, formatter.getErrorCount());
         assertArrayEquals(new String[] { "/set ccsid( *CHAR : 37 )", "dcl-s text char( 10 );" }, result);
+    }
+
+    private static FormatCompilerDirectiveRule createRule(KeywordCasingStyle keywordCasingStyle) {
+
+        FormatterConfig config = createFormatterConfig();
+        config.setKeywordCasingStyle(keywordCasingStyle);
+
+        return new FormatCompilerDirectiveRule(config);
     }
 }

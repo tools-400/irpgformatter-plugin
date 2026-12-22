@@ -43,6 +43,7 @@ import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.preferences.CalculationFormatter;
 import de.tools400.lpex.irpgformatter.preferences.ConditionParentheses;
 import de.tools400.lpex.irpgformatter.preferences.ParameterSpacingStyle;
+import de.tools400.lpex.irpgformatter.preferences.PreferenceStoreProvider;
 import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager.ProfileData;
@@ -72,6 +73,27 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
+
+    /**
+     * The profile of a project does not contain the settings, that only RDi
+     * uses. With a value of its own, its import on the preference page would
+     * change them in RDi, e.g. disable the enhanced SQL formatter.
+     */
+    @Test
+    public void exportProfile_ofProject_hasNoSettingsUsedByRdiOnly() throws Exception {
+
+        Preferences project = PreferenceStoreProvider.createTestProjectPreferences();
+        project.setIbmSettingValues(Preferences.getInstance().getIbmSettingValues());
+        ProfileData data = createData();
+        data.setIbmSettings(project.getIbmSettingValues());
+
+        ProfileData imported = new ProfileData();
+        PreferencesProfileManager.importProfile(export(data).getPath(), imported);
+
+        assertEquals(new ArrayList<>(Preferences.getIbmSettingNamesOfProject()), new ArrayList<>(imported.getIbmSettings().keySet()));
+        assertFalse(imported.getIbmSettings().containsKey("SQLRPGLE.FORMATTING.AcsSQLFormatter"));
+        assertFalse(imported.getIbmSettings().containsKey("SQLRPGLE.FORMATTING.column80"));
+    }
 
     @Test
     public void exportProfile_writesProfileHeader() throws Exception {

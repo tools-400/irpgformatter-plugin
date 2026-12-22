@@ -45,7 +45,7 @@ public class RpgleFormatterTest extends AbstractTestCase {
     public void setUp() {
         super.setUp();
 
-        formatter = new RpgleFormatter();
+        formatter = new RpgleFormatter(createFormatterConfig());
         formatter.setSourceLength(MAX_LINE_LENGTH);
     }
 
@@ -1403,7 +1403,7 @@ public class RpgleFormatterTest extends AbstractTestCase {
 
         // Without a source length the formatter throws a plain
         // RpgleFormatterException, whose message has no line number.
-        RpgleFormatter formatterWithoutSourceLength = new RpgleFormatter();
+        RpgleFormatter formatterWithoutSourceLength = new RpgleFormatter(createFormatterConfig());
 
         // @formatter:off
         formatterWithoutSourceLength.format(new TextLinesInput(
@@ -1713,7 +1713,7 @@ public class RpgleFormatterTest extends AbstractTestCase {
     public void format_keywordWithInvalidValueInWordList_isKept() throws RpgleFormatterException {
 
         for (String invalidValue : new String[] { "Imz", "" }) {
-            FormatterConfig config = FormatterConfig.fromPreferences();
+            FormatterConfig config = createFormatterConfig();
             Map<String, String> keywords = new HashMap<>(config.getKeywords());
             keywords.put("INZ", invalidValue);
             config.setKeywords(keywords);

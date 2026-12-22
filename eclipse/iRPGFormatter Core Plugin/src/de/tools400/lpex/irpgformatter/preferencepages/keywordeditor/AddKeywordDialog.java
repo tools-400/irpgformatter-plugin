@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.preferencepages.keywordeditor;
 
+import java.util.Locale;
+
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.TitleAreaDialog;
 import org.eclipse.swt.SWT;
@@ -118,7 +120,7 @@ public class AddKeywordDialog extends TitleAreaDialog {
                 if (currentValue.isEmpty() || currentValue.equals(toCanonicalForm(key))) {
                     valueText.setText(toCanonicalForm(currentKey));
                 }
-                key = currentKey.toUpperCase();
+                key = currentKey.toUpperCase(Locale.ROOT);
                 validateInput();
             }
         });
@@ -150,7 +152,7 @@ public class AddKeywordDialog extends TitleAreaDialog {
     private void setInitialValues() {
 
         if (initialKey != null) {
-            key = initialKey.toUpperCase();
+            key = initialKey.toUpperCase(Locale.ROOT);
             keyText.setText(initialKey);
         }
         if (initialValue != null) {
@@ -178,7 +180,7 @@ public class AddKeywordDialog extends TitleAreaDialog {
             if (rest.isEmpty()) {
                 return text;
             }
-            return text.charAt(0) + capitalizeFirst(rest.toLowerCase());
+            return text.charAt(0) + capitalizeFirst(rest.toLowerCase(Locale.ROOT));
         }
 
         // Handle hyphenated keywords
@@ -189,13 +191,13 @@ public class AddKeywordDialog extends TitleAreaDialog {
                 if (i > 0) {
                     result.append("-");
                 }
-                result.append(capitalizeFirst(parts[i].toLowerCase()));
+                result.append(capitalizeFirst(parts[i].toLowerCase(Locale.ROOT)));
             }
             return result.toString();
         }
 
         // Simple keyword
-        return capitalizeFirst(text.toLowerCase());
+        return capitalizeFirst(text.toLowerCase(Locale.ROOT));
     }
 
     private String capitalizeFirst(String s) {
@@ -227,7 +229,7 @@ public class AddKeywordDialog extends TitleAreaDialog {
 
     @Override
     protected void okPressed() {
-        key = keyText.getText().trim().toUpperCase();
+        key = keyText.getText().trim().toUpperCase(Locale.ROOT);
         value = valueText.getText().trim();
         super.okPressed();
     }

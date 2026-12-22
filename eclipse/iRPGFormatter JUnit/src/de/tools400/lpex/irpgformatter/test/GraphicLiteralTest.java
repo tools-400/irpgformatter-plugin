@@ -44,8 +44,8 @@ public class GraphicLiteralTest extends AbstractTestCase {
     public void setUp() {
         super.setUp();
 
-        tokenizer = new Tokenizer();
-        formatter = new RpgleFormatter();
+        tokenizer = new Tokenizer(createFormatterConfig());
+        formatter = new RpgleFormatter(createFormatterConfig());
         formatter.setSourceLength(SOURCE_LENGTH);
     }
 
@@ -104,7 +104,7 @@ public class GraphicLiteralTest extends AbstractTestCase {
     @Test
     public void format_dclC_graphicLiteral_useConstKeyword() throws RpgleFormatterException {
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = createFormatterConfig();
         config.setUseConstKeyword(true);
         formatter = new RpgleFormatter(config);
         formatter.setSourceLength(SOURCE_LENGTH);

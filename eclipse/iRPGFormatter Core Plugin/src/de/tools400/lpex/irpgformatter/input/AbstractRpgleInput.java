@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.input;
 
+import java.util.Locale;
+
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 
 public abstract class AbstractRpgleInput {
@@ -24,7 +26,7 @@ public abstract class AbstractRpgleInput {
 
         if (isFreeFormat == null) {
             String line = getFirstSourceLine();
-            if (line != null && line.toUpperCase().startsWith("**FREE")) {
+            if (line != null && line.toUpperCase(Locale.ROOT).startsWith("**FREE")) {
                 isFreeFormat = true;
             } else {
                 isFreeFormat = false;

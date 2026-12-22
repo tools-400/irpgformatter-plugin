@@ -42,7 +42,7 @@ public class FormatterExceptionsTest extends AbstractTestCase {
     @Test
     public void format_subFieldWithNationalCharacter_isAligned() throws RpgleFormatterException {
 
-        RpgleFormatter formatter = createFormatter(FormatterConfig.fromPreferences(), 100);
+        RpgleFormatter formatter = createFormatter(createFormatterConfig(), 100);
 
         String[] result = format(formatter, "**FREE", "dcl-ds kunde qualified;", "  Ære   packed(5:0);", "  navn char(30);", "end-ds;");
 
@@ -55,7 +55,7 @@ public class FormatterExceptionsTest extends AbstractTestCase {
     @Test
     public void format_dclSubfWithNameTooLongForAlignment_isNotAligned() throws RpgleFormatterException {
 
-        RpgleFormatter formatter = createFormatter(FormatterConfig.fromPreferences(), 100);
+        RpgleFormatter formatter = createFormatter(createFormatterConfig(), 100);
 
         // @formatter:off
         String[] result = format(formatter,
@@ -88,7 +88,7 @@ public class FormatterExceptionsTest extends AbstractTestCase {
     @Test
     public void format_nameBehindDataTypeOfSubField_isNotAligned() throws RpgleFormatterException {
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = createFormatterConfig();
         Map<String, String> keywords = new HashMap<>(config.getKeywords());
         keywords.remove("NULLIND");
         config.setKeywords(keywords);
@@ -109,7 +109,7 @@ public class FormatterExceptionsTest extends AbstractTestCase {
     @Test
     public void format_dataTypeAsParameterBehindEndColumn_isMovedToNextLine() throws RpgleFormatterException {
 
-        RpgleFormatter formatter = createFormatter(FormatterConfig.fromPreferences(), 40);
+        RpgleFormatter formatter = createFormatter(createFormatterConfig(), 40);
 
         String[] result = format(formatter, "**FREE", "dcl-ds ds3;", "  date date;", "  yearOfTheDateFieldXY char(4) overlay(date);", "end-ds;");
 
@@ -136,7 +136,7 @@ public class FormatterExceptionsTest extends AbstractTestCase {
     @Test
     public void format_declarationInDataOfCompileTimeArray_isData() throws RpgleFormatterException {
 
-        RpgleFormatter formatter = createFormatter(FormatterConfig.fromPreferences(), 100);
+        RpgleFormatter formatter = createFormatter(createFormatterConfig(), 100);
 
         // @formatter:off
         String[] result = format(formatter,
@@ -165,7 +165,7 @@ public class FormatterExceptionsTest extends AbstractTestCase {
     @Test
     public void format_eofInDataOfCompileTimeArray_isData() throws RpgleFormatterException {
 
-        RpgleFormatter formatter = createFormatter(FormatterConfig.fromPreferences(), 100);
+        RpgleFormatter formatter = createFormatter(createFormatterConfig(), 100);
 
         // @formatter:off
         String[] result = format(formatter,

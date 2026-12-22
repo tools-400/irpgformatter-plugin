@@ -56,10 +56,10 @@ import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
  * <p>
  * The property page of a project shows the IBM settings of the project. The
  * project takes them over from RDi, when its settings are enabled or with the
- * button <i>Take Over RDi Settings</i>. The button <i>Apply to RDi</i> writes
- * them into the settings of RDi, when the page is saved. The project of a
- * former version has no IBM settings: then the group shows the settings of RDi,
- * and saving the page does not add them to the project.
+ * button <i>Take Over RDi Settings</i>. If the file of the project does not
+ * contain all of them, e.g. the file of version 2.2.0, the page shows the
+ * missing ones with the values of RDi and stores them, when it is saved. The
+ * settings, that only RDi uses, are not shown.
  * </p>
  */
 public class IbmSettingsGroup implements IPropertyChangeListener {
@@ -97,8 +97,10 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     private Text casingStyleText;
     private CLabel stateLabel;
 
-    /** Only on the property page of a project */
-    private Button applyToRdiButton;
+    /**
+     * <code>true</code>, if the project does not contain all IBM settings
+     */
+    private boolean incomplete;
 
     /**
      * Creates the group of the IBM settings.
@@ -146,7 +148,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         createStateLabel(group);
 
         if (projectPage) {
-            createProjectButtons(group);
+            createTakeOverButton(group);
         }
 
         PreferenceStoreProvider.getIbmPreferenceStore().addPropertyChangeListener(this);
@@ -209,13 +211,16 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
             Messages.Tooltip_IBM_Settings_SQL_Break_on_and_or);
         sqlBreakOnAndOrText.setLayoutData(createTextGridData(120));
 
-        // Text beyond column 80, only used by RDi
-        sqlBeyondColumn80Checkbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Beyond_column_80,
-            Messages.Tooltip_IBM_Settings_SQL_Beyond_column_80);
+        // Only used by RDi: a project does not have them.
+        if (!projectPage) {
+            // Text beyond column 80
+            sqlBeyondColumn80Checkbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Beyond_column_80,
+                Messages.Tooltip_IBM_Settings_SQL_Beyond_column_80);
 
-        // Enhanced SQL formatter, only used by RDi
-        sqlEnhancedFormatterCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Enhanced_formatter,
-            Messages.Tooltip_IBM_Settings_SQL_Enhanced_formatter);
+            // Enhanced SQL formatter
+            sqlEnhancedFormatterCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Enhanced_formatter,
+                Messages.Tooltip_IBM_Settings_SQL_Enhanced_formatter);
+        }
 
         // Automatic uppercasing
         sqlUppercasingCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Uppercasing,
@@ -243,9 +248,9 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     /**
-     * Creates the label, that tells, where the IBM settings come from and
-     * whether they differ from the settings of RDi. It is hidden, while it has
-     * no text.
+     * Creates the label, that tells, that IBM settings are missing in the
+     * project or are written into the settings of RDi. It is hidden, while it
+     * has no text.
      * <p>
      * The label has one line with the symbol of an information or of a warning
      * and takes the width of the group, but does not make the group wider. A
@@ -306,37 +311,19 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     /**
-     * Creates the button, that takes over the settings of RDi, and the toggle
-     * button, that writes the settings of the project into the settings of RDi,
-     * when the page is saved. The toggle button can be released again; it is
-     * disabled, while the project has no IBM settings.
+     * Creates the button, that takes over the settings of RDi into the project.
      */
-    private void createProjectButtons(Composite parent) {
+    private void createTakeOverButton(Composite parent) {
 
-        Composite buttonComposite = new Composite(parent, SWT.NONE);
-        GridLayout buttonLayout = new GridLayout(2, false);
-        buttonLayout.marginWidth = 0;
-        buttonComposite.setLayout(buttonLayout);
-        GridData buttonData = new GridData(GridData.FILL_HORIZONTAL);
-        buttonData.verticalIndent = getSectionIndent(buttonComposite);
-        buttonComposite.setLayoutData(buttonData);
-
-        Button takeOverButton = WidgetFactory.createStandardButton(buttonComposite, Messages.Label_Take_over_RDi_settings,
+        Button takeOverButton = WidgetFactory.createStandardButton(parent, Messages.Label_Take_over_RDi_settings,
             Messages.Tooltip_Take_over_RDi_settings);
+        GridData buttonData = (GridData)takeOverButton.getLayoutData();
+        buttonData.verticalIndent = getSectionIndent(takeOverButton);
         takeOverButton.addSelectionListener(new SelectionAdapter() {
             @Override
             public void widgetSelected(SelectionEvent e) {
                 takeOverRdiSettings();
                 refreshPreview.run();
-            }
-        });
-
-        applyToRdiButton = WidgetFactory.createStandardToggleButton(buttonComposite, Messages.Label_Apply_to_RDi, Messages.Tooltip_Apply_to_RDi);
-        applyToRdiButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                applyToRdi = values != null && applyToRdiButton.getSelection();
-                refresh();
             }
         });
     }
@@ -369,15 +356,18 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     /**
-     * Shows the IBM settings of the given preferences: those of a project, if
-     * it has IBM settings of its own, otherwise those of RDi.
+     * Shows the IBM settings of the given preferences. Settings, that are
+     * missing in a project or are invalid, have the values of RDi, until the
+     * page is saved.
      *
      * @param preferences - the preferences of the workspace or of a project
      */
     public void load(Preferences preferences) {
 
-        if (preferences.hasIbmSettings()) {
-            values = preferences.getIbmSettingValues();
+        if (projectPage) {
+            values = getRdiSettingsOfProject();
+            values.putAll(preferences.getValidIbmSettingValues());
+            incomplete = preferences.getInvalidIbmSetting() != null;
         } else {
             values = null;
         }
@@ -394,6 +384,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     public void showRdiSettings() {
 
         values = null;
+        incomplete = false;
         applyToRdi = false;
 
         refresh();
@@ -405,10 +396,29 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
      */
     public void takeOverRdiSettings() {
 
-        values = Preferences.getInstance().getIbmSettingValues();
+        values = getRdiSettingsOfProject();
+        incomplete = false;
         applyToRdi = false;
 
         refresh();
+    }
+
+    /**
+     * Returns the values of RDi of the IBM settings, that a project has.
+     */
+    private static Map<String, String> getRdiSettingsOfProject() {
+        return ofProject(Preferences.getInstance().getIbmSettingValues());
+    }
+
+    /**
+     * Returns the given IBM settings without those, that only RDi uses.
+     */
+    private static Map<String, String> ofProject(Map<String, String> ibmSettings) {
+
+        Map<String, String> settings = new LinkedHashMap<>(ibmSettings);
+        settings.keySet().retainAll(Preferences.getIbmSettingNamesOfProject());
+
+        return settings;
     }
 
     /**
@@ -478,8 +488,13 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
             }
         }
 
-        values = merged;
-        applyToRdi = !projectPage;
+        if (projectPage) {
+            values = ofProject(merged);
+            incomplete = incomplete && !imported.keySet().containsAll(values.keySet());
+        } else {
+            values = merged;
+            applyToRdi = true;
+        }
 
         refresh();
     }
@@ -516,47 +531,30 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         sqlIndentText.setText(Integer.toString(shown.getSqlIndent()));
         sqlBreakOnCommaText.setText(shown.getSqlBreakOnComma().getDisplayName());
         sqlBreakOnAndOrText.setText(shown.getSqlBreakOnAndOr().getDisplayName());
-        sqlBeyondColumn80Checkbox.setSelection(shown.isSqlBeyondColumn80());
-        sqlEnhancedFormatterCheckbox.setSelection(shown.isUseEnhancedSqlFormatter());
+        if (!projectPage) {
+            sqlBeyondColumn80Checkbox.setSelection(shown.isSqlBeyondColumn80());
+            sqlEnhancedFormatterCheckbox.setSelection(shown.isUseEnhancedSqlFormatter());
+        }
         sqlUppercasingCheckbox.setSelection(shown.isSqlUppercasing());
         sqlKeywordCasingText.setText(shown.getSqlKeywordCasingStyle().getDisplayName());
         sqlIdentifierCasingText.setText(shown.getSqlIdentifierCasingStyle().getDisplayName());
         casingStyleText.setText(shown.getKeywordCasingStyle().getDisplayName());
 
-        if (applyToRdiButton != null) {
-            applyToRdiButton.setSelection(applyToRdi);
-            applyToRdiButton.setEnabled(values != null);
-        }
-
-        showState(shown);
+        showState();
     }
 
     /**
-     * Shows, where the IBM settings come from and whether they differ from the
-     * settings of RDi. A difference is a warning: the LPEX editor and the IBM
-     * formatter use the settings of RDi. The other texts are information.
+     * Shows, whether IBM settings are missing in the project or are written
+     * into the settings of RDi.
      */
-    private void showState(Preferences shown) {
+    private void showState() {
 
-        if (values == null) {
-            if (projectPage) {
-                showState(Messages.Label_IBM_settings_not_stored_in_project, Dialog.DLG_IMG_MESSAGE_INFO);
-            } else {
-                showState("", Dialog.DLG_IMG_MESSAGE_INFO);
-            }
-            return;
-        }
-
-        if (applyToRdi) {
+        if (incomplete) {
+            showState(Messages.Label_IBM_settings_of_project_incomplete, Dialog.DLG_IMG_MESSAGE_WARNING);
+        } else if (applyToRdi) {
             showState(Messages.Label_IBM_settings_are_applied_to_RDi, Dialog.DLG_IMG_MESSAGE_INFO);
-            return;
-        }
-
-        String differences = getDifferences(shown);
-        if (differences.isEmpty()) {
-            showState("", Dialog.DLG_IMG_MESSAGE_INFO);
         } else {
-            showState(Messages.bind(Messages.Label_IBM_settings_differ_from_RDi_A, differences), Dialog.DLG_IMG_MESSAGE_WARNING);
+            showState("", Dialog.DLG_IMG_MESSAGE_INFO);
         }
     }
 
@@ -640,9 +638,9 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     /**
-     * Shows the new values of RDi or, if the group shows the IBM settings of
-     * the page, whether they differ from RDi. The preview panel listens to the
-     * same store and formats the preview itself.
+     * Shows the new values of RDi, unless the group shows the IBM settings of
+     * the page. The preview panel listens to the same store and formats the
+     * preview itself.
      */
     @Override
     public void propertyChange(PropertyChangeEvent event) {

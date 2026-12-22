@@ -220,7 +220,7 @@ public class CompileTimeArrayTest extends AbstractTestCase {
      */
     private void assertFormatted(boolean isUnindentCompilerDirectives, String record, String expected) throws RpgleFormatterException {
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = createFormatterConfig();
         config.setUnindentCompilerDirectives(isUnindentCompilerDirectives);
         RpgleFormatter formatter = new RpgleFormatter(config);
         formatter.setSourceLength(100);

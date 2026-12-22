@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import de.tools400.lpex.irpgformatter.formatter.CannotAddLineSegmentException;
 import de.tools400.lpex.irpgformatter.formatter.IncompleteStatementException;
@@ -266,7 +267,7 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
     }
 
     private boolean isFreeFormatMarker(String line) {
-        return "**FREE".equals(StringUtils.trimR(line).toUpperCase());
+        return "**FREE".equals(StringUtils.trimR(line).toUpperCase(Locale.ROOT));
     }
 
     private boolean isLineComment(String line) {

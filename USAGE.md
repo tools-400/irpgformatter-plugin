@@ -168,6 +168,7 @@ project shows the IBM settings of the project, see [Project Specific Settings](#
 | **iRPGFormatter** | Formatted by iRPGFormatter, see [Calculations](#calculations) (default)                                           |
 
 - If both settings are off, nothing is formatted.
+- A project with [project specific settings](#project-specific-settings) cannot use the IBM formatter.
 - The IBM formatter needs an editor. When you format sources in the Remote Systems view or in the Project Explorer, it does not
   run and the calculations stay unchanged.
 - With **IBM formatter**, the preview shows the calculations as iRPGFormatter would format them, because the IBM formatter
@@ -214,8 +215,11 @@ The tabs next to **Settings** contain the spelling of the words, that are format
   to it, is formatted in the declarations, too.
 - IBM writes operation codes and built-in functions in upper case only. Their UpperCamelCase spelling, such as `SetLL` or
   `%SubDt`, is a choice of iRPGFormatter and can be changed in the lists.
+- The spelling of a list is used as it is with the keyword casing style UpperCamelCase only. The other styles change the
+  casing of the words themselves.
 - Once you changed a list, new entries of a later version of iRPGFormatter are not added to it. **Restore Defaults** brings
-  them in, but resets all settings and lists of the page.
+  them in, but resets all settings and lists of the page. The lists of a project get new entries, see
+  [Project Specific Settings](#project-specific-settings).
 
 ### Import / Export
 
@@ -239,30 +243,46 @@ A project of the workspace can have settings of its own, e.g. a project of a Git
 the same way. Right-click the project in the **Project Explorer**, select **Properties > iRPGFormatter** and check
 **Enable project specific settings**.
 
-- The page has the same settings as the preference page, but no word lists. Without project specific settings it shows the
-  settings of the workspace and the IBM settings of RDi, which then apply to the project.
+- All settings come from the project, never from the workspace or from RDi: the sources are formatted the same way,
+  whatever settings another developer has in RDi.
+- The page has the same settings and word lists as the preference page. When you enable the project specific settings, the
+  project takes over the settings of the workspace and the current IBM settings of RDi once. Later changes in RDi do not
+  change the project. Without project specific settings the page shows the settings of the workspace and the IBM settings
+  of RDi, which then apply to the project.
 - The settings of the project apply to its files, when they are formatted in the editor, on save or from the
   **Project Explorer**. **Format on save** is a setting of the project, too.
 - The settings are stored in the file `.settings/de.tools400.lpex.irpgformatter.core.plugin.prefs` of the project. Commit it,
   so that the team gets the settings.
-- The [IBM settings](#ibm-settings) are settings of the project, too, so that the sources are formatted the same way,
-  whatever the settings of RDi are. When you enable the project specific settings, the project takes over the current IBM
-  settings of RDi. To change them, change them in RDi and click **Take Over RDi Settings**. Below the IBM settings the page
-  warns, which of them differ from RDi.
-- The IBM formatter (**Format calculations** set to **IBM formatter**) and the LPEX editor itself, e.g. with
-  **Automatic closure of control block**, always use the IBM settings of RDi. When **Apply to RDi** is pressed, the IBM
-  settings of the project are written into the settings of RDi, when you click **Apply** or **Apply and Close**. Click it
-  again to release it.
-- If the file of the project has no IBM settings, e.g. because its settings were created with an earlier version, the page
-  shows **Not stored in the project** and the IBM settings of RDi apply. Saving the page does not add them,
-  **Take Over RDi Settings** does.
-- The word lists and the preview always are those of the workspace. **Import...** on the page of a project takes over the
-  settings and the IBM settings of a profile, but not its word lists; **Export...** saves the word lists of the workspace.
+- The [IBM settings](#ibm-settings) are settings of the project, too. To change them, change them in RDi and click
+  **Take Over RDi Settings**. The two SQL settings, that only RDi uses, are not part of the project.
+- The LPEX editor itself, e.g. with **Automatic closure of control block**, uses the settings of RDi. Its text gets the
+  settings of the project, when the source is formatted.
+- The IBM formatter always uses the settings of RDi. **Format calculations** of a project therefore has the values **Off**
+  and **iRPGFormatter** only. If the workspace or an imported profile uses the IBM formatter, iRPGFormatter formats the
+  calculations of the project; a message tells so.
+- The project stores only the changes of the [word lists](#word-lists), so that it gets the new entries of a later
+  version of iRPGFormatter. **Use Default List** removes the changes of a list. When the project takes over a list of
+  the workspace or of a profile, it gets the changed and the additional words. An entry of the default list, that is
+  missing there, stays as it is in the project, because the list of an earlier version does not contain the new entries.
+- A project, whose settings were created with version 2.2.0, has no IBM settings. Its sources are not formatted, until you
+  open the page and save it: the missing settings are shown with the values of RDi. The same applies to an invalid value,
+  e.g. after a merge of the file. An invalid setting of iRPGFormatter itself is shown with its default value.
+- If a file belongs to several projects, because the folder of a project contains another project, the innermost project
+  with project specific settings applies. A project, that only links to the file, comes last.
+- The preview always is that of the workspace. **Import...** on the page of a project takes over the settings, the word
+  lists and the IBM settings of a profile; **Export...** saves those of the project.
 - **Restore Defaults** and unchecking **Enable project specific settings** remove the settings of the project, so that the
   settings of the workspace apply again. **Configure Workspace Settings...** opens the preference page.
 - Source members and stream files of the IFS, that are opened or formatted from **Remote Systems**, and local files outside
   of the workspace are formatted with the settings of the workspace. The project **RemoteSystemsTempFiles**, that holds the
   local copies of Remote Systems, has no settings of its own.
+
+The result still depends on:
+
+- the version of iRPGFormatter: version 2.2.0 uses neither the IBM settings nor the word lists of a project;
+- the version of RDi, if embedded SQL is formatted, see [Embedded SQL](#embedded-sql);
+- the character set of the project, because the number of characters decides, where a line is split. Set it in
+  **Properties > Resource** of the project, otherwise the character set of the workspace is used.
 
 ## Formatting Rules
 
@@ -388,6 +408,10 @@ Differences to RDi:
 
 - A comment in front of the first word of the SQL statement is indented like the SQL statement.
 - iRPGFormatter always uses the SQL formatter of IBM i Access Client Solutions, even if **Use the Enhanced SQL Formatter** is off.
+
+The SQL formatter belongs to RDi. RDi 9.6, 9.8 and 9.9 contain different versions of it, that format some statements
+differently, e.g. RDi 9.6 breaks fewer lines. It does not format, if Java runs with the language Turkish; the statement
+is only indented then.
 
 ### Subfield Alignment
 

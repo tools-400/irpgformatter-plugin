@@ -91,7 +91,7 @@ public class FormatRpgTool implements IMcpTool {
             Target target = new Target(path);
             targets.add(target);
             try {
-                prepare(root, target);
+                prepare(target);
             } catch (IllegalArgumentException e) {
                 target.error = e.getMessage();
             } catch (CoreException e) {
@@ -127,7 +127,7 @@ public class FormatRpgTool implements IMcpTool {
      * Finds the file of the workspace, that belongs to a path, and refreshes
      * it.
      */
-    private static void prepare(IWorkspaceRoot root, Target target) throws CoreException, IOException {
+    private static void prepare(Target target) throws CoreException, IOException {
 
         File localFile = new File(ToolArguments.toLocalPath(target.path));
         if (!localFile.isFile()) {
@@ -136,7 +136,7 @@ public class FormatRpgTool implements IMcpTool {
 
         target.localFile = localFile.getCanonicalFile();
 
-        IFile file = findFile(root, target.localFile);
+        IFile file = FileFormatter.findWorkspaceFile(target.localFile);
         if (file == null) {
             return;
         }
@@ -150,17 +150,6 @@ public class FormatRpgTool implements IMcpTool {
         file.refreshLocal(IResource.DEPTH_ZERO, new NullProgressMonitor());
 
         target.file = file;
-    }
-
-    private static IFile findFile(IWorkspaceRoot root, File localFile) {
-
-        for (IFile file : root.findFilesForLocationURI(localFile.toURI())) {
-            if (file.getProject().isOpen()) {
-                return file;
-            }
-        }
-
-        return null;
     }
 
     private static FileFormatResult format(Target target) throws InterruptedException {

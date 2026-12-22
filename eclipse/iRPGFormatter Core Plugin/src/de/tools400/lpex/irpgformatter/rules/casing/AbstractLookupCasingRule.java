@@ -8,6 +8,7 @@
 
 package de.tools400.lpex.irpgformatter.rules.casing;
 
+import java.util.Locale;
 import java.util.Map;
 
 import de.tools400.lpex.irpgformatter.preferences.KeywordCasingStyle;
@@ -24,13 +25,6 @@ public abstract class AbstractLookupCasingRule extends AbstractCasingRule implem
      */
     private final Map<String, String> formattingMap;
 
-    /**
-     * Creates a rule, that takes the keyword casing style from the preferences.
-     */
-    public AbstractLookupCasingRule(Map<String, String> formattingMap) {
-        this.formattingMap = formattingMap;
-    }
-
     public AbstractLookupCasingRule(Map<String, String> formattingMap, KeywordCasingStyle keywordCasingStyle) {
         super(keywordCasingStyle);
         this.formattingMap = formattingMap;
@@ -45,7 +39,7 @@ public abstract class AbstractLookupCasingRule extends AbstractCasingRule implem
     @Override
     public final String format(String value) {
 
-        String canonical = formattingMap.get(value.toUpperCase());
+        String canonical = formattingMap.get(value.toUpperCase(Locale.ROOT));
         if (canonical == null || !canonical.equalsIgnoreCase(value)) {
             return value;
         }

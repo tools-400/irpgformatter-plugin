@@ -49,7 +49,7 @@ public class ConditionalCompilationTest extends AbstractTestCase {
     public void setUp() {
         super.setUp();
 
-        formatter = new RpgleFormatter();
+        formatter = new RpgleFormatter(createFormatterConfig());
         formatter.setSourceLength(MAX_LINE_LENGTH);
     }
 

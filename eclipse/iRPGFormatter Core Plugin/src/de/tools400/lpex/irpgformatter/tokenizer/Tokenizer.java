@@ -10,6 +10,7 @@ package de.tools400.lpex.irpgformatter.tokenizer;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
@@ -39,10 +40,6 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
 public class Tokenizer implements RpgleSourceConstants {
 
     private final FormatterConfig config;
-
-    public Tokenizer() {
-        this(FormatterConfig.fromPreferences());
-    }
 
     public Tokenizer(FormatterConfig config) {
         this.config = config;
@@ -410,9 +407,9 @@ public class Tokenizer implements RpgleSourceConstants {
             return null;
         }
 
-        if (line.toUpperCase().startsWith("CTL-OPT")) {
+        if (line.toUpperCase(Locale.ROOT).startsWith("CTL-OPT")) {
             return TokenType.CTL;
-        } else if (line.toUpperCase().startsWith("DCL-") || line.toUpperCase().startsWith("END-")) {
+        } else if (line.toUpperCase(Locale.ROOT).startsWith("DCL-") || line.toUpperCase(Locale.ROOT).startsWith("END-")) {
             return TokenType.DCL;
         } else if (line.startsWith(COMMENT)) {
             return TokenType.COMMENT;
@@ -597,7 +594,7 @@ public class Tokenizer implements RpgleSourceConstants {
         }
 
         Set<String> specialWordKeys = config.getSpecialWords().keySet();
-        if (specialWordKeys.contains(specialWord.toUpperCase())) {
+        if (specialWordKeys.contains(specialWord.toUpperCase(Locale.ROOT))) {
             return true;
         }
 
@@ -624,7 +621,7 @@ public class Tokenizer implements RpgleSourceConstants {
             } else if (OPEN_BRACKET.equals(currentChar)) {
                 function = line.substring(0, i).trim();
                 Set<String> keywordKeys = config.getKeywords().keySet();
-                if (!keywordKeys.contains(function.toUpperCase())) {
+                if (!keywordKeys.contains(function.toUpperCase(Locale.ROOT))) {
                     return true;
                 }
                 break;
@@ -660,7 +657,7 @@ public class Tokenizer implements RpgleSourceConstants {
         }
 
         Set<String> keywordKeys = config.getKeywords().keySet();
-        if (keywordKeys.contains(keyword.toUpperCase())) {
+        if (keywordKeys.contains(keyword.toUpperCase(Locale.ROOT))) {
             return true;
         }
 
@@ -685,7 +682,7 @@ public class Tokenizer implements RpgleSourceConstants {
         }
 
         Set<String> dataTypeKeys = config.getDataTypes().keySet();
-        if (dataTypeKeys.contains(dataType.toUpperCase())) {
+        if (dataTypeKeys.contains(dataType.toUpperCase(Locale.ROOT))) {
             return true;
         }
 

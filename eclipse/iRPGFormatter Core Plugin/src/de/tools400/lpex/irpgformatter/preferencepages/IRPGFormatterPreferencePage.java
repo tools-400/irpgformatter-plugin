@@ -37,6 +37,7 @@ import org.eclipse.ui.dialogs.PreferencesUtil;
 
 import de.tools400.lpex.irpgformatter.IRpgleFormatterPlugin;
 import de.tools400.lpex.irpgformatter.Messages;
+import de.tools400.lpex.irpgformatter.preferences.CalculationFormatter;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager.ProfileData;
@@ -51,8 +52,8 @@ import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
  * The page is also the property page of a project. There it edits the settings
  * of the project, if the project specific settings are enabled. Otherwise it
  * shows the settings of the workspace, which apply to the project. The settings
- * of the preview and the word lists always are those of the workspace. The IBM
- * settings of the workspace are those of RDi.
+ * of the preview always are those of the workspace. The IBM settings of the
+ * workspace are those of RDi.
  * </p>
  * <p>
  * The controls of the settings and their mappings are in
@@ -122,15 +123,6 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         return project != null;
     }
 
-    /**
-     * Returns <code>true</code>, if the page has the tabs of the word lists. A
-     * project has no word lists of its own, so that its page has no tabs of
-     * them.
-     */
-    private boolean hasWordLists() {
-        return !isPropertyPage();
-    }
-
     @Override
     public void setVisible(boolean visible) {
         super.setVisible(visible);
@@ -158,7 +150,7 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         previewPanel = new PreviewPanel(container, this::createPreviewConfig, error -> setErrorMessage(error), Preferences.getInstance());
 
         // Populate settings panel (needs previewPanel for addPreviewTrigger)
-        settingsBlock = new FormatterSettingsBlock(previewPanel, hasWordLists(), this::refreshPreview);
+        settingsBlock = new FormatterSettingsBlock(previewPanel, preferences, this::refreshPreview);
         createTabs(settingsContainer);
 
         // Load current values
@@ -196,10 +188,14 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
             public void widgetSelected(SelectionEvent e) {
                 updateProjectSpecificSettings();
                 if (projectSpecificSettingsCheckbox.getSelection()) {
-                    // The settings of RDi are the start of the IBM settings of
-                    // the project. After the controls are enabled again, so
-                    // that the group enables its toggle button itself.
+                    // The settings of the workspace and of RDi are the start
+                    // of the settings of the project.
+                    boolean isIbmFormatter = settingsBlock.takeOverWorkspaceSettings();
                     ibmSettingsGroup.takeOverRdiSettings();
+                    refreshPreview();
+                    if (isIbmFormatter) {
+                        displayIbmFormatterReplaced();
+                    }
                 }
             }
         });
@@ -214,7 +210,6 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
             }
         });
 
-        // The page has no tabs of the word lists: tell, where they are.
         Label workspaceSettingsHint = new Label(header, SWT.NONE);
         workspaceSettingsHint.setText(Messages.Label_Workspace_settings_of_project);
         GridData hintData = new GridData(GridData.FILL_HORIZONTAL);
@@ -235,8 +230,6 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
     private void updateProjectSpecificSettings() {
 
         if (projectSpecificSettingsCheckbox.getSelection()) {
-            // The settings of the workspace are the start of the settings of
-            // the project.
             if (settingsEnableState != null) {
                 settingsEnableState.restore();
                 settingsEnableState = null;
@@ -247,6 +240,10 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
             settingsEnableState = ControlEnableState.disable(settingsContainer);
             refreshPreview();
         }
+    }
+
+    private void displayIbmFormatterReplaced() {
+        MessageDialog.openInformation(getShell(), Messages.I_N_F_O_R_M_A_T_I_O_N, Messages.Info_Project_cannot_use_IBM_formatter);
     }
 
     private void openWorkspaceSettings() {
@@ -363,19 +360,31 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
 
         ibmSettingsGroup.applyProfileData(data);
         settingsBlock.applyProfileData(data);
+
+        if (isPropertyPage() && CalculationFormatter.IBM_FORMATTER.name().equals(data.getCalculationFormatter())) {
+            displayIbmFormatterReplaced();
+        }
     }
 
     private void loadPreferences() {
 
         if (isPropertyPage() && !preferences.isProjectSpecificSettings()) {
             settingsBlock.load(Preferences.getInstance());
-            ibmSettingsGroup.showRdiSettings();
         } else {
             settingsBlock.load(preferences);
-            ibmSettingsGroup.load(preferences);
         }
 
+        loadIbmSettings();
         loadPreviewSources();
+    }
+
+    private void loadIbmSettings() {
+
+        if (isPropertyPage() && !preferences.isProjectSpecificSettings()) {
+            ibmSettingsGroup.showRdiSettings();
+        } else {
+            ibmSettingsGroup.load(preferences);
+        }
     }
 
     /**
@@ -413,7 +422,7 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         }
 
         // The page shows the stored IBM settings, e.g. after Apply.
-        ibmSettingsGroup.load(preferences);
+        loadIbmSettings();
 
         return true;
     }
@@ -435,11 +444,7 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         if (projectSpecificSettingsCheckbox.getSelection()) {
             preferences.setProjectSpecificSettings();
             settingsBlock.store(preferences);
-            // A project of a former version without IBM settings gets them
-            // only, if the user takes them over.
-            if (ibmSettingsGroup.getValues() != null) {
-                preferences.setIbmSettingValues(ibmSettingsGroup.getValues());
-            }
+            preferences.setIbmSettingValues(ibmSettingsGroup.getValues());
         } else {
             preferences.removeProjectSpecificSettings();
         }

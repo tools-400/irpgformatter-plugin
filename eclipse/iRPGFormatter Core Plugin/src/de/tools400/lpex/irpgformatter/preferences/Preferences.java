@@ -27,7 +27,6 @@ import de.tools400.lpex.irpgformatter.menu.MenuExtension;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
 import de.tools400.lpex.irpgformatter.utils.ResourceUtils;
-import de.tools400.lpex.irpgformatter.utils.StringUtils;
 
 /**
  * The preferences of iRPGFormatter: the preferences of the workspace
@@ -90,6 +89,18 @@ public final class Preferences implements RpgleSourceConstants {
     private static final String OPERATION_CODES = "operationCodes";
     private static final String BUILT_IN_FUNCTIONS = "builtInFunctions";
     private static final String USER_KEY_ACTIONS = "userKeyActions";
+
+    /*
+     * Only in the preferences of a project: the changes of the default word
+     * lists, see WordListChanges. The names differ from those of the workspace,
+     * because their values are no complete lists.
+     */
+    private static final String DATA_TYPE_CHANGES = "dataTypeChanges";
+    private static final String DECLARATION_TYPE_CHANGES = "declarationTypeChanges";
+    private static final String KEYWORD_CHANGES = "keywordChanges";
+    private static final String SPECIAL_WORD_CHANGES = "specialWordChanges";
+    private static final String OPERATION_CODE_CHANGES = "operationCodeChanges";
+    private static final String BUILT_IN_FUNCTION_CHANGES = "builtInFunctionChanges";
 
     private static final String DEFAULT_FORMATTER_SOURCE = "pluginFormatterSource";
     private static final String CUSTOM_FORMATTER_SOURCE = "customFormatterSource";
@@ -165,9 +176,26 @@ public final class Preferences implements RpgleSourceConstants {
             IBM_SQL_UPPERCASING, IBM_SQL_CASING_STYLE, IBM_SQL_KEYWORD_CASING, IBM_SQL_IDENTIFIER_CASING, IBM_KEYWORD_CASING_STYLE));
 
     /**
+     * The IBM settings, that iRPGFormatter uses and that a project must have:
+     * the IBM settings without those, that only RDi uses. If a later version
+     * uses another IBM setting, it needs a default value instead of being added
+     * here, because no existing project has it.
+     */
+    private static final List<String> IBM_SETTINGS_OF_PROJECT;
+
+    static {
+        List<String> ibmSettings = new ArrayList<>(IBM_SETTINGS);
+        ibmSettings.remove(IBM_SQL_COLUMN_80);
+        ibmSettings.remove(IBM_SQL_ENHANCED_FORMATTER);
+        IBM_SETTINGS_OF_PROJECT = Collections.unmodifiableList(ibmSettings);
+    }
+
+    /**
      * The settings, that a project can have of its own: the settings of the
-     * formatter and the IBM settings. The word lists, the settings of the
-     * preview and the shortcut stay those of the workspace.
+     * formatter, the changes of the word lists and the IBM settings. The
+     * settings of the preview and the shortcut stay those of the workspace. The
+     * IBM settings, that only RDi uses, are removed from the file of a project
+     * of a former version.
      */
     private static final List<String> PROJECT_SETTINGS;
 
@@ -176,10 +204,21 @@ public final class Preferences implements RpgleSourceConstants {
             DELIMITER_BEFORE_PARAMETER, ALIGN_SUB_FIELDS, BREAK_BETWEEN_CASE_CHANGE, BREAK_BEFORE_KEYWORD, SORT_CONST_VALUE_TO_END, REPLACE_PI_NAME,
             REMOVE_END_PROC_NAME, UNINDENT_COMPILER_DIRECTIVES, REMOVE_EMPTY_COMMENT_LINES, REMOVE_EMPTY_LINES_BEFORE_DCL_PI, CONDITION_PARENTHESES,
             FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS, FORMAT_SPECIAL_WORDS_OF_CALCULATIONS, MAX_NAME_LENGTH, MIN_NAME_LENGTH,
-            EXECUTE_IBM_FORMATTER, FORMAT_DECLARATIONS, CALCULATION_FORMATTER, FORMAT_ON_SAVE));
+            EXECUTE_IBM_FORMATTER, FORMAT_DECLARATIONS, CALCULATION_FORMATTER, FORMAT_ON_SAVE, DATA_TYPE_CHANGES, DECLARATION_TYPE_CHANGES,
+            KEYWORD_CHANGES, SPECIAL_WORD_CHANGES, OPERATION_CODE_CHANGES, BUILT_IN_FUNCTION_CHANGES));
         projectSettings.addAll(IBM_SETTINGS);
         PROJECT_SETTINGS = Collections.unmodifiableList(projectSettings);
     }
+
+    /*
+     * The settings of the formatter by the type of their values.
+     */
+    private static final List<String> BOOLEAN_SETTINGS = Collections
+        .unmodifiableList(Arrays.asList(PROJECT_SPECIFIC_SETTINGS, USE_CONST_KEYWORD, DELIMITER_BEFORE_PARAMETER, ALIGN_SUB_FIELDS,
+            BREAK_BETWEEN_CASE_CHANGE, BREAK_BEFORE_KEYWORD, SORT_CONST_VALUE_TO_END, REPLACE_PI_NAME, REMOVE_END_PROC_NAME,
+            UNINDENT_COMPILER_DIRECTIVES, REMOVE_EMPTY_COMMENT_LINES, REMOVE_EMPTY_LINES_BEFORE_DCL_PI, FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS,
+            FORMAT_SPECIAL_WORDS_OF_CALCULATIONS, EXECUTE_IBM_FORMATTER, FORMAT_DECLARATIONS, FORMAT_ON_SAVE));
+    private static final List<String> NUMBER_SETTINGS = Collections.unmodifiableList(Arrays.asList(MAX_NAME_LENGTH, MIN_NAME_LENGTH));
 
     /**
      * The IBM settings, whose values are numbers. The other IBM settings are
@@ -197,22 +236,30 @@ public final class Preferences implements RpgleSourceConstants {
         Arrays.asList(IBM_PRESERVE_RELATIVE_INDENT, IBM_SQL_FORMATTING, IBM_SQL_COLUMN_80, IBM_SQL_ENHANCED_FORMATTER, IBM_SQL_UPPERCASING));
 
     /**
-     * <code>true</code> for the preferences of a project. They return the word
-     * lists of the workspace.
+     * <code>true</code> for the preferences of a project. They never return a
+     * setting of the workspace or of RDi.
      */
     private final boolean project;
 
-    private final WordListCache cachedDataTypes = new WordListCache(DATA_TYPES);
-    private final WordListCache cachedDeclarationTypes = new WordListCache(DECLARATION_TYPES);
-    private final WordListCache cachedKeywords = new WordListCache(KEYWORDS);
-    private final WordListCache cachedKeywordParameters = new WordListCache(SPECIAL_WORDS);
-    private final WordListCache cachedOperationCodes = new WordListCache(OPERATION_CODES);
-    private final WordListCache cachedBuiltInFunctions = new WordListCache(BUILT_IN_FUNCTIONS);
+    /** The names of the IBM settings, that the preferences have */
+    private final List<String> ibmSettingNames;
 
-    private Preferences(IPreferenceStore preferenceStore, IPreferenceStore ibmPreferenceStore, boolean project) {
+    private final WordListCache cachedDataTypes = new WordListCache(DATA_TYPES, DATA_TYPE_CHANGES, KeywordUtils::getDefaultDataTypes);
+    private final WordListCache cachedDeclarationTypes = new WordListCache(DECLARATION_TYPES, DECLARATION_TYPE_CHANGES,
+        KeywordUtils::getDefaultDeclarationTypes);
+    private final WordListCache cachedKeywords = new WordListCache(KEYWORDS, KEYWORD_CHANGES, KeywordUtils::getDefaultKeywords);
+    private final WordListCache cachedKeywordParameters = new WordListCache(SPECIAL_WORDS, SPECIAL_WORD_CHANGES,
+        KeywordUtils::getDefaultSpecialWords);
+    private final WordListCache cachedOperationCodes = new WordListCache(OPERATION_CODES, OPERATION_CODE_CHANGES,
+        KeywordUtils::getDefaultOperationCodes);
+    private final WordListCache cachedBuiltInFunctions = new WordListCache(BUILT_IN_FUNCTIONS, BUILT_IN_FUNCTION_CHANGES,
+        KeywordUtils::getDefaultBuiltInFunctions);
+
+    private Preferences(IPreferenceStore preferenceStore, IPreferenceStore ibmPreferenceStore, boolean project, List<String> ibmSettingNames) {
         this.preferenceStore = preferenceStore;
         this.ibmPreferenceStore = ibmPreferenceStore;
         this.project = project;
+        this.ibmSettingNames = ibmSettingNames;
     }
 
     /**
@@ -220,37 +267,38 @@ public final class Preferences implements RpgleSourceConstants {
      */
     public synchronized static Preferences getInstance() {
         if (instance == null) {
-            instance = new Preferences(PreferenceStoreProvider.getPreferenceStore(), PreferenceStoreProvider.getIbmPreferenceStore(), false);
+            instance = new Preferences(PreferenceStoreProvider.getPreferenceStore(), PreferenceStoreProvider.getIbmPreferenceStore(), false,
+                IBM_SETTINGS);
         }
         return instance;
     }
 
     /**
      * Returns the preferences of a project, that are kept in the given
-     * preference store of the project. Their default values are those of the
-     * workspace. The word lists have no project specific values: they are
-     * always those of the workspace.
+     * preference store of the project.
      * <p>
      * The preferences of a project apply only, if
      * {@link #isProjectSpecificSettings()} returns <code>true</code>. Then all
-     * settings of the formatter come from the project, a setting, that the
-     * project does not contain, has the default value. An IBM setting, that the
-     * project does not contain, e.g. in the file of a former version, has the
-     * value of RDi.
+     * settings come from the project, never from the workspace or from RDi, so
+     * that a source is formatted the same way in every RDi. A setting of the
+     * formatter, that the project does not contain, has the default value. The
+     * word lists are the default lists with the changes of the project. The IBM
+     * settings have no default values: without them the sources of the project
+     * are not formatted, see {@link #getInvalidIbmSetting()}.
      * </p>
      *
      * @param projectPreferenceStore - the preference store of the project
      * @return the preferences of the project
      */
     public static Preferences forProject(IPreferenceStore projectPreferenceStore) {
-        return new Preferences(projectPreferenceStore, PreferenceStoreProvider.getIbmPreferenceStore(), true);
+        return new Preferences(projectPreferenceStore, PreferenceStoreProvider.getIbmPreferenceStore(), true, IBM_SETTINGS_OF_PROJECT);
     }
 
     /**
      * Returns preferences, whose IBM settings have the given values, e.g. the
      * values of the preference page, that are not saved yet. Only the getters
      * of the IBM settings return meaningful values, the other settings have no
-     * values. An IBM setting, that is missing in the map, has the value of RDi.
+     * values.
      *
      * @param ibmSettingValues - the values by the names of the IBM settings,
      *        see {@link #getIbmSettingValues()}
@@ -258,10 +306,16 @@ public final class Preferences implements RpgleSourceConstants {
      */
     public static Preferences forIbmSettingValues(Map<String, String> ibmSettingValues) {
 
-        Preferences preferences = new Preferences(new MapPreferenceStore(), PreferenceStoreProvider.getIbmPreferenceStore(), true);
-        preferences.setIbmSettingValues(ibmSettingValues);
+        IPreferenceStore store = new MapPreferenceStore();
+        List<String> names = new ArrayList<>();
+        for (String name : IBM_SETTINGS) {
+            if (ibmSettingValues.containsKey(name)) {
+                store.putValue(name, ibmSettingValues.get(name));
+                names.add(name);
+            }
+        }
 
-        return preferences;
+        return new Preferences(store, PreferenceStoreProvider.getIbmPreferenceStore(), true, names);
     }
 
     /**
@@ -269,16 +323,6 @@ public final class Preferences implements RpgleSourceConstants {
      */
     public boolean isProject() {
         return project;
-    }
-
-    /**
-     * A project has no word lists of its own: its getters return the lists of
-     * the workspace, its setters must not be called.
-     */
-    private void checkWordListsOfWorkspace() {
-        if (project) {
-            throw new IllegalStateException("A project has no word lists of its own.");
-        }
     }
 
     /**
@@ -291,10 +335,13 @@ public final class Preferences implements RpgleSourceConstants {
 
     /**
      * Returns <code>true</code>, if the project of the preferences has settings
-     * of its own. The preferences of the workspace never have.
+     * of its own. The preferences of the workspace never have. An invalid value
+     * does not disable the settings of the project, see {@link #validate()}:
+     * otherwise the settings of the workspace would apply without a message.
      */
     public boolean isProjectSpecificSettings() {
-        return preferenceStore.getBoolean(PROJECT_SPECIFIC_SETTINGS);
+        return !preferenceStore.isDefault(PROJECT_SPECIFIC_SETTINGS)
+            && !Boolean.FALSE.toString().equals(preferenceStore.getString(PROJECT_SPECIFIC_SETTINGS));
     }
 
     /**
@@ -302,7 +349,65 @@ public final class Preferences implements RpgleSourceConstants {
      * setters. Use {@link #removeProjectSpecificSettings()} to switch them off.
      */
     public void setProjectSpecificSettings() {
-        preferenceStore.setValue(PROJECT_SPECIFIC_SETTINGS, true);
+        setValue(PROJECT_SPECIFIC_SETTINGS, true);
+    }
+
+    /**
+     * Returns the value of a setting of the formatter. An invalid value would
+     * be read as <code>false</code>: the default value is returned instead.
+     */
+    private boolean getBoolean(String name) {
+
+        if (!isBoolean(preferenceStore.getString(name))) {
+            return preferenceStore.getDefaultBoolean(name);
+        }
+
+        return preferenceStore.getBoolean(name);
+    }
+
+    /**
+     * Returns the value of a setting of the formatter. An invalid value would
+     * be read as 0: the default value is returned instead.
+     */
+    private int getInt(String name) {
+
+        if (!isNumber(preferenceStore.getString(name))) {
+            return preferenceStore.getDefaultInt(name);
+        }
+
+        return preferenceStore.getInt(name);
+    }
+
+    /**
+     * Sets a value. A project also stores a value, that equals the default
+     * value: Eclipse would remove it, and the result would change, when a later
+     * version has another default value.
+     */
+    private void setValue(String name, String value) {
+
+        if (project) {
+            preferenceStore.putValue(name, value);
+        } else {
+            preferenceStore.setValue(name, value);
+        }
+    }
+
+    private void setValue(String name, boolean value) {
+
+        if (project) {
+            preferenceStore.putValue(name, Boolean.toString(value));
+        } else {
+            preferenceStore.setValue(name, value);
+        }
+    }
+
+    private void setValue(String name, int value) {
+
+        if (project) {
+            preferenceStore.putValue(name, Integer.toString(value));
+        } else {
+            preferenceStore.setValue(name, value);
+        }
     }
 
     /**
@@ -347,7 +452,7 @@ public final class Preferences implements RpgleSourceConstants {
             if (value == null) {
                 preferenceStore.setToDefault(name);
             } else {
-                preferenceStore.setValue(name, value);
+                setValue(name, value);
             }
         }
     }
@@ -408,12 +513,27 @@ public final class Preferences implements RpgleSourceConstants {
         } else if (IBM_END_COLUMN.equals(name)) {
             return IBM_END_COLUMN_MAX.equals(value) || isNumber(value);
         } else if (IBM_BOOLEAN_SETTINGS.contains(name)) {
-            return Boolean.TRUE.toString().equals(value) || Boolean.FALSE.toString().equals(value);
+            return isBoolean(value);
         } else if (IBM_KEYWORD_CASING_STYLE.equals(name)) {
             return IBM_KEYWORD_CASING_STYLES.contains(value);
         }
 
         return true;
+    }
+
+    private static boolean isBoolean(String value) {
+        return Boolean.TRUE.toString().equals(value) || Boolean.FALSE.toString().equals(value);
+    }
+
+    private static <E extends Enum<E>> boolean isConstant(Class<E> type, String value) {
+
+        for (E constant : type.getEnumConstants()) {
+            if (constant.name().equals(value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static boolean isNumber(String value) {
@@ -427,19 +547,111 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     /**
-     * Returns <code>true</code>, if the project has IBM settings of its own.
-     * The file of a project of a former version has none, and the workspace
-     * never has: then the IBM settings of RDi apply.
+     * Returns the names of the IBM settings, that a project has.
      */
-    public boolean hasIbmSettings() {
+    public static List<String> getIbmSettingNamesOfProject() {
+        return IBM_SETTINGS_OF_PROJECT;
+    }
 
-        for (String name : IBM_SETTINGS) {
-            if (isIbmSettingOfProject(name)) {
-                return true;
+    /**
+     * Returns the first IBM setting, that is missing in the project or has an
+     * invalid value, e.g. in the file of a project of version 2.2.0 or after a
+     * merge. The sources of such a project are not formatted: with the value of
+     * RDi the result would depend on the RDi.
+     *
+     * @return the name of the setting or <code>null</code>, if all are valid.
+     *         The workspace always returns <code>null</code>.
+     */
+    public String getInvalidIbmSetting() {
+
+        if (!project) {
+            return null;
+        }
+
+        for (String name : IBM_SETTINGS_OF_PROJECT) {
+            if (preferenceStore.isDefault(name) || !isValidIbmSettingValue(name, preferenceStore.getString(name))) {
+                return name;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /**
+     * Checks, whether sources can be formatted with the preferences. A project
+     * must have all IBM settings, and its settings must be valid.
+     *
+     * @return the error message or <code>null</code>
+     */
+    public String validate() {
+
+        String invalidSetting = getInvalidIbmSetting();
+        if (invalidSetting == null) {
+            invalidSetting = getInvalidFormatterSetting();
+        }
+
+        if (invalidSetting == null) {
+            return null;
+        }
+
+        return Messages.bind(Messages.Error_Project_settings_incomplete_A, invalidSetting);
+    }
+
+    /**
+     * Returns the first setting of the formatter, that has an invalid value in
+     * the project, e.g. after a merge of the file. A missing setting is valid,
+     * because it has the default value.
+     *
+     * @return the name of the setting or <code>null</code>
+     */
+    private String getInvalidFormatterSetting() {
+
+        if (!project) {
+            return null;
+        }
+
+        for (String name : PROJECT_SETTINGS) {
+            if (!preferenceStore.isDefault(name) && !isValidFormatterSettingValue(name, preferenceStore.getString(name))) {
+                return name;
+            }
+        }
+
+        return null;
+    }
+
+    private static boolean isValidFormatterSettingValue(String name, String value) {
+
+        if (BOOLEAN_SETTINGS.contains(name)) {
+            return isBoolean(value);
+        } else if (NUMBER_SETTINGS.contains(name)) {
+            return isNumber(value);
+        } else if (PARAMETER_SPACING_STYLE.equals(name)) {
+            return isConstant(ParameterSpacingStyle.class, value);
+        } else if (CONDITION_PARENTHESES.equals(name)) {
+            return isConstant(ConditionParentheses.class, value);
+        } else if (CALCULATION_FORMATTER.equals(name)) {
+            return isConstant(CalculationFormatter.class, value);
+        }
+
+        return true;
+    }
+
+    /**
+     * Returns the IBM settings, that the project contains with a valid value.
+     *
+     * @return the values as text by the names of the IBM settings
+     */
+    public Map<String, String> getValidIbmSettingValues() {
+
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String name : ibmSettingNames) {
+            IPreferenceStore store = getIbmStore();
+            if (!store.isDefault(name) && isValidIbmSettingValue(name, store.getString(name))) {
+                values.put(name, store.getString(name));
+            }
+        }
+
+        return values;
     }
 
     /**
@@ -447,7 +659,9 @@ public final class Preferences implements RpgleSourceConstants {
      * boolean is always <code>true</code> or <code>false</code>, also if RDi
      * has neither a value nor a default value, like for
      * {@link #IBM_SQL_COLUMN_80}. Its text would be empty, which the import of
-     * a profile rejects.
+     * a profile rejects. A project does not have the settings, that only RDi
+     * uses: they would be written into RDi, when a profile of the project is
+     * imported.
      *
      * @return the values as text by the names of the IBM settings, in the order
      *         of {@link #getIbmSettingNames()}
@@ -455,8 +669,8 @@ public final class Preferences implements RpgleSourceConstants {
     public Map<String, String> getIbmSettingValues() {
 
         Map<String, String> values = new LinkedHashMap<>();
-        for (String name : IBM_SETTINGS) {
-            IPreferenceStore store = getIbmStore(name);
+        for (String name : ibmSettingNames) {
+            IPreferenceStore store = getIbmStore();
             values.put(name, IBM_BOOLEAN_SETTINGS.contains(name) ? Boolean.toString(store.getBoolean(name)) : store.getString(name));
         }
 
@@ -517,45 +731,35 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     /**
-     * Sets the IBM settings. A project stores them in its file, the workspace
-     * writes them into the settings of RDi. An IBM setting, that is missing in
-     * the map, keeps its value.
-     * <p>
-     * The values are stored as text. Eclipse removes a number or a boolean,
-     * that equals its default value, and a project has no default values of the
-     * IBM settings: e.g. an indent of 0 would be lost and the value of RDi
-     * would apply.
-     * </p>
+     * Sets the IBM settings. A project stores them in its file, without those,
+     * that only RDi uses. The workspace writes them into the settings of RDi.
+     * An IBM setting, that is missing in the map, keeps its value.
      *
      * @param values - the values as text by the names of the IBM settings, see
      *        {@link #getIbmSettingValues()}
      */
     public void setIbmSettingValues(Map<String, String> values) {
 
-        IPreferenceStore store = project ? preferenceStore : ibmPreferenceStore;
         for (String name : IBM_SETTINGS) {
             String value = values.get(name);
-            if (value != null) {
-                store.setValue(name, value);
+            if (!ibmSettingNames.contains(name)) {
+                preferenceStore.setToDefault(name);
+            } else if (value != null) {
+                if (project) {
+                    preferenceStore.putValue(name, value);
+                } else {
+                    ibmPreferenceStore.setValue(name, value);
+                }
             }
         }
     }
 
     /**
-     * Returns the store of an IBM setting: the store of the project, if the
-     * project has a value of its own, otherwise the store of RDi.
+     * Returns the store of the IBM settings: the store of the project or the
+     * store of RDi.
      */
-    private IPreferenceStore getIbmStore(String name) {
-
-        if (isIbmSettingOfProject(name)) {
-            return preferenceStore;
-        }
-
-        return ibmPreferenceStore;
-    }
-
-    private boolean isIbmSettingOfProject(String name) {
-        return project && !preferenceStore.isDefault(name);
+    private IPreferenceStore getIbmStore() {
+        return project ? preferenceStore : ibmPreferenceStore;
     }
 
     public String getStartColumnAsText() {
@@ -567,14 +771,14 @@ public final class Preferences implements RpgleSourceConstants {
 
     public int getStartColumn() {
 
-        int startColumn = getIbmStore(IBM_START_COLUMN).getInt(IBM_START_COLUMN);
+        int startColumn = getIbmStore().getInt(IBM_START_COLUMN);
 
         return startColumn;
     }
 
     public String getEndColumnAsText() {
 
-        IPreferenceStore store = getIbmStore(IBM_END_COLUMN);
+        IPreferenceStore store = getIbmStore();
         String endColumnStr = store.getString(IBM_END_COLUMN);
         if (!IBM_END_COLUMN_MAX.equals(endColumnStr)) {
             endColumnStr = Integer.toString(store.getInt(IBM_END_COLUMN));
@@ -585,21 +789,17 @@ public final class Preferences implements RpgleSourceConstants {
 
     public int getEndColumn() {
 
-        IPreferenceStore store = getIbmStore(IBM_END_COLUMN);
-        String strLength = store.getString(IBM_END_COLUMN);
-        if (IBM_END_COLUMN_MAX.equals(strLength)) {
+        IPreferenceStore store = getIbmStore();
+        if (IBM_END_COLUMN_MAX.equals(store.getString(IBM_END_COLUMN))) {
             return Integer.MAX_VALUE;
         }
 
-        if (StringUtils.isNullOrEmpty(strLength)) {
-            return store.getInt(IBM_END_COLUMN);
-        }
-
-        return Integer.parseInt(strLength);
+        // Returns 0 for an invalid value, see validate().
+        return store.getInt(IBM_END_COLUMN);
     }
 
     public int getIndent() {
-        return getIbmStore(IBM_INDENT).getInt(IBM_INDENT);
+        return getIbmStore().getInt(IBM_INDENT);
     }
 
     /**
@@ -607,7 +807,7 @@ public final class Preferences implements RpgleSourceConstants {
      * IBM preference "Indent WHEN/OTHER within SELECT statement".
      */
     public int getSelectIndent() {
-        return getIbmStore(IBM_SELECT_INDENT).getInt(IBM_SELECT_INDENT);
+        return getIbmStore().getInt(IBM_SELECT_INDENT);
     }
 
     /**
@@ -616,7 +816,7 @@ public final class Preferences implements RpgleSourceConstants {
      * indentation of continued lines". Otherwise continued lines are lined up.
      */
     public boolean isPreserveRelativeIndentOfContinuedLines() {
-        return getIbmStore(IBM_PRESERVE_RELATIVE_INDENT).getBoolean(IBM_PRESERVE_RELATIVE_INDENT);
+        return getIbmStore().getBoolean(IBM_PRESERVE_RELATIVE_INDENT);
     }
 
     /**
@@ -625,7 +825,7 @@ public final class Preferences implements RpgleSourceConstants {
      * their casing is changed.
      */
     public boolean isFormatEmbeddedSql() {
-        return getIbmStore(IBM_SQL_FORMATTING).getBoolean(IBM_SQL_FORMATTING);
+        return getIbmStore().getBoolean(IBM_SQL_FORMATTING);
     }
 
     /**
@@ -635,7 +835,7 @@ public final class Preferences implements RpgleSourceConstants {
      * it.
      */
     public boolean isSqlBeyondColumn80() {
-        return getIbmStore(IBM_SQL_COLUMN_80).getBoolean(IBM_SQL_COLUMN_80);
+        return getIbmStore().getBoolean(IBM_SQL_COLUMN_80);
     }
 
     /**
@@ -645,7 +845,7 @@ public final class Preferences implements RpgleSourceConstants {
      * iRPGFormatter always uses that formatter.
      */
     public boolean isUseEnhancedSqlFormatter() {
-        return getIbmStore(IBM_SQL_ENHANCED_FORMATTER).getBoolean(IBM_SQL_ENHANCED_FORMATTER);
+        return getIbmStore().getBoolean(IBM_SQL_ENHANCED_FORMATTER);
     }
 
     /**
@@ -654,7 +854,7 @@ public final class Preferences implements RpgleSourceConstants {
      * formatting.
      */
     public boolean isSqlUppercasing() {
-        return getIbmStore(IBM_SQL_UPPERCASING).getBoolean(IBM_SQL_UPPERCASING);
+        return getIbmStore().getBoolean(IBM_SQL_UPPERCASING);
     }
 
     /**
@@ -662,7 +862,7 @@ public final class Preferences implements RpgleSourceConstants {
      * statement, see IBM preference "Indent" of the ILE RPG SQL formatting.
      */
     public int getSqlIndent() {
-        return getIbmStore(IBM_SQL_INDENT).getInt(IBM_SQL_INDENT);
+        return getIbmStore().getInt(IBM_SQL_INDENT);
     }
 
     /**
@@ -670,7 +870,7 @@ public final class Preferences implements RpgleSourceConstants {
      * IBM preference "New line: On comma" of the ILE RPG SQL formatting.
      */
     public SqlBreakStyle getSqlBreakOnComma() {
-        return SqlBreakStyle.fromIbmValue(getIbmStore(IBM_SQL_BREAK_ON_COMMA).getInt(IBM_SQL_BREAK_ON_COMMA));
+        return SqlBreakStyle.fromIbmValue(getIbmStore().getInt(IBM_SQL_BREAK_ON_COMMA));
     }
 
     /**
@@ -678,7 +878,7 @@ public final class Preferences implements RpgleSourceConstants {
      * preference "On AND/OR keywords" of the ILE RPG SQL formatting.
      */
     public SqlBreakStyle getSqlBreakOnAndOr() {
-        return SqlBreakStyle.fromIbmValue(getIbmStore(IBM_SQL_BREAK_ON_AND_OR).getInt(IBM_SQL_BREAK_ON_AND_OR));
+        return SqlBreakStyle.fromIbmValue(getIbmStore().getInt(IBM_SQL_BREAK_ON_AND_OR));
     }
 
     /**
@@ -708,13 +908,13 @@ public final class Preferences implements RpgleSourceConstants {
             return SqlCasingStyle.IGNORE;
         }
 
-        switch (getIbmStore(IBM_SQL_CASING_STYLE).getInt(IBM_SQL_CASING_STYLE)) {
+        switch (getIbmStore().getInt(IBM_SQL_CASING_STYLE)) {
         case 0:
             return SqlCasingStyle.UPPER;
         case 1:
             return SqlCasingStyle.LOWER;
         case 2:
-            return SqlCasingStyle.fromIbmValue(getIbmStore(customKey).getInt(customKey));
+            return SqlCasingStyle.fromIbmValue(getIbmStore().getInt(customKey));
         default:
             return SqlCasingStyle.IGNORE;
         }
@@ -722,7 +922,7 @@ public final class Preferences implements RpgleSourceConstants {
 
     public KeywordCasingStyle getKeywordCasingStyle() {
 
-        String ibmCasingStyle = getIbmStore(IBM_KEYWORD_CASING_STYLE).getString(IBM_KEYWORD_CASING_STYLE);
+        String ibmCasingStyle = getIbmStore().getString(IBM_KEYWORD_CASING_STYLE);
         if ("ENDXX".equals(ibmCasingStyle)) {
             return KeywordCasingStyle.UPPERCASE;
         } else if ("EndXx".equals(ibmCasingStyle)) {
@@ -755,95 +955,95 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public void setParameterSpacingStyle(ParameterSpacingStyle style) {
-        preferenceStore.setValue(PARAMETER_SPACING_STYLE, style.name());
+        setValue(PARAMETER_SPACING_STYLE, style.name());
     }
 
     public boolean isUseConstKeyword() {
-        return preferenceStore.getBoolean(USE_CONST_KEYWORD);
+        return getBoolean(USE_CONST_KEYWORD);
     }
 
     public void setUseConstKeyword(boolean useConstKeyword) {
-        preferenceStore.setValue(USE_CONST_KEYWORD, useConstKeyword);
+        setValue(USE_CONST_KEYWORD, useConstKeyword);
     }
 
     public boolean isDelimiterBeforeParameter() {
-        return preferenceStore.getBoolean(DELIMITER_BEFORE_PARAMETER);
+        return getBoolean(DELIMITER_BEFORE_PARAMETER);
     }
 
     public void setDelimiterBeforeParameter(boolean delimiterBeforeParameter) {
-        preferenceStore.setValue(DELIMITER_BEFORE_PARAMETER, delimiterBeforeParameter);
+        setValue(DELIMITER_BEFORE_PARAMETER, delimiterBeforeParameter);
     }
 
     public boolean isAlignSubFields() {
-        return preferenceStore.getBoolean(ALIGN_SUB_FIELDS);
+        return getBoolean(ALIGN_SUB_FIELDS);
     }
 
     public void setAlignSubFields(boolean enabled) {
-        preferenceStore.setValue(ALIGN_SUB_FIELDS, enabled);
+        setValue(ALIGN_SUB_FIELDS, enabled);
     }
 
     public boolean isBreakBetweenCaseChange() {
-        return preferenceStore.getBoolean(BREAK_BETWEEN_CASE_CHANGE);
+        return getBoolean(BREAK_BETWEEN_CASE_CHANGE);
     }
 
     public void setBreakBetweenCaseChange(boolean enabled) {
-        preferenceStore.setValue(BREAK_BETWEEN_CASE_CHANGE, enabled);
+        setValue(BREAK_BETWEEN_CASE_CHANGE, enabled);
     }
 
     public boolean isBreakBeforeKeyword() {
-        return preferenceStore.getBoolean(BREAK_BEFORE_KEYWORD);
+        return getBoolean(BREAK_BEFORE_KEYWORD);
     }
 
     public void setBreakBeforeKeyword(boolean enabled) {
-        preferenceStore.setValue(BREAK_BEFORE_KEYWORD, enabled);
+        setValue(BREAK_BEFORE_KEYWORD, enabled);
     }
 
     public boolean isSortConstValueToEnd() {
-        return preferenceStore.getBoolean(SORT_CONST_VALUE_TO_END);
+        return getBoolean(SORT_CONST_VALUE_TO_END);
     }
 
     public void setSortConstValueToEnd(boolean enabled) {
-        preferenceStore.setValue(SORT_CONST_VALUE_TO_END, enabled);
+        setValue(SORT_CONST_VALUE_TO_END, enabled);
     }
 
     public boolean isReplacePiName() {
-        return preferenceStore.getBoolean(REPLACE_PI_NAME);
+        return getBoolean(REPLACE_PI_NAME);
     }
 
     public void setReplacePiName(boolean enabled) {
-        preferenceStore.setValue(REPLACE_PI_NAME, enabled);
+        setValue(REPLACE_PI_NAME, enabled);
     }
 
     public boolean isRemoveEndProcName() {
-        return preferenceStore.getBoolean(REMOVE_END_PROC_NAME);
+        return getBoolean(REMOVE_END_PROC_NAME);
     }
 
     public void setRemoveEndProcName(boolean enabled) {
-        preferenceStore.setValue(REMOVE_END_PROC_NAME, enabled);
+        setValue(REMOVE_END_PROC_NAME, enabled);
     }
 
     public boolean isUnindentCompilerDirectives() {
-        return preferenceStore.getBoolean(UNINDENT_COMPILER_DIRECTIVES);
+        return getBoolean(UNINDENT_COMPILER_DIRECTIVES);
     }
 
     public void setUnindentCompilerDirectives(boolean enabled) {
-        preferenceStore.setValue(UNINDENT_COMPILER_DIRECTIVES, enabled);
+        setValue(UNINDENT_COMPILER_DIRECTIVES, enabled);
     }
 
     public boolean isRemoveEmptyCommentLines() {
-        return preferenceStore.getBoolean(REMOVE_EMPTY_COMMENT_LINES);
+        return getBoolean(REMOVE_EMPTY_COMMENT_LINES);
     }
 
     public void setRemoveEmptyCommentLines(boolean enabled) {
-        preferenceStore.setValue(REMOVE_EMPTY_COMMENT_LINES, enabled);
+        setValue(REMOVE_EMPTY_COMMENT_LINES, enabled);
     }
 
     public boolean isRemoveEmptyLinesBeforeDclPi() {
-        return preferenceStore.getBoolean(REMOVE_EMPTY_LINES_BEFORE_DCL_PI);
+        return getBoolean(REMOVE_EMPTY_LINES_BEFORE_DCL_PI);
     }
 
     public void setRemoveEmptyLinesBeforeDclPi(boolean enabled) {
-        preferenceStore.setValue(REMOVE_EMPTY_LINES_BEFORE_DCL_PI, enabled);
+        setValue(REMOVE_EMPTY_LINES_BEFORE_DCL_PI, enabled);
     }
 
     public boolean getDefaultRemoveEmptyLinesBeforeDclPi() {
@@ -863,7 +1063,7 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public void setConditionParentheses(ConditionParentheses style) {
-        preferenceStore.setValue(CONDITION_PARENTHESES, style.name());
+        setValue(CONDITION_PARENTHESES, style.name());
     }
 
     public String[] getConditionParenthesesStyles() {
@@ -883,11 +1083,11 @@ public final class Preferences implements RpgleSourceConstants {
      * functions of the calculations are formatted in the keyword casing style.
      */
     public boolean isFormatOperationCodesAndBuiltInFunctions() {
-        return preferenceStore.getBoolean(FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS);
+        return getBoolean(FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS);
     }
 
     public void setFormatOperationCodesAndBuiltInFunctions(boolean enabled) {
-        preferenceStore.setValue(FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS, enabled);
+        setValue(FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS, enabled);
     }
 
     public boolean getDefaultFormatOperationCodesAndBuiltInFunctions() {
@@ -895,11 +1095,11 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public boolean isFormatSpecialWordsOfCalculations() {
-        return preferenceStore.getBoolean(FORMAT_SPECIAL_WORDS_OF_CALCULATIONS);
+        return getBoolean(FORMAT_SPECIAL_WORDS_OF_CALCULATIONS);
     }
 
     public void setFormatSpecialWordsOfCalculations(boolean enabled) {
-        preferenceStore.setValue(FORMAT_SPECIAL_WORDS_OF_CALCULATIONS, enabled);
+        setValue(FORMAT_SPECIAL_WORDS_OF_CALCULATIONS, enabled);
     }
 
     public boolean getDefaultFormatSpecialWordsOfCalculations() {
@@ -911,16 +1111,11 @@ public final class Preferences implements RpgleSourceConstants {
      * code in upper case.
      */
     public Map<String, String> getOperationCodes() {
-        if (project) {
-            return getInstance().getOperationCodes();
-        }
-        return cachedOperationCodes.get(preferenceStore);
+        return cachedOperationCodes.get(preferenceStore, project);
     }
 
     public void setOperationCodes(Map<String, String> operationCodes) {
-        checkWordListsOfWorkspace();
-        String value = KeywordUtils.keywordsToString(operationCodes);
-        preferenceStore.setValue(OPERATION_CODES, value);
+        cachedOperationCodes.set(preferenceStore, project, operationCodes);
     }
 
     public Map<String, String> getDefaultOperationCodes() {
@@ -932,16 +1127,11 @@ public final class Preferences implements RpgleSourceConstants {
      * function in upper case.
      */
     public Map<String, String> getBuiltInFunctions() {
-        if (project) {
-            return getInstance().getBuiltInFunctions();
-        }
-        return cachedBuiltInFunctions.get(preferenceStore);
+        return cachedBuiltInFunctions.get(preferenceStore, project);
     }
 
     public void setBuiltInFunctions(Map<String, String> builtInFunctions) {
-        checkWordListsOfWorkspace();
-        String value = KeywordUtils.keywordsToString(builtInFunctions);
-        preferenceStore.setValue(BUILT_IN_FUNCTIONS, value);
+        cachedBuiltInFunctions.set(preferenceStore, project, builtInFunctions);
     }
 
     public Map<String, String> getDefaultBuiltInFunctions() {
@@ -954,11 +1144,11 @@ public final class Preferences implements RpgleSourceConstants {
      * directives.
      */
     public boolean isFormatDeclarations() {
-        return preferenceStore.getBoolean(FORMAT_DECLARATIONS);
+        return getBoolean(FORMAT_DECLARATIONS);
     }
 
     public void setFormatDeclarations(boolean enabled) {
-        preferenceStore.setValue(FORMAT_DECLARATIONS, enabled);
+        setValue(FORMAT_DECLARATIONS, enabled);
     }
 
     /**
@@ -966,6 +1156,10 @@ public final class Preferences implements RpgleSourceConstants {
      * <p>
      * The preference replaces "Execute IBM formatter". If that one was switched
      * off, the calculations stay unchanged.
+     * </p>
+     * <p>
+     * A project never uses the IBM formatter, because that one always formats
+     * with the settings of RDi: iRPGFormatter formats the calculations instead.
      * </p>
      */
     public CalculationFormatter getCalculationFormatter() {
@@ -975,50 +1169,63 @@ public final class Preferences implements RpgleSourceConstants {
             return CalculationFormatter.OFF;
         }
 
+        CalculationFormatter formatter;
         try {
-            return CalculationFormatter.valueOf(preferenceStore.getString(CALCULATION_FORMATTER));
+            formatter = CalculationFormatter.valueOf(preferenceStore.getString(CALCULATION_FORMATTER));
         } catch (Exception e) {
-            return getDefaultCalculationFormatter();
+            formatter = getDefaultCalculationFormatter();
         }
+
+        if (project && formatter == CalculationFormatter.IBM_FORMATTER) {
+            return CalculationFormatter.IRPG_FORMATTER;
+        }
+
+        return formatter;
     }
 
     public void setCalculationFormatter(CalculationFormatter formatter) {
-        preferenceStore.setValue(CALCULATION_FORMATTER, formatter.name());
+        setValue(CALCULATION_FORMATTER, formatter.name());
         // The replaced preference must not override the new one, when it
         // becomes the default value.
         preferenceStore.setToDefault(EXECUTE_IBM_FORMATTER);
     }
 
+    /**
+     * Returns the labels of the formatters of the calculations, that can be
+     * selected. A project cannot use the IBM formatter.
+     */
     public String[] getCalculationFormatters() {
         List<String> calculationFormatters = new LinkedList<>();
         for (CalculationFormatter formatter : CalculationFormatter.values()) {
-            calculationFormatters.add(formatter.getDisplayName());
+            if (!project || formatter != CalculationFormatter.IBM_FORMATTER) {
+                calculationFormatters.add(formatter.getDisplayName());
+            }
         }
         return calculationFormatters.toArray(new String[0]);
     }
 
     public boolean isFormatOnSave() {
-        return preferenceStore.getBoolean(FORMAT_ON_SAVE);
+        return getBoolean(FORMAT_ON_SAVE);
     }
 
     public void setFormatOnSave(boolean enabled) {
-        preferenceStore.setValue(FORMAT_ON_SAVE, enabled);
+        setValue(FORMAT_ON_SAVE, enabled);
     }
 
     public int getMaxNameLength() {
-        return preferenceStore.getInt(MAX_NAME_LENGTH);
+        return getInt(MAX_NAME_LENGTH);
     }
 
     public void setMaxNameLength(int maxNameLength) {
-        preferenceStore.setValue(MAX_NAME_LENGTH, maxNameLength);
+        setValue(MAX_NAME_LENGTH, maxNameLength);
     }
 
     public int getMinNameLength() {
-        return preferenceStore.getInt(MIN_NAME_LENGTH);
+        return getInt(MIN_NAME_LENGTH);
     }
 
     public void setMinLiteralLength(int minLiteralLength) {
-        preferenceStore.setValue(MIN_NAME_LENGTH, minLiteralLength);
+        setValue(MIN_NAME_LENGTH, minLiteralLength);
     }
 
     public String getDefaultFormatterSource() {
@@ -1026,7 +1233,7 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public void setDefaultFormatterSource(String source) {
-        preferenceStore.setValue(DEFAULT_FORMATTER_SOURCE, source);
+        setValue(DEFAULT_FORMATTER_SOURCE, source);
     }
 
     public String getCustomFormatterSource() {
@@ -1034,7 +1241,7 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public void setCustomFormatterSource(String source) {
-        preferenceStore.setValue(CUSTOM_FORMATTER_SOURCE, source);
+        setValue(CUSTOM_FORMATTER_SOURCE, source);
     }
 
     public boolean isCustomPreviewContent() {
@@ -1042,7 +1249,7 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public void setCustomPreviewContent(boolean customPreviewContent) {
-        preferenceStore.setValue(CUSTOM_PREVIEW_CONTENT, customPreviewContent);
+        setValue(CUSTOM_PREVIEW_CONTENT, customPreviewContent);
     }
 
     public int getFormatterPreviewVerticalRulerColumn() {
@@ -1050,7 +1257,7 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public void setFormatterPreviewVerticalRulerColumn(int column) {
-        preferenceStore.setValue(FORMATTER_PREVIEW_VERTICAL_RULER_COLUMN, column);
+        setValue(FORMATTER_PREVIEW_VERTICAL_RULER_COLUMN, column);
     }
 
     public String getUserKeyActions() {
@@ -1058,55 +1265,35 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     public Map<String, String> getDataTypes() {
-        if (project) {
-            return getInstance().getDataTypes();
-        }
-        return cachedDataTypes.get(preferenceStore);
+        return cachedDataTypes.get(preferenceStore, project);
     }
 
     public Map<String, String> getDeclarationTypes() {
-        if (project) {
-            return getInstance().getDeclarationTypes();
-        }
-        return cachedDeclarationTypes.get(preferenceStore);
+        return cachedDeclarationTypes.get(preferenceStore, project);
     }
 
     public void setDataTypes(Map<String, String> dataTypes) {
-        checkWordListsOfWorkspace();
-        String value = KeywordUtils.keywordsToString(dataTypes);
-        preferenceStore.setValue(DATA_TYPES, value);
+        cachedDataTypes.set(preferenceStore, project, dataTypes);
     }
 
     public void setDeclarationTypes(Map<String, String> declarationTypes) {
-        checkWordListsOfWorkspace();
-        String value = KeywordUtils.keywordsToString(declarationTypes);
-        preferenceStore.setValue(DECLARATION_TYPES, value);
+        cachedDeclarationTypes.set(preferenceStore, project, declarationTypes);
     }
 
     public Map<String, String> getKeywords() {
-        if (project) {
-            return getInstance().getKeywords();
-        }
-        return cachedKeywords.get(preferenceStore);
+        return cachedKeywords.get(preferenceStore, project);
     }
 
     public void setKeywords(Map<String, String> keywords) {
-        checkWordListsOfWorkspace();
-        String value = KeywordUtils.keywordsToString(keywords);
-        preferenceStore.setValue(KEYWORDS, value);
+        cachedKeywords.set(preferenceStore, project, keywords);
     }
 
     public Map<String, String> getSpecialWords() {
-        if (project) {
-            return getInstance().getSpecialWords();
-        }
-        return cachedKeywordParameters.get(preferenceStore);
+        return cachedKeywordParameters.get(preferenceStore, project);
     }
 
     public void setSpecialWords(Map<String, String> keywordParameters) {
-        checkWordListsOfWorkspace();
-        String value = KeywordUtils.keywordsToString(keywordParameters);
-        preferenceStore.setValue(SPECIAL_WORDS, value);
+        cachedKeywordParameters.set(preferenceStore, project, keywordParameters);
     }
 
     public void initializeDefaultPreferences() {

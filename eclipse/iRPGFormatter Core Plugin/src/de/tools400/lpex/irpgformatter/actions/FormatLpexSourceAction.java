@@ -79,12 +79,18 @@ public class FormatLpexSourceAction implements LpexAction {
                 endLine = -1;
             }
 
+            Preferences preferences = SourcePreferences.get(view);
+
             String validationError = RpgleFormatter.validateInput(input);
+            if (validationError == null) {
+                validationError = preferences.validate();
+            }
+
             if (validationError != null) {
                 MessageDialog.openError(UIUtils.getShell(), Messages.E_R_R_O_R, validationError);
                 return;
             } else {
-                executeFormatter(view, input, haveSelection, startLine);
+                executeFormatter(view, input, preferences, haveSelection, startLine);
             }
 
         } catch (BlockStructureException e) {
@@ -103,9 +109,8 @@ public class FormatLpexSourceAction implements LpexAction {
         }
     }
 
-    private void executeFormatter(LpexView view, RpgleLpexInput input, boolean haveSelection, int startLine) throws RpgleFormatterException {
-
-        Preferences preferences = SourcePreferences.get(view);
+    private void executeFormatter(LpexView view, RpgleLpexInput input, Preferences preferences, boolean haveSelection, int startLine)
+        throws RpgleFormatterException {
 
         CalculationFormatter calculationFormatter = preferences.getCalculationFormatter();
         boolean executeIbmFormatter = calculationFormatter == CalculationFormatter.IBM_FORMATTER;

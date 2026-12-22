@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.handlers.resolvers;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.viewers.IStructuredSelection;
@@ -165,7 +166,7 @@ public class RemoteMembersResolver extends AbstractResolver {
         String library = getLibraryName(element);
         String file = getFileName(element);
         String member = getMemberName(element);
-        String type = getMemberType(element).toUpperCase();
+        String type = getMemberType(element).toUpperCase(Locale.ROOT);
 
         if (RpgleFormatter.isSupportedSourceType(type) && isNewSource(connectionName + ":" + library + "/" + file + "(" + member + ")")) {
             SourceMember sourceMember = new SourceMember(connectionName, profileName, library, file, member, type);

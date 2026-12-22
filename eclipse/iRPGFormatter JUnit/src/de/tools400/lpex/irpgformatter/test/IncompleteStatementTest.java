@@ -30,13 +30,13 @@ public class IncompleteStatementTest extends AbstractTestCase {
 
     @Test
     public void format_lastStatementIncomplete_isKeptAndReported() throws RpgleFormatterException {
-        assertFormattedWithWarning(new RpgleFormatter());
+        assertFormattedWithWarning(new RpgleFormatter(createFormatterConfig()));
     }
 
     @Test
     public void format_lastStatementIncomplete_withRulesOfEmptyLines() throws RpgleFormatterException {
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = createFormatterConfig();
         config.setRemoveEmptyCommentLines(true);
         config.setRemoveEmptyLinesBeforeDclPi(true);
 

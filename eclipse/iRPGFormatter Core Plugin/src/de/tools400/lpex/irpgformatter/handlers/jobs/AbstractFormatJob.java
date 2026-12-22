@@ -169,10 +169,17 @@ public abstract class AbstractFormatJob<T> extends Job {
                 ((AbstractProblemSource)problemSource).setMarkerFile(input.getLocalResource());
             }
 
+            // The sources of a batch may belong to projects with different
+            // settings.
+            Preferences preferences = getPreferences(source);
+            String settingsError = preferences.validate();
+
             if (validationError != null) {
                 reportNotFormatted(problemSource, ProblemFactory.fromValidation(problemSource, validationError));
+            } else if (settingsError != null) {
+                reportNotFormatted(problemSource, ProblemFactory.fromMessage(problemSource, settingsError));
             } else {
-                executeFormatter(source, problemSource, input, monitor);
+                executeFormatter(source, problemSource, input, preferences, monitor);
             }
 
         } catch (BatchAbortedException e) {
@@ -184,11 +191,9 @@ public abstract class AbstractFormatJob<T> extends Job {
         }
     }
 
-    private void executeFormatter(T source, IProblemSource problemSource, IRpgleInput input, IProgressMonitor monitor) throws Exception {
+    private void executeFormatter(T source, IProblemSource problemSource, IRpgleInput input, Preferences preferences, IProgressMonitor monitor)
+        throws Exception {
 
-        // The sources of a batch may belong to projects with different
-        // settings: each source gets a formatter of its own.
-        Preferences preferences = getPreferences(source);
         RpgleFormatter formatter = new RpgleFormatter(FormatterConfig.fromPreferences(preferences));
         formatter.setSourceLength(getSourceLength(source));
         int defaultIndent = preferences.getStartColumn() - 1;

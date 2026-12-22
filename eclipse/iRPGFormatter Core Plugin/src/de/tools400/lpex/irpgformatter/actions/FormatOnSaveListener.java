@@ -68,9 +68,15 @@ public final class FormatOnSaveListener {
             String validationError = RpgleFormatter.validateInput(input);
             if (validationError != null) {
                 return;
-            } else {
-                executeFormatter(view, input, preferences);
             }
+
+            String settingsError = preferences.validate();
+            if (settingsError != null) {
+                displaySettingsError(view, settingsError);
+                return;
+            }
+
+            executeFormatter(view, input, preferences);
 
         } catch (BlockStructureException e) {
             // No dialog on save, but the user must learn, why the source was
@@ -84,6 +90,18 @@ public final class FormatOnSaveListener {
         } catch (Throwable e) {
             IRpgleFormatterPlugin.logError("Format on save failed", e);
         }
+    }
+
+    /**
+     * Tells without a dialog, why the source was not formatted. The source is
+     * saved nevertheless.
+     */
+    private static void displaySettingsError(LpexView view, String settingsError) {
+
+        IProblemSource source = EditorSources.get(view);
+        FormatterProblems.getInstance().replace(source, ProblemFactory.fromMessage(source, settingsError));
+        LpexViewUtils.displayMessage(view, settingsError);
+        FormatterProblemsView.show(source);
     }
 
     private static void executeFormatter(LpexView view, IRpgleInput input, Preferences preferences) throws RpgleFormatterException {

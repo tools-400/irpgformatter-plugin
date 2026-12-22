@@ -158,7 +158,10 @@ The package `de.tools400.lpex.irpgformatter.api` is the only exported package of
   are read from `FormatterProblems` with the key of the `IProblemSource` of the job. `changed` compares the bytes of the
   file before and after the job. Like the menu, the job replaces the problems in the view and the markers; unlike the
   handlers, `FileFormatter` shows no dialog and does not activate the view.
-* `FileFormatter.isLocalCopyOfRemoteFile(IFile)` is `SourcePreferences.isLocalCopyOfRemoteFile()`.
+* `formatWorkspaceFile()` refreshes the folder `.settings` of the project first: Eclipse keeps the settings of a project
+  in memory and reads a file, that was changed outside of RDi, e.g. by `git pull`, only after a refresh.
+* `FileFormatter.findWorkspaceFile(File)` returns the file of the innermost open project.
+  `FileFormatter.isLocalCopyOfRemoteFile(IFile)` is `SourcePreferences.isLocalCopyOfRemoteFile()`.
 * `FileFormatResult` (status `FORMATTED`, `SKIPPED`, `FAILED`, `CANCELED`, `changed`, project settings, problems) and
   `FileFormatProblem` (severity, line, message) have no Eclipse types; `FileFormatResult.create()` derives the status
   from the counts of the job: a file, that was not formatted and has only information messages, is skipped.
@@ -167,7 +170,7 @@ The package `de.tools400.lpex.irpgformatter.api` is the only exported package of
 
 `iRPGFormatter iAgentBridge Plugin` contributes `FormatRpgTool` to the extension point
 `de.tools400.iagentbridge.core.plugin.tools` (see `EXTENDING.md` of iAgentBridge). The tool maps each path to a file of
-an open project (`IWorkspaceRoot.findFilesForLocationURI()`) or else to a local file, refuses local copies of Remote
+an open project (`FileFormatter.findWorkspaceFile()`) or else to a local file, refuses local copies of Remote
 Systems and files of editors with unsaved changes (checked in the UI thread), refreshes the workspace file and calls
 `FileFormatter`. `FormatRpgReport` builds the JSON of the result without Eclipse types.
 
@@ -235,7 +238,8 @@ The order of `SqlBreakStyle` and `SqlCasingStyle` matches the values of the IBM 
 * `SQLRPGLE.FORMATTING.onCase`, `SQLRPGLE.FORMATTING.comments` and `RPGLE.FORMATTING.refactoring.enabled` have only a
   default value, but no field on the pages of RDi. They are no IBM settings of iRPGFormatter.
 
-The keys are also the names of the IBM settings in the file of a project and the IDs of the IBM settings in a profile
+The keys are also the names of the IBM settings in the file of a project (`Preferences.getIbmSettingNamesOfProject()`,
+without the two settings, that only RDi uses) and the IDs of the IBM settings in a profile
 (`Preferences.getIbmSettingNames()`), with the values as text as RDi stores them, e.g. `*MAX` or `EndXx`. A profile, that
 is imported, gets only the IBM settings of the file (`ProfileData.getIbmSettings()`), so that the page knows, whether it
 contains any; they do not count for the check, whether the profile is complete.
@@ -260,36 +264,43 @@ Java 8, 11 and 21, the versions of RDi 9.6, 9.8 and 9.9.
 
 * `Preferences` has one instance per preference store: `getInstance()` for the workspace and `forProject()` for the
   `ProjectScope` of a project (file `.settings/de.tools400.lpex.irpgformatter.core.plugin.prefs`).
-* A project stores the IBM settings, too (`setIbmSettingValues()`), always as text: `ScopedPreferenceStore` removes a
-  number or a boolean, that equals its default value, and the project has no default values of the IBM settings, so that
-  e.g. an indent of 0 would be lost. The getters read an IBM setting from the project, if the project contains it,
-  otherwise from RDi (`getIbmStore()`): the file of a former version has none (`hasIbmSettings()`). `setIbmSettingValues()`
-  of the workspace writes into the settings of RDi. `forIbmSettingValues()` returns preferences with the IBM settings of
-  the page, that are not saved yet, for the preview (`FormatterConfig.setIbmSettings()`).
-* The IBM formatter and the LPEX editor always use the settings of RDi; only iRPGFormatter uses the IBM settings of a
-  project.
-* A project has no word lists of its own: the getters of the lists return those of the workspace, the setters throw an
-  `IllegalStateException`. Different lists per project would only be half a feature: `StatementIdentifier` and
-  `FormatCompilerDirectiveRule` tokenize with the lists of the workspace, and a changed list is stored as one line, that
-  does not get the new entries of later versions.
-* The key `projectSpecificSettings` switches the settings of a project on. Then all settings come from the project, a key,
-  that the project does not contain, has the default value. Keys are never mixed with the workspace: `ScopedPreferenceStore`
-  removes a value, that equals the default value, so that a search in the workspace would return the value of the
-  workspace instead. `removeProjectSpecificSettings()` resets all keys of the project.
-* `SourcePreferences` finds the preferences of a source for `FormatLpexSourceAction`, `FormatOnSaveListener` and
-  `FormatStreamFileJob` (each source of a batch gets a formatter of its own). Local copies of Remote Systems (properties of
-  `SystemIFileProperties`, like `EditorSources`) and files of `FormatJavaIoStreamFileJob` use the workspace.
-* The property page is `IRPGFormatterPreferencePage` as `IWorkbenchPropertyPage`, without the tabs of the word lists
-  (`hasWordLists()`). Without project specific settings it shows the settings of the workspace and disables them with
-  `ControlEnableState`. The state of the preview is always stored in the workspace.
+* The key `projectSpecificSettings` switches the settings of a project on. Then the result depends on the source, the
+  file of the project and the version of iRPGFormatter only, so that a fork or another RDi formats the same way.
+  `ProjectIsolationTest` formats with the same file in two environments, whose settings all differ, and compares all
+  fields of `FormatterConfig` by reflection: a new setting is tested without a change of the test.
+* Never read the preferences of the workspace in `formatter`, `rules`, `parser`, `statement` and `tokenizer`: their
+  classes get a `FormatterConfig`. There is no constructor without it, so that the compiler finds a forgotten one.
+  Convert the case with `Locale.ROOT`: in Turkish, `INZ` would become `ınz`.
+* A project stores every setting with `putValue()`, also a default value: `setValue()` of `ScopedPreferenceStore`
+  removes a value, that equals the default value, and the result would change, when a later version has another default
+  value. A key of iRPGFormatter, that the project does not contain, has the default value.
+  `removeProjectSpecificSettings()` resets all keys of the project.
+* The IBM settings of a project have no default values and never those of RDi. If one is missing or invalid
+  (`getInvalidIbmSetting()`) or a setting of iRPGFormatter is invalid, the sources of the project are not formatted
+  (`validate()`): this is the file of version 2.2.0 or the result of a merge. The getters must not throw an exception
+  then, because the user repairs the settings on the page: they return the default value or, for an IBM setting, 0. An
+  IBM setting, that a later version uses in addition, needs a default value and must not be required, because no
+  existing project has it.
+* `setIbmSettingValues()` of the workspace writes into the settings of RDi. `forIbmSettingValues()` returns preferences
+  with the IBM settings of the page, that are not saved yet, for the preview (`FormatterConfig.setIbmSettings()`).
+* The IBM formatter gets no settings, but always uses those of RDi: `getCalculationFormatter()` of a project returns
+  iRPGFormatter instead.
+* `SourcePreferences` finds the preferences of a source for `FormatLpexSourceAction`, `FormatOnSaveListener` and the
+  format jobs of local files (each source of a batch gets a formatter of its own). If the folder of a project contains
+  another project, the innermost project with settings of its own applies: `findFilesForLocationURI()` returns the outer
+  project first. It also returns linked files and folders, whose path can be shorter: they come last. Local copies of
+  Remote Systems (properties of `SystemIFileProperties`, like `EditorSources`) and files outside of the workspace use
+  the settings of the workspace.
+* The property page is `IRPGFormatterPreferencePage` as `IWorkbenchPropertyPage`. Without project specific settings it
+  shows the settings of the workspace and disables them with `ControlEnableState`. The state of the preview is always
+  stored in the workspace.
 * `IbmSettingsGroup` keeps the IBM settings of the page (`getValues()`, `null` = the settings of RDi) and whether they are
-  written into RDi (`isApplyToRdi()`, the toggle button **Apply to RDi**, disabled while `getValues()` is `null`).
-  Enabling the settings of the project and **Take Over RDi Settings** copy the settings of RDi. A project without IBM
-  settings gets them only this way or by an import, never by saving the page. The page takes over the settings of RDi
-  after `ControlEnableState.restore()`, which would otherwise reset the toggle button to its former state.
-* The status line compares the IBM settings by their names, as the formatter applies them
+  written into RDi (`isApplyToRdi()`, only after the import of a profile on the preference page). Enabling the settings of
+  the project and **Take Over RDi Settings** copy the settings of RDi. The page of an incomplete project shows the missing
+  settings with the values of RDi and stores them, when it is saved.
+* The import on the preference page compares the IBM settings by their names, as the formatter applies them
   (`Preferences.getIbmSettingDifferences()`). The rows of the settings are in a composite with two columns of equal
-  width; the status line and the buttons are below it in one column of the group: a long link, that spans columns of
+  width; the status line and the button are below it in one column of the group: a long link, that spans columns of
   equal width, makes `GridLayout` widen them beyond the group, and a control, that fills both columns, would hide the
   border of the group.
 
@@ -301,7 +312,15 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 * The list of special words is used for the declarations and for the calculations. A word added for the calculations is
   formatted in the declarations, too.
-* Once a user changed a list, the preference store holds the whole list. New entries of the defaults do not reach it.
+* Once a user changed a list, the preference store of the workspace holds the whole list. New entries of the defaults do
+  not reach it.
+* A project stores only its changes of the default lists (`WordListChanges`, keys `keywordChanges` etc.), one word per
+  line, an empty spelling removes the word. The line separator is always `\n`. Saving changes only the words, that were
+  edited: a change, that was made with another version and other default lists, must not get lost. If a default word is
+  missing in a list, that is taken over from the workspace or from a profile, it stays as it is in the project, because
+  the list of a former version does not contain the new words.
+* `StatementIdentifier` always uses the default lists (`FormatterConfig.fromDefaultWordLists()`): `LIKEDS` tells, that a
+  data structure has no `END-DS`. This is syntax, and a source could not be formatted, if a user removed the word.
 
 ## Translations
 
@@ -331,6 +350,11 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* 2026-12-22, Eclipse 4.6 with the bundles of RDi 9.6: after `refreshLocal()` of the folder `.settings`,
+  `ScopedPreferenceStore` returns the values of a file, that was created, changed or deleted outside of Eclipse, before it
+  the former ones. `findFilesForLocationURI()` returns the file in the outer project before the file in the inner project.
+* 2026-12-22: the SQL formatter of IBM i Access Client Solutions formats 2 of 26 statements differently in RDi 9.8 and
+  9.9 and most of them differently in RDi 9.6. With the locale `tr_TR` it reports a syntax error.
 * RDi 9.6, 2026-11-20: `format_rpg` writes the same bytes as **Source > iFormat**: 32 sources of Peek/400 and XMLGEN in a
   project with project specific settings (menu in the Project Explorer) and 32 local files outside of the workspace
   (menu in the Remote Systems view), with the same status and problems. LPEX shows a workspace file, that the tool

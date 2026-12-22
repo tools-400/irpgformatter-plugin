@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.problems;
 import java.io.File;
 import java.net.URI;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -145,7 +146,7 @@ public final class EditorSources {
         }
 
         // the source type like RemoteMembersResolver
-        String sourceType = member.getType() != null ? member.getType().toUpperCase() : ""; //$NON-NLS-1$
+        String sourceType = member.getType() != null ? member.getType().toUpperCase(Locale.ROOT) : ""; //$NON-NLS-1$
 
         return new MemberSource(new SourceMember(connection.getConnectionName(), connection.getProfileName(), member.getLibrary(), member.getFile(),
             member.getName(), sourceType));

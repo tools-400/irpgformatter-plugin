@@ -11,13 +11,8 @@ package de.tools400.lpex.irpgformatter.rules.casing;
 import java.util.Map;
 
 import de.tools400.lpex.irpgformatter.preferences.KeywordCasingStyle;
-import de.tools400.lpex.irpgformatter.preferences.Preferences;
 
 public class FormatDeclarationTypeRule extends AbstractLookupCasingRule {
-
-    public FormatDeclarationTypeRule() {
-        super(Preferences.getInstance().getDeclarationTypes());
-    }
 
     public FormatDeclarationTypeRule(Map<String, String> declarationTypes, KeywordCasingStyle keywordCasingStyle) {
         super(declarationTypes, keywordCasingStyle);

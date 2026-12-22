@@ -12,6 +12,7 @@ import java.io.File;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.viewers.IStructuredSelection;
@@ -87,7 +88,7 @@ public class JavaIoStreamFileResolver extends AbstractRemoteFileResolver {
     private void addFileIfSupported(File file) {
 
         String extension = FileUtils.getExtension(file.getName());
-        if (extension != null && RpgleFormatter.isSupportedSourceType(extension.toUpperCase()) && isNewSource(file.getAbsolutePath())) {
+        if (extension != null && RpgleFormatter.isSupportedSourceType(extension.toUpperCase(Locale.ROOT)) && isNewSource(file.getAbsolutePath())) {
             files.add(file);
         }
     }

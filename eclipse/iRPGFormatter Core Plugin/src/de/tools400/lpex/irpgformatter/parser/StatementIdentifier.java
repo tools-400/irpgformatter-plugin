@@ -8,7 +8,10 @@
 
 package de.tools400.lpex.irpgformatter.parser;
 
+import java.util.Locale;
+
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
+import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 import de.tools400.lpex.irpgformatter.statement.CollectedStatement;
 import de.tools400.lpex.irpgformatter.tokenizer.IToken;
@@ -16,6 +19,13 @@ import de.tools400.lpex.irpgformatter.tokenizer.TokenType;
 import de.tools400.lpex.irpgformatter.tokenizer.Tokenizer;
 
 public class StatementIdentifier implements RpgleSourceConstants {
+
+    /**
+     * Uses the default word lists: LIKEDS and the other keywords, that tell the
+     * structure of a source, are syntax. If the user removed one of them from a
+     * word list, the source could not be formatted.
+     */
+    private static final Tokenizer TOKENIZER = new Tokenizer(FormatterConfig.fromDefaultWordLists());
 
     /**
      * Identifies statement type with block context awareness. If inside a block
@@ -93,12 +103,11 @@ public class StatementIdentifier implements RpgleSourceConstants {
 
     private static boolean containsToken(String line, TokenType tokenType, String endStatement) throws RpgleFormatterException {
 
-        Tokenizer tokenizer = new Tokenizer();
-        IToken[] tokens = tokenizer.tokenize(line);
+        IToken[] tokens = TOKENIZER.tokenize(line);
 
         for (IToken token : tokens) {
             if (token.getType() == tokenType) {
-                if (endStatement.equals(token.getValue().toUpperCase())) {
+                if (endStatement.equals(token.getValue().toUpperCase(Locale.ROOT))) {
                     return true;
                 }
             }

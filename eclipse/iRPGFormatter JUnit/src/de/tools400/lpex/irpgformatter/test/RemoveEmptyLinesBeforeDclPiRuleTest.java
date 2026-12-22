@@ -33,7 +33,7 @@ public class RemoveEmptyLinesBeforeDclPiRuleTest extends AbstractTestCase {
     @Before
     public void setUp() {
         super.setUp();
-        formatter = new RpgleFormatter();
+        formatter = new RpgleFormatter(createFormatterConfig());
         formatter.getConfig().setRemoveEmptyLinesBeforeDclPi(true);
     }
 

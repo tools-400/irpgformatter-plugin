@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.handlers.resolvers;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.viewers.IStructuredSelection;
@@ -89,7 +90,8 @@ public class RemoteStreamFileResolver extends AbstractRemoteFileResolver {
     private void addFileIfSupported(IRemoteFile file) {
 
         String extension = FileUtils.getExtension(file.getName());
-        if (extension != null && RpgleFormatter.isSupportedSourceType(extension.toUpperCase()) && isNewSource(file.getAbsolutePathPlusConnection())) {
+        if (extension != null && RpgleFormatter.isSupportedSourceType(extension.toUpperCase(Locale.ROOT))
+            && isNewSource(file.getAbsolutePathPlusConnection())) {
             files.add(file);
         }
     }

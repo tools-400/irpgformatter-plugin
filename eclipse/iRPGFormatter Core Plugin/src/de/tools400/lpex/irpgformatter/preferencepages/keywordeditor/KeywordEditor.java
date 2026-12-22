@@ -9,6 +9,8 @@
 package de.tools400.lpex.irpgformatter.preferencepages.keywordeditor;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
@@ -29,6 +31,7 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 
 import de.tools400.lpex.irpgformatter.Messages;
+import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
 
 /**
  * Self-contained keyword editor widget that combines a TableViewer with
@@ -38,6 +41,7 @@ import de.tools400.lpex.irpgformatter.Messages;
 public class KeywordEditor {
 
     private Composite control;
+    private Composite buttonPanel;
     private TableViewer tableViewer;
     private List<KeywordEntry> entries;
     private Button addButton;
@@ -176,7 +180,7 @@ public class KeywordEditor {
         tableViewer.getTable().setLayoutData(tableData);
 
         // Button panel
-        Composite buttonPanel = new Composite(control, SWT.NONE);
+        buttonPanel = new Composite(control, SWT.NONE);
         buttonPanel.setLayout(new GridLayout(1, false));
         buttonPanel.setLayoutData(new GridData());
 
@@ -220,6 +224,28 @@ public class KeywordEditor {
             boolean hasSelection = !event.getSelection().isEmpty();
             changeButton.setEnabled(hasSelection);
             removeButton.setEnabled(hasSelection);
+        });
+    }
+
+    /**
+     * Adds a button, that replaces the entries with the default list, e.g. for
+     * a project, whose button <i>Restore Defaults</i> disables the settings of
+     * the project.
+     *
+     * @param defaults - returns the default list
+     */
+    public void addDefaultListButton(Supplier<Map<String, String>> defaults) {
+
+        Button defaultListButton = new Button(buttonPanel, SWT.PUSH);
+        defaultListButton.setText(Messages.Label_Use_default_list);
+        defaultListButton.setToolTipText(Messages.Tooltip_Use_default_list);
+        defaultListButton.setLayoutData(new GridData());
+        defaultListButton.addSelectionListener(new SelectionAdapter() {
+            @Override
+            public void widgetSelected(SelectionEvent e) {
+                load(KeywordUtils.mapToEntries(defaults.get()));
+                notifyChangeListener();
+            }
         });
     }
 

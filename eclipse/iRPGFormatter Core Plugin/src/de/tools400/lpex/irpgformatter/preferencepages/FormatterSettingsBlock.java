@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.preferencepages;
 
+import java.util.Map;
+
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
@@ -27,6 +29,7 @@ import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.preferences.ParameterSpacingStyle;
 import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.preferences.PreferencesProfileManager.ProfileData;
+import de.tools400.lpex.irpgformatter.preferences.WordListChanges;
 import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
 import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
 
@@ -40,7 +43,7 @@ import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
 public class FormatterSettingsBlock {
 
     private final PreviewPanel previewPanel;
-    private final boolean hasWordLists;
+    private final Preferences preferences;
     private final Runnable refreshPreview;
 
     private Button useConstKeywordCheckbox;
@@ -75,14 +78,14 @@ public class FormatterSettingsBlock {
      * Creates the settings of the formatter.
      *
      * @param previewPanel - the preview, that the controls update
-     * @param hasWordLists - <code>true</code>, if the page has the tabs of the
-     *        word lists; a project has none
+     * @param preferences - the preferences of the page: of the workspace or of
+     *        a project
      * @param refreshPreview - formats the preview again, unless it is in edit
      *        mode
      */
-    public FormatterSettingsBlock(PreviewPanel previewPanel, boolean hasWordLists, Runnable refreshPreview) {
+    public FormatterSettingsBlock(PreviewPanel previewPanel, Preferences preferences, Runnable refreshPreview) {
         this.previewPanel = previewPanel;
-        this.hasWordLists = hasWordLists;
+        this.preferences = preferences;
         this.refreshPreview = refreshPreview;
     }
 
@@ -150,7 +153,7 @@ public class FormatterSettingsBlock {
         formatDeclarationsCheckbox = createSettingCheckbox(group, Messages.Label_Format_declarations, Messages.Tooltip_Format_declarations, null);
 
         formatCalculationsCombo = createSettingCombo(group, Messages.Label_Format_calculations, Messages.Tooltip_Format_calculations,
-            Preferences.getInstance().getCalculationFormatters(), PreviewComments.FORMAT_CALCULATIONS);
+            preferences.getCalculationFormatters(), PreviewComments.FORMAT_CALCULATIONS);
     }
 
     private void createSaveActionsGroup(Composite parent) {
@@ -183,13 +186,9 @@ public class FormatterSettingsBlock {
     }
 
     /**
-     * Creates the tabs of the word lists, if the page has them.
+     * Creates the tabs of the word lists.
      */
     public void createWordListTabs(TabFolder tabFolder) {
-
-        if (!hasWordLists) {
-            return;
-        }
 
         // Data Types tab
         dataTypesEditor = KeywordEditor.forDataTypes(tabFolder);
@@ -232,6 +231,16 @@ public class FormatterSettingsBlock {
             operationCodesEditor, builtInFunctionsEditor }) {
             editor.setChangeListener(refreshPreview);
         }
+
+        // The button Restore Defaults disables the settings of a project.
+        if (preferences.isProject()) {
+            dataTypesEditor.addDefaultListButton(preferences::getDefaultDataTypes);
+            declarationTypesEditor.addDefaultListButton(preferences::getDefaultDeclarationTypes);
+            keywordsEditor.addDefaultListButton(preferences::getDefaultKeywords);
+            specialWordsEditor.addDefaultListButton(preferences::getDefaultSpecialWords);
+            operationCodesEditor.addDefaultListButton(preferences::getDefaultOperationCodes);
+            builtInFunctionsEditor.addDefaultListButton(preferences::getDefaultBuiltInFunctions);
+        }
     }
 
     /**
@@ -273,12 +282,6 @@ public class FormatterSettingsBlock {
      */
     public boolean isInitialized() {
 
-        // The check box of the save actions is created after the other
-        // settings.
-        if (!hasWordLists) {
-            return formatOnSaveCheckbox != null;
-        }
-
         if (keywordsEditor == null || keywordsEditor.getEntries() == null) {
             return false;
         }
@@ -311,7 +314,7 @@ public class FormatterSettingsBlock {
      */
     public FormatterConfig createConfig() {
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = FormatterConfig.fromPreferences(preferences);
         config.setMaxNameLength(maxNameLengthSpinner.getSelection());
         config.setMinLiteralLength(minNameLengthSpinner.getSelection());
         config.setAlignSubFields(alignSubFieldsCheckbox.getSelection());
@@ -336,21 +339,18 @@ public class FormatterSettingsBlock {
         // the IBM formatter leaves unchanged, and for sources with structural
         // errors, such as a missing ENDIF, which the IBM formatter does not
         // format at all.
-        CalculationFormatter calculationFormatter = CalculationFormatter.fromLabel(formatCalculationsCombo.getText());
+        CalculationFormatter calculationFormatter = getCalculationFormatter();
         if (calculationFormatter == CalculationFormatter.IBM_FORMATTER) {
             calculationFormatter = CalculationFormatter.IRPG_FORMATTER;
         }
         config.setCalculationFormatter(calculationFormatter);
         config.setParameterSpacingStyle(ParameterSpacingStyle.fromLabel(parameterSpacingStyleCombo.getText()));
-        // Without tabs the config keeps the word lists of the workspace.
-        if (hasWordLists) {
-            config.setKeywords(KeywordUtils.entriesToMap(keywordsEditor.getEntries()));
-            config.setDataTypes(KeywordUtils.entriesToMap(dataTypesEditor.getEntries()));
-            config.setDeclarationTypes(KeywordUtils.entriesToMap(declarationTypesEditor.getEntries()));
-            config.setSpecialWords(KeywordUtils.entriesToMap(specialWordsEditor.getEntries()));
-            config.setOperationCodes(KeywordUtils.entriesToMap(operationCodesEditor.getEntries()));
-            config.setBuiltInFunctions(KeywordUtils.entriesToMap(builtInFunctionsEditor.getEntries()));
-        }
+        config.setKeywords(KeywordUtils.entriesToMap(keywordsEditor.getEntries()));
+        config.setDataTypes(KeywordUtils.entriesToMap(dataTypesEditor.getEntries()));
+        config.setDeclarationTypes(KeywordUtils.entriesToMap(declarationTypesEditor.getEntries()));
+        config.setSpecialWords(KeywordUtils.entriesToMap(specialWordsEditor.getEntries()));
+        config.setOperationCodes(KeywordUtils.entriesToMap(operationCodesEditor.getEntries()));
+        config.setBuiltInFunctions(KeywordUtils.entriesToMap(builtInFunctionsEditor.getEntries()));
         return config;
     }
 
@@ -378,16 +378,92 @@ public class FormatterSettingsBlock {
         maxNameLengthSpinner.setSelection(source.getMaxNameLength());
         minNameLengthSpinner.setSelection(source.getMinNameLength());
 
-        formatCalculationsCombo.select(source.getCalculationFormatter().ordinal());
+        // The property page of a project shows the settings of the workspace,
+        // while the settings of the project are disabled.
+        formatCalculationsCombo.setItems(source.getCalculationFormatters());
+        selectCalculationFormatter(source.getCalculationFormatter());
         formatDeclarationsCheckbox.setSelection(source.isFormatDeclarations());
 
-        if (hasWordLists) {
-            dataTypesEditor.load(KeywordUtils.mapToEntries(source.getDataTypes()));
-            declarationTypesEditor.load(KeywordUtils.mapToEntries(source.getDeclarationTypes()));
-            keywordsEditor.load(KeywordUtils.mapToEntries(source.getKeywords()));
-            specialWordsEditor.load(KeywordUtils.mapToEntries(source.getSpecialWords()));
-            operationCodesEditor.load(KeywordUtils.mapToEntries(source.getOperationCodes()));
-            builtInFunctionsEditor.load(KeywordUtils.mapToEntries(source.getBuiltInFunctions()));
+        dataTypesEditor.load(KeywordUtils.mapToEntries(source.getDataTypes()));
+        declarationTypesEditor.load(KeywordUtils.mapToEntries(source.getDeclarationTypes()));
+        keywordsEditor.load(KeywordUtils.mapToEntries(source.getKeywords()));
+        specialWordsEditor.load(KeywordUtils.mapToEntries(source.getSpecialWords()));
+        operationCodesEditor.load(KeywordUtils.mapToEntries(source.getOperationCodes()));
+        builtInFunctionsEditor.load(KeywordUtils.mapToEntries(source.getBuiltInFunctions()));
+    }
+
+    /**
+     * Takes over the settings of the workspace, that the page shows, as the
+     * start of the settings of a project, when they are enabled: the project
+     * gets the changed and the additional words of the word lists of the
+     * workspace and does not use the IBM formatter.
+     *
+     * @return <code>true</code>, if the workspace uses the IBM formatter
+     */
+    public boolean takeOverWorkspaceSettings() {
+
+        Preferences workspacePreferences = Preferences.getInstance();
+
+        takeOverWordList(dataTypesEditor, preferences.getDefaultDataTypes(), workspacePreferences.getDataTypes());
+        takeOverWordList(declarationTypesEditor, preferences.getDefaultDeclarationTypes(), workspacePreferences.getDeclarationTypes());
+        takeOverWordList(keywordsEditor, preferences.getDefaultKeywords(), workspacePreferences.getKeywords());
+        takeOverWordList(specialWordsEditor, preferences.getDefaultSpecialWords(), workspacePreferences.getSpecialWords());
+        takeOverWordList(operationCodesEditor, preferences.getDefaultOperationCodes(), workspacePreferences.getOperationCodes());
+        takeOverWordList(builtInFunctionsEditor, preferences.getDefaultBuiltInFunctions(), workspacePreferences.getBuiltInFunctions());
+
+        CalculationFormatter calculationFormatter = getCalculationFormatter();
+        formatCalculationsCombo.setItems(preferences.getCalculationFormatters());
+        selectCalculationFormatter(calculationFormatter);
+
+        return calculationFormatter == CalculationFormatter.IBM_FORMATTER;
+    }
+
+    private static void takeOverWordList(KeywordEditor editor, Map<String, String> defaults, Map<String, String> wordList) {
+        editor.load(KeywordUtils.mapToEntries(WordListChanges.takeOver(defaults, defaults, wordList)));
+    }
+
+    /**
+     * Shows a word list of a profile. In a project a default word, that is
+     * missing in the profile, stays as it is.
+     */
+    private void applyWordList(KeywordEditor editor, Map<String, String> defaults, Map<String, String> wordList) {
+
+        Map<String, String> applied = wordList;
+        if (preferences.isProject()) {
+            applied = WordListChanges.takeOver(defaults, KeywordUtils.entriesToMap(editor.getEntries()), wordList);
+        }
+
+        editor.load(KeywordUtils.mapToEntries(applied));
+    }
+
+    private CalculationFormatter getCalculationFormatter() {
+        return CalculationFormatter.fromLabel(formatCalculationsCombo.getText());
+    }
+
+    /**
+     * Selects the formatter of the calculations. A project cannot use the IBM
+     * formatter: iRPGFormatter is selected instead.
+     */
+    private void selectCalculationFormatter(CalculationFormatter formatter) {
+
+        int index = formatCalculationsCombo.indexOf(formatter.getDisplayName());
+        if (index < 0) {
+            index = formatCalculationsCombo.indexOf(CalculationFormatter.IRPG_FORMATTER.getDisplayName());
+        }
+
+        formatCalculationsCombo.select(index);
+    }
+
+    /**
+     * Selects the formatter of the calculations of a profile. An unknown name
+     * keeps the current selection.
+     */
+    private void selectCalculationFormatter(String name) {
+
+        try {
+            selectCalculationFormatter(CalculationFormatter.valueOf(name));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            // Keep the current selection
         }
     }
 
@@ -416,17 +492,15 @@ public class FormatterSettingsBlock {
         target.setMaxNameLength(maxNameLengthSpinner.getSelection());
         target.setMinLiteralLength(minNameLengthSpinner.getSelection());
 
-        target.setCalculationFormatter(CalculationFormatter.fromLabel(formatCalculationsCombo.getText()));
+        target.setCalculationFormatter(getCalculationFormatter());
         target.setFormatDeclarations(formatDeclarationsCheckbox.getSelection());
 
-        if (hasWordLists) {
-            target.setDataTypes(KeywordUtils.entriesToMap(dataTypesEditor.getEntries()));
-            target.setDeclarationTypes(KeywordUtils.entriesToMap(declarationTypesEditor.getEntries()));
-            target.setKeywords(KeywordUtils.entriesToMap(keywordsEditor.getEntries()));
-            target.setSpecialWords(KeywordUtils.entriesToMap(specialWordsEditor.getEntries()));
-            target.setOperationCodes(KeywordUtils.entriesToMap(operationCodesEditor.getEntries()));
-            target.setBuiltInFunctions(KeywordUtils.entriesToMap(builtInFunctionsEditor.getEntries()));
-        }
+        target.setDataTypes(KeywordUtils.entriesToMap(dataTypesEditor.getEntries()));
+        target.setDeclarationTypes(KeywordUtils.entriesToMap(declarationTypesEditor.getEntries()));
+        target.setKeywords(KeywordUtils.entriesToMap(keywordsEditor.getEntries()));
+        target.setSpecialWords(KeywordUtils.entriesToMap(specialWordsEditor.getEntries()));
+        target.setOperationCodes(KeywordUtils.entriesToMap(operationCodesEditor.getEntries()));
+        target.setBuiltInFunctions(KeywordUtils.entriesToMap(builtInFunctionsEditor.getEntries()));
     }
 
     /**
@@ -458,18 +532,16 @@ public class FormatterSettingsBlock {
         minNameLengthSpinner.setSelection(defaults.getDefaultMinLiteralLength());
 
         // Reset formatters
-        formatCalculationsCombo.select(defaults.getDefaultCalculationFormatter().ordinal());
+        selectCalculationFormatter(defaults.getDefaultCalculationFormatter());
         formatDeclarationsCheckbox.setSelection(defaults.getDefaultFormatDeclarations());
 
         // Reset keyword editors
-        if (hasWordLists) {
-            dataTypesEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultDataTypes()));
-            declarationTypesEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultDeclarationTypes()));
-            keywordsEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultKeywords()));
-            specialWordsEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultSpecialWords()));
-            operationCodesEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultOperationCodes()));
-            builtInFunctionsEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultBuiltInFunctions()));
-        }
+        dataTypesEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultDataTypes()));
+        declarationTypesEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultDeclarationTypes()));
+        keywordsEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultKeywords()));
+        specialWordsEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultSpecialWords()));
+        operationCodesEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultOperationCodes()));
+        builtInFunctionsEditor.load(KeywordUtils.mapToEntries(defaults.getDefaultBuiltInFunctions()));
     }
 
     /**
@@ -492,7 +564,7 @@ public class FormatterSettingsBlock {
         data.setUnindentCompilerDirectives(unindentCompilerDirectivesCheckbox.getSelection());
         data.setMaxNameLength(maxNameLengthSpinner.getSelection());
         data.setMinNameLength(minNameLengthSpinner.getSelection());
-        data.setCalculationFormatter(CalculationFormatter.fromLabel(formatCalculationsCombo.getText()).name());
+        data.setCalculationFormatter(getCalculationFormatter().name());
         data.setFormatDeclarations(formatDeclarationsCheckbox.getSelection());
         data.setFormatOnSave(formatOnSaveCheckbox.getSelection());
         data.setRemoveEmptyCommentLines(removeEmptyCommentLinesCheckbox.getSelection());
@@ -500,23 +572,12 @@ public class FormatterSettingsBlock {
         data.setConditionParentheses(ConditionParentheses.fromLabel(conditionParenthesesCombo.getText()).name());
         data.setFormatOperationCodesAndBuiltInFunctions(formatOperationCodesAndBuiltInFunctionsCheckbox.getSelection());
         data.setFormatSpecialWordsOfCalculations(formatSpecialWordsOfCalculationsCheckbox.getSelection());
-        if (hasWordLists) {
-            data.setDataTypes(KeywordUtils.entriesToMap(dataTypesEditor.getEntries()));
-            data.setDeclarationTypes(KeywordUtils.entriesToMap(declarationTypesEditor.getEntries()));
-            data.setKeywords(KeywordUtils.entriesToMap(keywordsEditor.getEntries()));
-            data.setSpecialWords(KeywordUtils.entriesToMap(specialWordsEditor.getEntries()));
-            data.setOperationCodes(KeywordUtils.entriesToMap(operationCodesEditor.getEntries()));
-            data.setBuiltInFunctions(KeywordUtils.entriesToMap(builtInFunctionsEditor.getEntries()));
-        } else {
-            // The word lists, that apply to the project.
-            Preferences workspacePreferences = Preferences.getInstance();
-            data.setDataTypes(workspacePreferences.getDataTypes());
-            data.setDeclarationTypes(workspacePreferences.getDeclarationTypes());
-            data.setKeywords(workspacePreferences.getKeywords());
-            data.setSpecialWords(workspacePreferences.getSpecialWords());
-            data.setOperationCodes(workspacePreferences.getOperationCodes());
-            data.setBuiltInFunctions(workspacePreferences.getBuiltInFunctions());
-        }
+        data.setDataTypes(KeywordUtils.entriesToMap(dataTypesEditor.getEntries()));
+        data.setDeclarationTypes(KeywordUtils.entriesToMap(declarationTypesEditor.getEntries()));
+        data.setKeywords(KeywordUtils.entriesToMap(keywordsEditor.getEntries()));
+        data.setSpecialWords(KeywordUtils.entriesToMap(specialWordsEditor.getEntries()));
+        data.setOperationCodes(KeywordUtils.entriesToMap(operationCodesEditor.getEntries()));
+        data.setBuiltInFunctions(KeywordUtils.entriesToMap(builtInFunctionsEditor.getEntries()));
 
         // Custom preview source
         data.setCustomPreviewSource(previewPanel.getCustomSource());
@@ -542,7 +603,7 @@ public class FormatterSettingsBlock {
         unindentCompilerDirectivesCheckbox.setSelection(data.isUnindentCompilerDirectives());
         maxNameLengthSpinner.setSelection(data.getMaxNameLength());
         minNameLengthSpinner.setSelection(data.getMinNameLength());
-        selectByName(formatCalculationsCombo, CalculationFormatter.class, data.getCalculationFormatter());
+        selectCalculationFormatter(data.getCalculationFormatter());
         formatDeclarationsCheckbox.setSelection(data.isFormatDeclarations());
         formatOnSaveCheckbox.setSelection(data.isFormatOnSave());
         removeEmptyCommentLinesCheckbox.setSelection(data.isRemoveEmptyCommentLines());
@@ -551,16 +612,13 @@ public class FormatterSettingsBlock {
         formatOperationCodesAndBuiltInFunctionsCheckbox.setSelection(data.isFormatOperationCodesAndBuiltInFunctions());
         formatSpecialWordsOfCalculationsCheckbox.setSelection(data.isFormatSpecialWordsOfCalculations());
 
-        // Map settings: a project takes over the settings of a profile, but
-        // not its word lists.
-        if (hasWordLists) {
-            dataTypesEditor.load(KeywordUtils.mapToEntries(data.getDataTypes()));
-            declarationTypesEditor.load(KeywordUtils.mapToEntries(data.getDeclarationTypes()));
-            keywordsEditor.load(KeywordUtils.mapToEntries(data.getKeywords()));
-            specialWordsEditor.load(KeywordUtils.mapToEntries(data.getSpecialWords()));
-            operationCodesEditor.load(KeywordUtils.mapToEntries(data.getOperationCodes()));
-            builtInFunctionsEditor.load(KeywordUtils.mapToEntries(data.getBuiltInFunctions()));
-        }
+        // Map settings
+        applyWordList(dataTypesEditor, preferences.getDefaultDataTypes(), data.getDataTypes());
+        applyWordList(declarationTypesEditor, preferences.getDefaultDeclarationTypes(), data.getDeclarationTypes());
+        applyWordList(keywordsEditor, preferences.getDefaultKeywords(), data.getKeywords());
+        applyWordList(specialWordsEditor, preferences.getDefaultSpecialWords(), data.getSpecialWords());
+        applyWordList(operationCodesEditor, preferences.getDefaultOperationCodes(), data.getOperationCodes());
+        applyWordList(builtInFunctionsEditor, preferences.getDefaultBuiltInFunctions(), data.getBuiltInFunctions());
 
         // Custom preview source
         String customSource = data.getCustomPreviewSource();

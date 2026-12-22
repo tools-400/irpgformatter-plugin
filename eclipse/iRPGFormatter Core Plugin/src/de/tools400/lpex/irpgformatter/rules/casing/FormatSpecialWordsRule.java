@@ -11,13 +11,8 @@ package de.tools400.lpex.irpgformatter.rules.casing;
 import java.util.Map;
 
 import de.tools400.lpex.irpgformatter.preferences.KeywordCasingStyle;
-import de.tools400.lpex.irpgformatter.preferences.Preferences;
 
 public class FormatSpecialWordsRule extends AbstractLookupCasingRule {
-
-    public FormatSpecialWordsRule() {
-        super(Preferences.getInstance().getSpecialWords());
-    }
 
     public FormatSpecialWordsRule(Map<String, String> specialWords, KeywordCasingStyle keywordCasingStyle) {
         super(specialWords, keywordCasingStyle);

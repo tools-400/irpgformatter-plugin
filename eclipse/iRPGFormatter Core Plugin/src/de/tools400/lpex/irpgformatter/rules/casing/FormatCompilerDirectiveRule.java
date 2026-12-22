@@ -10,6 +10,7 @@ package de.tools400.lpex.irpgformatter.rules.casing;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 import de.tools400.lpex.irpgformatter.IRpgleFormatterPlugin;
@@ -55,23 +56,16 @@ public class FormatCompilerDirectiveRule extends AbstractCasingRule implements I
     private static final Set<String> TEXT_DIRECTIVES = new HashSet<>(Arrays.asList("TITLE", "EJECT", "SPACE"));
 
     private final FormatParameterRule parameterRule;
-
-    public FormatCompilerDirectiveRule() {
-        super();
-        this.parameterRule = new FormatParameterRule(FormatterConfig.fromPreferences());
-    }
-
-    public FormatCompilerDirectiveRule(KeywordCasingStyle keywordCasingStyle) {
-        this(keywordCasingStyle, new FormatParameterRule(FormatterConfig.fromPreferences()));
-    }
+    private final Tokenizer tokenizer;
 
     /**
-     * Creates a rule, that joins the parameters of a keyword with the given
-     * rule of the declarations.
+     * Creates a rule with the settings and the word lists of the given
+     * configuration.
      */
-    public FormatCompilerDirectiveRule(KeywordCasingStyle keywordCasingStyle, FormatParameterRule parameterRule) {
-        super(keywordCasingStyle);
-        this.parameterRule = parameterRule;
+    public FormatCompilerDirectiveRule(FormatterConfig config) {
+        super(config.getKeywordCasingStyle());
+        this.parameterRule = new FormatParameterRule(config);
+        this.tokenizer = new Tokenizer(config);
     }
 
     @Override
@@ -92,15 +86,14 @@ public class FormatCompilerDirectiveRule extends AbstractCasingRule implements I
 
         String name = getDirectiveName(trimmed);
         String rest = trimmed.substring(name.length()).trim();
-        if (NAME_OPERAND_DIRECTIVES.contains(name.toUpperCase())) {
+        if (NAME_OPERAND_DIRECTIVES.contains(name.toUpperCase(Locale.ROOT))) {
             String operand = getOperand(rest);
             String text = rest.substring(operand.length()).trim();
             return join(applyDirectiveCasing(name, style), operand, text);
-        } else if (TEXT_DIRECTIVES.contains(name.toUpperCase())) {
+        } else if (TEXT_DIRECTIVES.contains(name.toUpperCase(Locale.ROOT))) {
             return join(applyDirectiveCasing(name, style), rest);
         }
 
-        Tokenizer tokenizer = new Tokenizer();
         try {
             IToken[] tokens = tokenizer.tokenize(trimmed);
             StringBuilder buffer = new StringBuilder();
@@ -192,18 +185,18 @@ public class FormatCompilerDirectiveRule extends AbstractCasingRule implements I
 
         switch (style) {
         case UPPERCASE:
-            return directive.toUpperCase();
+            return directive.toUpperCase(Locale.ROOT);
         case UPPER_CAMEL:
         case FIRST_UPPER:
             // Capitalize first letter after /
             if (directive.length() > 1) {
-                return Character.toUpperCase(directive.charAt(0)) + directive.substring(1).toLowerCase();
+                return Character.toUpperCase(directive.charAt(0)) + directive.substring(1).toLowerCase(Locale.ROOT);
             }
             return directive;
         case LOWER_CAMEL:
         case LOWERCASE:
         default:
-            return directive.toLowerCase();
+            return directive.toLowerCase(Locale.ROOT);
         }
     }
 }

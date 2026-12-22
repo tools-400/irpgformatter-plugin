@@ -11,6 +11,8 @@ package de.tools400.lpex.irpgformatter.preferences;
 import java.util.Collections;
 import java.util.Map;
 
+import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
+
 /**
  * Configuration snapshot of all formatting-relevant settings.
  * <p>
@@ -386,11 +388,22 @@ public class FormatterConfig {
     }
 
     /**
-     * Creates a {@link FormatterConfig} from the currently saved
-     * {@link Preferences} of the workspace.
+     * Creates a {@link FormatterConfig}, that has only the default word lists
+     * of iRPGFormatter and no other settings. With them the structure of a
+     * source is recognized, which must not depend on the word lists of the
+     * user.
      */
-    public static FormatterConfig fromPreferences() {
-        return fromPreferences(Preferences.getInstance());
+    public static FormatterConfig fromDefaultWordLists() {
+
+        FormatterConfig config = new FormatterConfig();
+        config.setKeywords(KeywordUtils.getDefaultKeywords());
+        config.setDataTypes(KeywordUtils.getDefaultDataTypes());
+        config.setDeclarationTypes(KeywordUtils.getDefaultDeclarationTypes());
+        config.setSpecialWords(KeywordUtils.getDefaultSpecialWords());
+        config.setOperationCodes(KeywordUtils.getDefaultOperationCodes());
+        config.setBuiltInFunctions(KeywordUtils.getDefaultBuiltInFunctions());
+
+        return config;
     }
 
     /**

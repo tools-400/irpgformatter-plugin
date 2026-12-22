@@ -28,7 +28,7 @@ public class TokenizerTest extends AbstractTestCase {
     @Before
     public void setUp() {
         super.setUp();
-        tokenizer = new Tokenizer();
+        tokenizer = new Tokenizer(createFormatterConfig());
     }
 
     /* Basic Tests */

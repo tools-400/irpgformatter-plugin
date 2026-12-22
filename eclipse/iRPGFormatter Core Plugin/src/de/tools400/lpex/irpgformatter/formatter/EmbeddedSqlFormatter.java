@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.formatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -232,6 +233,6 @@ public class EmbeddedSqlFormatter implements RpgleSourceConstants {
 
         String withoutLiterals = LITERAL_PATTERN.matcher(text).replaceAll(SINGLE_QUOTE);
 
-        return WHITESPACE_PATTERN.matcher(withoutLiterals).replaceAll("").toUpperCase();
+        return WHITESPACE_PATTERN.matcher(withoutLiterals).replaceAll("").toUpperCase(Locale.ROOT);
     }
 }

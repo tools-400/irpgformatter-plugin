@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
@@ -169,7 +170,7 @@ public final class KeywordUtils {
             for (String key : props.stringPropertyNames()) {
                 String value = props.getProperty(key);
                 // Store with uppercase key for consistent matching
-                result.put(key.toUpperCase(), value);
+                result.put(key.toUpperCase(Locale.ROOT), value);
             }
         } catch (IOException e) {
             // Should not happen with StringReader

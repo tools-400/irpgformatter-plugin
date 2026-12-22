@@ -109,20 +109,9 @@ public class FormatJavaIoStreamFileJob extends AbstractFormatJob<File> {
     private IFile getWorkspaceFile(File file) {
 
         if (!workspaceFiles.containsKey(file)) {
-            workspaceFiles.put(file, findWorkspaceFile(file));
+            workspaceFiles.put(file, SourcePreferences.findWorkspaceFile(file));
         }
 
         return workspaceFiles.get(file);
-    }
-
-    private static IFile findWorkspaceFile(File file) {
-
-        for (IFile workspaceFile : ResourcesPlugin.getWorkspace().getRoot().findFilesForLocationURI(file.toURI())) {
-            if (workspaceFile.getProject().isAccessible()) {
-                return workspaceFile;
-            }
-        }
-
-        return null;
     }
 }

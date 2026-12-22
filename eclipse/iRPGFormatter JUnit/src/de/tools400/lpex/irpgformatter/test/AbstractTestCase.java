@@ -41,7 +41,7 @@ public abstract class AbstractTestCase {
 
         setupPreferences();
 
-        FormatterConfig config = FormatterConfig.fromPreferences();
+        FormatterConfig config = createFormatterConfig();
         tokenizer = new Tokenizer(config);
         formatterUtils = new FormatterUtils(config);
     }
@@ -63,6 +63,14 @@ public abstract class AbstractTestCase {
         PreferenceStoreProvider.initializeTestDefaults();
         preferences = Preferences.getInstance();
         preferences.initializeDefaultPreferences();
+    }
+
+    /**
+     * Creates a configuration with the preferences of the workspace of the
+     * test.
+     */
+    protected static FormatterConfig createFormatterConfig() {
+        return FormatterConfig.fromPreferences(Preferences.getInstance());
     }
 
     protected FormatterUtils getFormatterUtils() {

@@ -77,20 +77,8 @@ public final class WidgetFactory {
      * dialog.
      */
     public static Button createStandardButton(Composite parent, String label, String tooltipText) {
-        return createStandardButton(parent, SWT.PUSH, label, tooltipText);
-    }
 
-    /**
-     * Creates a toggle button, that is at least as wide as the buttons of a
-     * dialog.
-     */
-    public static Button createStandardToggleButton(Composite parent, String label, String tooltipText) {
-        return createStandardButton(parent, SWT.TOGGLE, label, tooltipText);
-    }
-
-    private static Button createStandardButton(Composite parent, int style, String label, String tooltipText) {
-
-        Button button = new Button(parent, style);
+        Button button = new Button(parent, SWT.PUSH);
         button.setText(label);
         button.setToolTipText(tooltipText);
 

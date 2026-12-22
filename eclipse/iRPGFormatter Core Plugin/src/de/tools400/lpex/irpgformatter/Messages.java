@@ -251,6 +251,10 @@ public class Messages extends NLS {
     public static String Tooltip_Enable_project_specific_settings;
     public static String Label_Configure_workspace_settings;
     public static String Label_Workspace_settings_of_project;
+    public static String Info_Project_cannot_use_IBM_formatter;
+    public static String Error_Project_settings_incomplete_A;
+    public static String Label_Use_default_list;
+    public static String Tooltip_Use_default_list;
     public static String Error_Project_settings_not_saved_A;
 
     public static String Label_IBM_Settings_SQL_Indent;
@@ -276,10 +280,7 @@ public class Messages extends NLS {
     public static String Label_SQL_casing_style_Ignore;
     public static String Label_Take_over_RDi_settings;
     public static String Tooltip_Take_over_RDi_settings;
-    public static String Label_Apply_to_RDi;
-    public static String Tooltip_Apply_to_RDi;
-    public static String Label_IBM_settings_not_stored_in_project;
-    public static String Label_IBM_settings_differ_from_RDi_A;
+    public static String Label_IBM_settings_of_project_incomplete;
     public static String Label_IBM_settings_are_applied_to_RDi;
     public static String Question_Apply_IBM_settings_of_profile_to_RDi_A;
     public static String Error_IBM_settings_not_saved_A;

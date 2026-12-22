@@ -8,7 +8,6 @@
 
 package de.tools400.lpex.irpgformatter.rules.statements;
 
-import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.rules.IStatementRule;
 import de.tools400.lpex.irpgformatter.tokenizer.IToken;
 import de.tools400.lpex.irpgformatter.tokenizer.NameToken;
@@ -17,11 +16,11 @@ import de.tools400.lpex.irpgformatter.tokenizer.TokenType;
 /**
  * Adjusts the NAME token of an END-PROC statement.
  * <ul>
- * <li>When {@code Preferences.isRemoveEndProcName()} is {@code true}, removes
- * the NAME token (if present).</li>
- * <li>When {@code Preferences.isRemoveEndProcName()} is {@code false}, ensures
- * the NAME token matches the procedure name supplied to the constructor:
- * missing names are inserted, divergent names are overwritten.</li>
+ * <li>When {@code removeEndProcName} is {@code true}, removes the NAME token
+ * (if present).</li>
+ * <li>When {@code removeEndProcName} is {@code false}, ensures the NAME token
+ * matches the procedure name supplied to the constructor: missing names are
+ * inserted, divergent names are overwritten.</li>
  * </ul>
  * If {@code procedureName} is {@code null}, the restore direction becomes a
  * no-op.
@@ -29,17 +28,9 @@ import de.tools400.lpex.irpgformatter.tokenizer.TokenType;
 public class FormatEndProcNameRule implements IStatementRule {
 
     private final String procedureName;
-    private final Boolean removeEndProcName;
-
-    public FormatEndProcNameRule(String procedureName) {
-        this(procedureName, null);
-    }
+    private final boolean removeEndProcName;
 
     public FormatEndProcNameRule(String procedureName, boolean removeEndProcName) {
-        this(procedureName, Boolean.valueOf(removeEndProcName));
-    }
-
-    private FormatEndProcNameRule(String procedureName, Boolean removeEndProcName) {
         this.procedureName = procedureName;
         this.removeEndProcName = removeEndProcName;
     }
@@ -51,14 +42,7 @@ public class FormatEndProcNameRule implements IStatementRule {
             return tokens;
         }
 
-        boolean remove;
-        if (removeEndProcName != null) {
-            remove = removeEndProcName.booleanValue();
-        } else {
-            remove = Preferences.getInstance().isRemoveEndProcName();
-        }
-
-        if (remove) {
+        if (removeEndProcName) {
             return removeNameToken(tokens);
         } else {
             return ensureNameToken(tokens);

@@ -17,6 +17,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 
@@ -48,7 +49,7 @@ public class ResourceUtils {
                     for (String key : props.stringPropertyNames()) {
                         String value = props.getProperty(key);
                         // Store with uppercase key for consistent matching
-                        result.put(key.toUpperCase(), value);
+                        result.put(key.toUpperCase(Locale.ROOT), value);
                     }
                 }
             } else {

@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.rules.casing;
 
+import java.util.Locale;
+
 import de.tools400.lpex.irpgformatter.preferences.KeywordCasingStyle;
 
 /**
@@ -41,7 +43,7 @@ public final class KeywordCasingUtils {
 
         switch (style) {
         case UPPERCASE:
-            return keyword.toUpperCase();
+            return keyword.toUpperCase(Locale.ROOT);
 
         case UPPER_CAMEL:
             // Already in UpperCamelCase format
@@ -55,7 +57,7 @@ public final class KeywordCasingUtils {
 
         case LOWERCASE:
         default:
-            return keyword.toLowerCase();
+            return keyword.toLowerCase(Locale.ROOT);
         }
     }
 
@@ -70,7 +72,7 @@ public final class KeywordCasingUtils {
         if (hasPrefix(keyword)) {
             // Handle *params and %functions: *NoPass -> *Nopass
             if (keyword.length() > 1) {
-                return keyword.charAt(0) + capitalizeFirst(keyword.substring(1).toLowerCase());
+                return keyword.charAt(0) + capitalizeFirst(keyword.substring(1).toLowerCase(Locale.ROOT));
             }
             return keyword;
         }
@@ -84,16 +86,16 @@ public final class KeywordCasingUtils {
                     result.append("-");
                 }
                 if (i == 0) {
-                    result.append(capitalizeFirst(parts[i].toLowerCase()));
+                    result.append(capitalizeFirst(parts[i].toLowerCase(Locale.ROOT)));
                 } else {
-                    result.append(parts[i].toLowerCase());
+                    result.append(parts[i].toLowerCase(Locale.ROOT));
                 }
             }
             return result.toString();
         }
 
         // Simple keyword: Char -> Char
-        return capitalizeFirst(keyword.toLowerCase());
+        return capitalizeFirst(keyword.toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -122,17 +124,17 @@ public final class KeywordCasingUtils {
                     result.append("-");
                 }
                 if (i == 0) {
-                    result.append(parts[i].toLowerCase());
+                    result.append(parts[i].toLowerCase(Locale.ROOT));
                 } else {
                     // Preserve case of subsequent parts
-                    result.append(capitalizeFirst(parts[i].toLowerCase()));
+                    result.append(capitalizeFirst(parts[i].toLowerCase(Locale.ROOT)));
                 }
             }
             return result.toString();
         }
 
         // Simple keyword: Char -> char
-        return keyword.toLowerCase();
+        return keyword.toLowerCase(Locale.ROOT);
     }
 
     /**

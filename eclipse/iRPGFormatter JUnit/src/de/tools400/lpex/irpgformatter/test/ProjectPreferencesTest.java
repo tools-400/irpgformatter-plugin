@@ -10,10 +10,11 @@ package de.tools400.lpex.irpgformatter.test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -71,8 +72,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
      * The setters of the settings, that only the workspace has: a project uses
      * the preview of the workspace. Every other setter must write a setting of
      * <code>PROJECT_SETTINGS</code> of {@link Preferences}, see
-     * {@link #removeProjectSpecificSettings_removesEverySetting()}. The setters
-     * of the word lists refuse a project themselves.
+     * {@link #removeProjectSpecificSettings_removesEverySetting()}.
      */
     private static final Set<String> SETTERS_OF_WORKSPACE = new HashSet<>(
         Arrays.asList("setDefaultFormatterSource", "setCustomFormatterSource", "setCustomPreviewContent", "setFormatterPreviewVerticalRulerColumn"));
@@ -146,10 +146,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
             Preferences preferences = PreferenceStoreProvider.createTestProjectPreferences();
             preferences.setProjectSpecificSettings();
-            if (!setOtherValue(preferences, setter)) {
-                // A word list: a project has none of its own.
-                continue;
-            }
+            setOtherValue(preferences, setter);
 
             preferences.removeProjectSpecificSettings();
 
@@ -157,7 +154,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
             count++;
         }
 
-        assertTrue("Only " + count + " setters tested", count >= 20);
+        assertTrue("Only " + count + " setters tested", count >= 26);
     }
 
     // --- Independent values ---
@@ -199,12 +196,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertFalse(workspace.isProject());
     }
 
-    /**
-     * A project has no word lists of its own: it returns the lists of the
-     * workspace, also after they were changed and cached.
-     */
     @Test
-    public void project_returnsWordListsOfWorkspace() {
+    public void project_withoutChanges_hasDefaultWordLists() {
 
         project.getKeywords();
         project.getDataTypes();
@@ -216,22 +209,110 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         workspace.setOperationCodes(singleKeyword("SETLL", "SetLL"));
         workspace.setBuiltInFunctions(singleKeyword("%SUBDT", "%SubDt"));
 
-        assertEquals(singleKeyword("CHAR", "CHAR"), project.getDataTypes());
-        assertEquals(singleKeyword("DCL-S", "Dcl-S"), project.getDeclarationTypes());
-        assertEquals(singleKeyword("INZ", "InZ"), project.getKeywords());
-        assertEquals(singleKeyword("*NOPASS", "*NoPass"), project.getSpecialWords());
-        assertEquals(singleKeyword("SETLL", "SetLL"), project.getOperationCodes());
-        assertEquals(singleKeyword("%SUBDT", "%SubDt"), project.getBuiltInFunctions());
+        assertEquals(project.getDefaultDataTypes(), project.getDataTypes());
+        assertEquals(project.getDefaultDeclarationTypes(), project.getDeclarationTypes());
+        assertEquals(project.getDefaultKeywords(), project.getKeywords());
+        assertEquals(project.getDefaultSpecialWords(), project.getSpecialWords());
+        assertEquals(project.getDefaultOperationCodes(), project.getOperationCodes());
+        assertEquals(project.getDefaultBuiltInFunctions(), project.getBuiltInFunctions());
     }
 
-    @Test(expected = IllegalStateException.class)
-    public void setKeywords_ofProject_isRejected() {
+    /**
+     * The file of the project contains only the changes of a word list, with
+     * the same line separator on every system.
+     */
+    @Test
+    public void setKeywords_ofProject_storesOnlyChanges() {
+
+        Map<String, String> keywords = new LinkedHashMap<>(project.getKeywords());
+        keywords.put("LIKEDS", "lIkEdS");
+        keywords.put("MYWORD", "MyWord");
+        keywords.remove("OPDESC");
+
+        project.setKeywords(keywords);
+
+        assertEquals(keywords, project.getKeywords());
+        assertEquals("LIKEDS=lIkEdS\nMYWORD=MyWord\nOPDESC=\n", project.getProjectSettingValues().get("keywordChanges"));
+        assertEquals(workspace.getDefaultKeywords(), workspace.getKeywords());
+    }
+
+    @Test
+    public void setKeywords_ofProject_withDefaultList_removesChanges() {
+
         project.setKeywords(singleKeyword("INZ", "InZ"));
+        project.setKeywords(project.getDefaultKeywords());
+
+        assertNull(project.getProjectSettingValues().get("keywordChanges"));
+        assertEquals(project.getDefaultKeywords(), project.getKeywords());
     }
 
-    @Test(expected = IllegalStateException.class)
-    public void setBuiltInFunctions_ofProject_isRejected() {
-        project.setBuiltInFunctions(singleKeyword("%SUBDT", "%SubDt"));
+    /**
+     * Every word list has its own changes.
+     */
+    @Test
+    public void setWordLists_ofProject_storesEveryList() {
+
+        project.setDataTypes(singleKeyword("CHAR", "CHAR"));
+        project.setDeclarationTypes(singleKeyword("DCL-S", "dcl-S"));
+        project.setKeywords(singleKeyword("INZ", "inZ"));
+        project.setSpecialWords(singleKeyword("*NOPASS", "*NOPASS"));
+        project.setOperationCodes(singleKeyword("SETLL", "SETLL"));
+        project.setBuiltInFunctions(singleKeyword("%SUBDT", "%SUBDT"));
+
+        assertEquals(singleKeyword("CHAR", "CHAR"), project.getDataTypes());
+        assertEquals(singleKeyword("DCL-S", "dcl-S"), project.getDeclarationTypes());
+        assertEquals(singleKeyword("INZ", "inZ"), project.getKeywords());
+        assertEquals(singleKeyword("*NOPASS", "*NOPASS"), project.getSpecialWords());
+        assertEquals(singleKeyword("SETLL", "SETLL"), project.getOperationCodes());
+        assertEquals(singleKeyword("%SUBDT", "%SUBDT"), project.getBuiltInFunctions());
+    }
+
+    // --- File of the project ---
+
+    /**
+     * The file contains every setting, also with its default value: otherwise
+     * the result would change, when a later version has another default value.
+     */
+    @Test
+    public void setters_ofProject_storeDefaultValues() {
+
+        project.setProjectSpecificSettings();
+        project.setMaxNameLength(project.getDefaultMaxNameLength());
+        project.setUseConstKeyword(project.getDefaultUseConstKeyword());
+        project.setCalculationFormatter(project.getDefaultCalculationFormatter());
+
+        assertDefaultValuesStored(project.getProjectSettingValues());
+    }
+
+    /**
+     * The settings are restored completely, if the file could not be saved.
+     */
+    @Test
+    public void setProjectSettingValues_storesDefaultValues() {
+
+        project.setMaxNameLength(project.getDefaultMaxNameLength());
+        project.setUseConstKeyword(project.getDefaultUseConstKeyword());
+        project.setCalculationFormatter(project.getDefaultCalculationFormatter());
+        Map<String, String> values = project.getProjectSettingValues();
+
+        project.removeProjectSpecificSettings();
+        project.setProjectSettingValues(values);
+
+        assertDefaultValuesStored(project.getProjectSettingValues());
+    }
+
+    private static void assertDefaultValuesStored(Map<String, String> values) {
+        assertEquals("60", values.get("maxNameLength"));
+        assertEquals("false", values.get("useConstKeyword"));
+        assertEquals("IRPG_FORMATTER", values.get("formatCalculations"));
+    }
+
+    @Test
+    public void getCalculationFormatters_ofProject_hasNoIbmFormatter() {
+
+        assertEquals(3, workspace.getCalculationFormatters().length);
+        assertEquals(Arrays.asList(CalculationFormatter.OFF.getDisplayName(), CalculationFormatter.IRPG_FORMATTER.getDisplayName()),
+            Arrays.asList(project.getCalculationFormatters()));
     }
 
     // --- Formatter ---
@@ -249,30 +330,6 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertFalse(projectConfig.isRemoveEndProcName());
         assertFalse(workspaceConfig.isUseConstKeyword());
         assertTrue(workspaceConfig.isRemoveEndProcName());
-    }
-
-    @Test
-    public void formatterConfig_ofProject_hasWordListsOfWorkspace() {
-
-        workspace.setKeywords(singleKeyword("INZ", "InZ"));
-
-        FormatterConfig projectConfig = FormatterConfig.fromPreferences(project);
-
-        assertEquals(singleKeyword("INZ", "InZ"), projectConfig.getKeywords());
-    }
-
-    /**
-     * A project without IBM settings of its own uses the IBM settings of RDi.
-     */
-    @Test
-    public void formatterConfig_ofProjectWithoutIbmSettings_hasIbmSettingsOfRdi() {
-
-        FormatterConfig projectConfig = FormatterConfig.fromPreferences(project);
-        FormatterConfig workspaceConfig = FormatterConfig.fromPreferences(workspace);
-
-        assertEquals(workspaceConfig.getIndent(), projectConfig.getIndent());
-        assertEquals(workspaceConfig.getMaxLineWidth(), projectConfig.getMaxLineWidth());
-        assertEquals(workspaceConfig.getKeywordCasingStyle(), projectConfig.getKeywordCasingStyle());
     }
 
     @Test
@@ -345,6 +402,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void format_withIbmSettingsOfProject_usesIbmSettingsOfProject() throws RpgleFormatterException {
 
+        project.setIbmSettingValues(workspace.getIbmSettingValues());
         project.setIbmSettingValues(settings(INDENT, "4", START_COLUMN, "3", KEYWORD_CASING_STYLE, "ENDXX"));
 
         String[] source = { "dcl-proc Foo;", "dcl-s x int(10);", "end-proc;" };
@@ -396,25 +454,154 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertEquals("true", workspace.getIbmSettingValues().get(SQL_COLUMN_80));
     }
 
+    /**
+     * The settings of RDi are always complete.
+     */
     @Test
-    public void workspace_hasNoIbmSettingsOfProject() {
-        assertFalse(workspace.hasIbmSettings());
+    public void getInvalidIbmSetting_ofWorkspace_isNull() {
+        assertNull(workspace.getInvalidIbmSetting());
     }
 
     /**
-     * A project without IBM settings of its own has the IBM settings of RDi,
-     * also after they were changed.
+     * The file of a project of version 2.2.0 has no IBM settings. They must not
+     * be taken from RDi, because the result would depend on the RDi.
      */
     @Test
-    public void project_withoutIbmSettings_hasIbmSettingsOfRdi() {
+    public void getInvalidIbmSetting_ofFormerProject_returnsFirstSetting() {
 
-        PreferenceStoreProvider.setIbmTestValue(INDENT, "4");
-        PreferenceStoreProvider.setIbmTestValue(END_COLUMN, "100");
+        Preferences former = PreferenceStoreProvider
+            .createTestProjectPreferences(settings("projectSpecificSettings", "true", "removeEndProcName", "false"));
 
-        assertFalse(project.hasIbmSettings());
-        assertEquals(4, project.getIndent());
-        assertEquals(100, project.getEndColumn());
-        assertEquals(workspace.getIbmSettingValues(), project.getIbmSettingValues());
+        assertTrue(former.isProjectSpecificSettings());
+        assertFalse(former.isRemoveEndProcName());
+        assertEquals(START_COLUMN, former.getInvalidIbmSetting());
+        assertEquals(Collections.emptyMap(), former.getValidIbmSettingValues());
+    }
+
+    @Test
+    public void getInvalidIbmSetting_ofCompleteProject_isNull() {
+
+        project.setIbmSettingValues(createIbmSettingsOfProject());
+
+        assertNull(project.getInvalidIbmSetting());
+    }
+
+    /**
+     * The page of the project creates a configuration for the preview: it must
+     * open with an invalid end column, because the user repairs it there.
+     */
+    @Test
+    public void formatterConfig_ofProjectWithInvalidEndColumn_isCreated() {
+
+        Map<String, String> file = createIbmSettingsOfProject();
+        file.put(END_COLUMN, "10x");
+        Preferences invalid = PreferenceStoreProvider.createTestProjectPreferences(file);
+
+        FormatterConfig.fromPreferences(invalid);
+
+        assertEquals(END_COLUMN, invalid.getInvalidIbmSetting());
+    }
+
+    /**
+     * An invalid value of a setting of iRPGFormatter would be read as 0 or
+     * <code>false</code>: the sources are not formatted, and the page shows the
+     * default value.
+     */
+    @Test
+    public void validate_findsInvalidSettingOfFormatter() {
+
+        assertInvalid("maxNameLength", "6x");
+        assertInvalid("alignSubFields", "tru");
+        assertInvalid("conditionParentheses", "YES");
+        assertInvalid("parameterSpacingStyle", "");
+        assertInvalid("formatCalculations", "IBM");
+    }
+
+    /**
+     * An invalid switch, e.g. with a blank at the end of the line, must not
+     * disable the settings of the project: the settings of the workspace would
+     * apply without a message.
+     */
+    @Test
+    public void validate_findsInvalidSwitch() {
+
+        assertInvalid("projectSpecificSettings", "true ");
+        assertInvalid("projectSpecificSettings", "tru");
+
+        Preferences invalid = PreferenceStoreProvider.createTestProjectPreferences(settings("projectSpecificSettings", "true "));
+        assertTrue(invalid.isProjectSpecificSettings());
+
+        Preferences disabled = PreferenceStoreProvider.createTestProjectPreferences(settings("projectSpecificSettings", "false"));
+        assertFalse(disabled.isProjectSpecificSettings());
+    }
+
+    private void assertInvalid(String name, String value) {
+
+        Map<String, String> file = createIbmSettingsOfProject();
+        file.put(name, value);
+        Preferences invalid = PreferenceStoreProvider.createTestProjectPreferences(file);
+
+        assertNotNull(name, invalid.validate());
+        assertTrue(invalid.validate(), invalid.validate().contains(name));
+        assertEquals(workspace.getDefaultMaxNameLength(), invalid.getMaxNameLength());
+        assertEquals(workspace.getDefaultAlignSubFields(), invalid.isAlignSubFields());
+        assertEquals(workspace.getDefaultConditionParentheses(), invalid.getConditionParentheses());
+        assertEquals(workspace.getDefaultParameterSpacingStyle(), invalid.getParameterSpacingStyle());
+        assertEquals(workspace.getDefaultCalculationFormatter(), invalid.getCalculationFormatter());
+    }
+
+    /**
+     * Every setting, that the page of a project stores, is valid.
+     */
+    @Test
+    public void validate_ofStoredSettings_isNull() throws Exception {
+
+        project.setIbmSettingValues(createIbmSettingsOfProject());
+        for (Method setter : Preferences.class.getMethods()) {
+            if (isSetter(setter) && !SETTERS_OF_WORKSPACE.contains(setter.getName())) {
+                setOtherValue(project, setter);
+                assertNull(setter.getName(), project.validate());
+            }
+        }
+    }
+
+    @Test
+    public void validate_returnsMessageWithNameOfSetting() {
+
+        assertTrue(project.validate(), project.validate().contains(START_COLUMN));
+        assertNull(workspace.validate());
+
+        project.setIbmSettingValues(createIbmSettingsOfProject());
+
+        assertNull(project.validate());
+    }
+
+    /**
+     * Every IBM setting, that iRPGFormatter uses, is required.
+     */
+    @Test
+    public void getInvalidIbmSetting_findsEveryMissingSetting() {
+
+        for (String name : Preferences.getIbmSettingNamesOfProject()) {
+            Map<String, String> file = createIbmSettingsOfProject();
+            file.remove(name);
+            assertEquals(name, PreferenceStoreProvider.createTestProjectPreferences(file).getInvalidIbmSetting());
+        }
+    }
+
+    /**
+     * An invalid number would be read as 0, e.g. after a merge of the file.
+     */
+    @Test
+    public void getInvalidIbmSetting_findsInvalidValue() {
+
+        Map<String, String> file = createIbmSettingsOfProject();
+        file.put(INDENT, "2x");
+        Preferences invalid = PreferenceStoreProvider.createTestProjectPreferences(file);
+
+        assertEquals(INDENT, invalid.getInvalidIbmSetting());
+        assertFalse(invalid.getValidIbmSettingValues().containsKey(INDENT));
+        assertEquals("100", invalid.getValidIbmSettingValues().get(END_COLUMN));
     }
 
     @Test
@@ -422,8 +609,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
         project.setIbmSettingValues(createIbmSettingsOfProject());
 
-        assertTrue(project.hasIbmSettings());
-        assertEquals(createIbmSettingsOfProject(), project.getIbmSettingValues());
+        assertEquals(ofProject(createIbmSettingsOfProject()), project.getIbmSettingValues());
         assertEquals(8, project.getStartColumn());
         assertEquals("8", project.getStartColumnAsText());
         assertEquals(100, project.getEndColumn());
@@ -435,12 +621,29 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertEquals(5, project.getSqlIndent());
         assertEquals(SqlBreakStyle.BEFORE, project.getSqlBreakOnComma());
         assertEquals(SqlBreakStyle.NONE, project.getSqlBreakOnAndOr());
-        assertTrue(project.isSqlBeyondColumn80());
-        assertFalse(project.isUseEnhancedSqlFormatter());
         assertTrue(project.isSqlUppercasing());
         assertEquals(SqlCasingStyle.INITIAL, project.getSqlKeywordCasingStyle());
         assertEquals(SqlCasingStyle.LOWER, project.getSqlIdentifierCasingStyle());
         assertEquals(KeywordCasingStyle.UPPER_CAMEL, project.getKeywordCasingStyle());
+    }
+
+    /**
+     * A project does not have the settings, that only RDi uses: a profile of
+     * the project must not change them in RDi. They are removed from the file.
+     */
+    @Test
+    public void project_hasNoIbmSettingsUsedByRdiOnly() {
+
+        Preferences former = PreferenceStoreProvider.createTestProjectPreferences(createIbmSettingsOfProject());
+
+        assertFalse(former.getIbmSettingValues().containsKey(SQL_COLUMN_80));
+        assertFalse(former.getIbmSettingValues().containsKey(SQL_ENHANCED_FORMATTER));
+
+        former.setIbmSettingValues(former.getIbmSettingValues());
+
+        assertNull(former.getProjectSettingValues().get(SQL_COLUMN_80));
+        assertNull(former.getProjectSettingValues().get(SQL_ENHANCED_FORMATTER));
+        assertEquals("100", former.getProjectSettingValues().get(END_COLUMN));
     }
 
     @Test
@@ -468,7 +671,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
      * A value, that equals the default value of its type, stays in the file of
      * the project. The preferences of Eclipse would remove it, if it were
      * stored as a number or as a boolean, because the project has no default
-     * values of the IBM settings, and then the value of RDi would apply.
+     * values of the IBM settings, and then the project would be incomplete.
      */
     @Test
     public void project_keepsIbmSettingWithDefaultValueOfItsType() {
@@ -482,38 +685,6 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         assertFalse(project.isFormatEmbeddedSql());
         assertEquals("0", project.getProjectSettingValues().get(SELECT_INDENT));
         assertEquals("false", project.getProjectSettingValues().get(SQL_FORMATTING));
-    }
-
-    /**
-     * The file of a project of a former version has no IBM settings: the IBM
-     * settings of RDi apply, like before.
-     */
-    @Test
-    public void projectFileWithoutIbmSettings_hasIbmSettingsOfRdi() {
-
-        Preferences former = PreferenceStoreProvider
-            .createTestProjectPreferences(settings("projectSpecificSettings", "true", "removeEndProcName", "false"));
-        PreferenceStoreProvider.setIbmTestValue(INDENT, "4");
-
-        assertTrue(former.isProjectSpecificSettings());
-        assertFalse(former.isRemoveEndProcName());
-        assertFalse(former.hasIbmSettings());
-        assertEquals(4, former.getIndent());
-    }
-
-    /**
-     * An IBM setting, that is missing in the file of the project, has the value
-     * of RDi.
-     */
-    @Test
-    public void projectFileWithSomeIbmSettings_hasMissingIbmSettingsOfRdi() {
-
-        Preferences partial = PreferenceStoreProvider.createTestProjectPreferences(settings(INDENT, "4"));
-        PreferenceStoreProvider.setIbmTestValue(END_COLUMN, "100");
-
-        assertTrue(partial.hasIbmSettings());
-        assertEquals(4, partial.getIndent());
-        assertEquals(100, partial.getEndColumn());
     }
 
     @Test
@@ -534,10 +705,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
         workspace.setIbmSettingValues(settings(INDENT, "5", KEYWORD_CASING_STYLE, "ENDXX"));
 
-        assertFalse(workspace.hasIbmSettings());
         assertEquals(5, workspace.getIndent());
         assertEquals(KeywordCasingStyle.UPPERCASE, workspace.getKeywordCasingStyle());
-        assertEquals(5, project.getIndent());
     }
 
     @Test
@@ -548,8 +717,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
         project.removeProjectSpecificSettings();
 
-        assertFalse(project.hasIbmSettings());
-        assertEquals(workspace.getIbmSettingValues(), project.getIbmSettingValues());
+        assertEquals(Collections.emptyMap(), project.getValidIbmSettingValues());
     }
 
     /**
@@ -565,8 +733,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         project.removeProjectSpecificSettings();
         project.setProjectSettingValues(values);
 
-        assertTrue(project.hasIbmSettings());
-        assertEquals(createIbmSettingsOfProject(), project.getIbmSettingValues());
+        assertEquals(ofProject(createIbmSettingsOfProject()), project.getIbmSettingValues());
     }
 
     @Test
@@ -635,9 +802,9 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void getIbmSettingDifferences_returnsNamesOfDifferentSettings() {
 
-        project.setIbmSettingValues(settings(INDENT, "4", SQL_INDENT, "5", KEYWORD_CASING_STYLE, "ENDXX"));
+        Preferences page = createPage(INDENT, "4", SQL_INDENT, "5", KEYWORD_CASING_STYLE, "ENDXX");
 
-        assertEquals(Arrays.asList(INDENT, SQL_INDENT, KEYWORD_CASING_STYLE), project.getIbmSettingDifferences(workspace));
+        assertEquals(Arrays.asList(INDENT, SQL_INDENT, KEYWORD_CASING_STYLE), page.getIbmSettingDifferences(workspace));
     }
 
     /**
@@ -647,17 +814,17 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void getIbmSettingDifferences_returnsSettingsUsedByRdiOnly() {
 
-        project.setIbmSettingValues(settings(SQL_COLUMN_80, "true", SQL_ENHANCED_FORMATTER, "false"));
+        Preferences page = createPage(SQL_COLUMN_80, "true", SQL_ENHANCED_FORMATTER, "false");
 
-        assertEquals(Arrays.asList(SQL_COLUMN_80, SQL_ENHANCED_FORMATTER), project.getIbmSettingDifferences(workspace));
+        assertEquals(Arrays.asList(SQL_COLUMN_80, SQL_ENHANCED_FORMATTER), page.getIbmSettingDifferences(workspace));
     }
 
     @Test
     public void getIbmSettingDifferences_withSameValues_isEmpty() {
 
-        project.setIbmSettingValues(workspace.getIbmSettingValues());
+        Preferences page = createPage();
 
-        assertEquals(Collections.emptyList(), project.getIbmSettingDifferences(workspace));
+        assertEquals(Collections.emptyList(), page.getIbmSettingDifferences(workspace));
     }
 
     /**
@@ -667,9 +834,9 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void getIbmSettingDifferences_ignoresCasingOfSqlWithoutUppercasing() {
 
-        project.setIbmSettingValues(settings(SQL_CASING_STYLE, "2", SQL_KEYWORD_CASING, "2"));
+        Preferences page = createPage(SQL_CASING_STYLE, "2", SQL_KEYWORD_CASING, "2");
 
-        assertEquals(Collections.emptyList(), project.getIbmSettingDifferences(workspace));
+        assertEquals(Collections.emptyList(), page.getIbmSettingDifferences(workspace));
     }
 
     /**
@@ -679,18 +846,42 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void getIbmSettingDifferences_comparesAppliedCasingOfSql() {
 
-        project.setIbmSettingValues(settings(SQL_UPPERCASING, "true", SQL_CASING_STYLE, "1"));
+        Preferences page = createPage(SQL_UPPERCASING, "true", SQL_CASING_STYLE, "1");
 
-        assertEquals(Arrays.asList(SQL_UPPERCASING, SQL_KEYWORD_CASING, SQL_IDENTIFIER_CASING), project.getIbmSettingDifferences(workspace));
+        assertEquals(Arrays.asList(SQL_UPPERCASING, SQL_KEYWORD_CASING, SQL_IDENTIFIER_CASING), page.getIbmSettingDifferences(workspace));
     }
 
     @Test
     public void getIbmSettingDifferences_comparesEndColumnAsNumber() {
 
         PreferenceStoreProvider.setIbmTestValue(END_COLUMN, "100");
-        project.setIbmSettingValues(settings(END_COLUMN, "0100"));
+        Preferences page = createPage(END_COLUMN, "0100");
 
-        assertEquals(Collections.emptyList(), project.getIbmSettingDifferences(workspace));
+        assertEquals(Collections.emptyList(), page.getIbmSettingDifferences(workspace));
+    }
+
+    /**
+     * Returns the IBM settings of RDi with the given changes, like the
+     * preference page after the import of a profile.
+     */
+    private Preferences createPage(String... namesAndValues) {
+
+        Map<String, String> values = new LinkedHashMap<>(workspace.getIbmSettingValues());
+        values.putAll(settings(namesAndValues));
+
+        return Preferences.forIbmSettingValues(values);
+    }
+
+    /**
+     * Returns the given IBM settings without those, that only RDi uses.
+     */
+    private static Map<String, String> ofProject(Map<String, String> ibmSettings) {
+
+        Map<String, String> values = new LinkedHashMap<>(ibmSettings);
+        values.remove(SQL_COLUMN_80);
+        values.remove(SQL_ENHANCED_FORMATTER);
+
+        return values;
     }
 
     /**
@@ -756,24 +947,14 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
     /**
      * Calls the setter with a value, that changes a getter of the preferences.
-     *
-     * @return <code>false</code>, if the setter refuses the preferences of a
-     *         project
      */
-    private static boolean setOtherValue(Preferences preferences, Method setter) throws Exception {
+    private static void setOtherValue(Preferences preferences, Method setter) throws Exception {
 
         Map<String, Object> before = getValues(preferences);
         for (Object value : getCandidates(setter.getParameterTypes()[0])) {
-            try {
-                setter.invoke(preferences, value);
-            } catch (InvocationTargetException e) {
-                if (e.getCause() instanceof IllegalStateException) {
-                    return false;
-                }
-                throw e;
-            }
+            setter.invoke(preferences, value);
             if (!before.equals(getValues(preferences))) {
-                return true;
+                return;
             }
         }
 

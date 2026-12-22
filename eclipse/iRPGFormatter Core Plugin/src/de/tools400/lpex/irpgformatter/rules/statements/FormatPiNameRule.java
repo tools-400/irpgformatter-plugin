@@ -8,7 +8,6 @@
 
 package de.tools400.lpex.irpgformatter.rules.statements;
 
-import de.tools400.lpex.irpgformatter.preferences.Preferences;
 import de.tools400.lpex.irpgformatter.rules.IStatementRule;
 import de.tools400.lpex.irpgformatter.tokenizer.IToken;
 import de.tools400.lpex.irpgformatter.tokenizer.NameToken;
@@ -19,11 +18,10 @@ import de.tools400.lpex.irpgformatter.tokenizer.TokenType;
  * Adjusts the NAME token of a DCL-PI statement that belongs to a DCL-PROC
  * parent.
  * <ul>
- * <li>When {@code Preferences.isReplacePiName()} is {@code true}, replaces the
- * NAME token with the special word {@code *N}.</li>
- * <li>When {@code Preferences.isReplacePiName()} is {@code false}, replaces the
- * special word {@code *N} with the procedure name supplied to the
- * constructor.</li>
+ * <li>When {@code replacePiName} is {@code true}, replaces the NAME token with
+ * the special word {@code *N}.</li>
+ * <li>When {@code replacePiName} is {@code false}, replaces the special word
+ * {@code *N} with the procedure name supplied to the constructor.</li>
  * </ul>
  * If {@code procedureName} is {@code null} (no parent DCL-PROC), the rule is a
  * no-op for the restore direction.
@@ -33,17 +31,9 @@ public class FormatPiNameRule implements IStatementRule {
     private static final String STAR_N = "*N";
 
     private final String procedureName;
-    private final Boolean replacePiName;
-
-    public FormatPiNameRule(String procedureName) {
-        this(procedureName, null);
-    }
+    private final boolean replacePiName;
 
     public FormatPiNameRule(String procedureName, boolean replacePiName) {
-        this(procedureName, Boolean.valueOf(replacePiName));
-    }
-
-    private FormatPiNameRule(String procedureName, Boolean replacePiName) {
         this.procedureName = procedureName;
         this.replacePiName = replacePiName;
     }
@@ -59,15 +49,8 @@ public class FormatPiNameRule implements IStatementRule {
             return tokens;
         }
 
-        boolean replace;
-        if (replacePiName != null) {
-            replace = replacePiName.booleanValue();
-        } else {
-            replace = Preferences.getInstance().isReplacePiName();
-        }
-
         IToken nameToken = tokens[1];
-        if (replace) {
+        if (replacePiName) {
             if (nameToken.getType() == TokenType.NAME) {
                 tokens[1] = new SpecialWordToken(STAR_N, STAR_N, nameToken.getOffset());
             }

@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.problems;
 
+import java.util.Locale;
+
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IWorkbenchPage;
@@ -39,7 +41,7 @@ public class MemberSource extends AbstractProblemSource {
     @Override
     public String getKey() {
         String memberName = sourceMember.getLibraryName() + "/" + sourceMember.getFileName() + "(" + sourceMember.getMemberName() + ")"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-        return "member:" + sourceMember.getProfileName() + "." + sourceMember.getConnectionName() + ":" + memberName.toUpperCase(); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+        return "member:" + sourceMember.getProfileName() + "." + sourceMember.getConnectionName() + ":" + memberName.toUpperCase(Locale.ROOT); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
     }
 
     @Override

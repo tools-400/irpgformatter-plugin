@@ -8,12 +8,21 @@
 
 package de.tools400.lpex.irpgformatter.preferences;
 
+import java.io.File;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
+import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.ProjectScope;
+import org.eclipse.core.resources.ResourcesPlugin;
+import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.rse.subsystems.files.core.SystemIFileProperties;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.preferences.ScopedPreferenceStore;
@@ -28,6 +37,11 @@ import de.tools400.lpex.irpgformatter.problems.EditorSources;
  * project, if the project has settings of its own, otherwise the preferences of
  * the workspace.
  * <p>
+ * A file can belong to several projects, if the folder of a project contains
+ * another project, e.g. the root of a Git repository. Then the innermost
+ * project, that has settings of its own, applies.
+ * </p>
+ * <p>
  * Only a file of a project of the workspace has a project. A member or a stream
  * file of the IFS, that Remote Systems downloaded into a local copy, a file of
  * the local file system and a source, whose editor cannot be found, are
@@ -35,6 +49,8 @@ import de.tools400.lpex.irpgformatter.problems.EditorSources;
  * </p>
  */
 public final class SourcePreferences {
+
+    private static final String SETTINGS_FOLDER = ".settings";
 
     /**
      * The preferences of the projects, see
@@ -70,17 +86,89 @@ public final class SourcePreferences {
      */
     public static Preferences get(IFile file) {
 
-        IProject project = getProject(file);
-        if (project == null) {
+        if (file == null || isLocalCopyOfRemoteFile(file)) {
             return Preferences.getInstance();
         }
 
-        Preferences projectPreferences = getProjectPreferences(project);
-        if (!projectPreferences.isProjectSpecificSettings()) {
-            return Preferences.getInstance();
+        for (IFile projectFile : getFilesOfProjects(file)) {
+            Preferences projectPreferences = getProjectPreferences(projectFile.getProject());
+            if (projectPreferences.isProjectSpecificSettings()) {
+                return projectPreferences;
+            }
         }
 
-        return projectPreferences;
+        return Preferences.getInstance();
+    }
+
+    /**
+     * Returns the file of the workspace, that is the given local file. If it
+     * belongs to several open projects, the file of the innermost project is
+     * returned. The file need not exist in the workspace yet, e.g. a new file,
+     * that was created outside of the workspace.
+     *
+     * @param file - a file of the local file system
+     * @return the file of the workspace or <code>null</code>, if the file is
+     *         not in an open project
+     */
+    public static IFile findWorkspaceFile(File file) {
+
+        List<IFile> files = findFiles(file.toURI());
+        if (files.isEmpty()) {
+            return null;
+        }
+
+        return files.get(0);
+    }
+
+    /**
+     * Reads the settings of the projects of the given file again, if they were
+     * changed outside of RDi, e.g. by a Git client. Otherwise Eclipse would use
+     * the former settings, until the project is refreshed.
+     *
+     * @param file - a file of the workspace
+     * @throws CoreException - the settings could not be refreshed
+     */
+    public static void refresh(IFile file) throws CoreException {
+
+        for (IFile projectFile : getFilesOfProjects(file)) {
+            projectFile.getProject().getFolder(SETTINGS_FOLDER).refreshLocal(IResource.DEPTH_ONE, new NullProgressMonitor());
+        }
+    }
+
+    /**
+     * Returns the file in every open project, that contains it or links to it,
+     * starting with the innermost project.
+     */
+    private static List<IFile> getFilesOfProjects(IFile file) {
+
+        List<IFile> files = new ArrayList<>();
+        if (file.getLocationURI() != null) {
+            files.addAll(findFiles(file.getLocationURI()));
+        }
+
+        if (files.isEmpty() && file.getProject().isOpen()) {
+            files.add(file);
+        }
+
+        return files;
+    }
+
+    private static List<IFile> findFiles(URI location) {
+
+        List<IFile> files = new ArrayList<>();
+        for (IFile file : ResourcesPlugin.getWorkspace().getRoot().findFilesForLocationURI(location)) {
+            if (file.getProject().isOpen()) {
+                files.add(file);
+            }
+        }
+
+        // The path in the innermost project is the shortest one. A project,
+        // that only links to the file, comes last: the file does not belong to
+        // it, but its path may be shorter.
+        files.sort(Comparator.comparing((IFile file) -> file.isLinked(IResource.CHECK_ANCESTORS))
+            .thenComparingInt(file -> file.getProjectRelativePath().segmentCount()));
+
+        return files;
     }
 
     /**
@@ -101,28 +189,6 @@ public final class SourcePreferences {
     public static Preferences getProjectPreferences(IProject project) {
         return preferencesByProject.computeIfAbsent(project,
             key -> Preferences.forProject(new ScopedPreferenceStore(new ProjectScope(key), IRpgleFormatterPlugin.PLUGIN_ID)));
-    }
-
-    /**
-     * Returns the project of a file, unless the file is the local copy of a
-     * member or of a stream file of the IFS, that Remote Systems downloaded
-     * into the project <i>RemoteSystemsTempFiles</i>.
-     *
-     * @param file - the file or <code>null</code>
-     * @return the open project or <code>null</code>
-     */
-    private static IProject getProject(IFile file) {
-
-        if (file == null || isLocalCopyOfRemoteFile(file)) {
-            return null;
-        }
-
-        IProject project = file.getProject();
-        if (project == null || !project.isOpen()) {
-            return null;
-        }
-
-        return project;
     }
 
     /**

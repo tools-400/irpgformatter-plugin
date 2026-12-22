@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -148,7 +149,7 @@ public class CalculationCasingRule implements RpgleSourceConstants {
                     isAfterOperand = false;
                 } else if (matches(OPERAND_PATTERN, line, i)) {
                     Matcher operand = matchAt(OPERAND_PATTERN, line, i);
-                    isAfterOperand = !WORD_OPERATORS.contains(operand.group().toUpperCase());
+                    isAfterOperand = !WORD_OPERATORS.contains(operand.group().toUpperCase(Locale.ROOT));
                     i = operand.end();
                 } else {
                     isAfterOperand = line.startsWith(CLOSE_BRACKET, i);
@@ -167,7 +168,7 @@ public class CalculationCasingRule implements RpgleSourceConstants {
         private int skipOperationCode(String line, StringBuilder buffer) {
 
             Matcher matcher = OPERATION_CODE_PATTERN.matcher(line);
-            if (!matcher.lookingAt() || !config.getOperationCodes().containsKey(matcher.group(1).toUpperCase())) {
+            if (!matcher.lookingAt() || !config.getOperationCodes().containsKey(matcher.group(1).toUpperCase(Locale.ROOT))) {
                 return 0;
             }
 
@@ -241,7 +242,7 @@ public class CalculationCasingRule implements RpgleSourceConstants {
      */
     private void replace(StringBuilder buffer, int start, String word, Map<String, String> canonicalSpellings) {
 
-        String canonical = canonicalSpellings.get(word.toUpperCase());
+        String canonical = canonicalSpellings.get(word.toUpperCase(Locale.ROOT));
         if (canonical == null) {
             return;
         }

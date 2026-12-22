@@ -14,7 +14,6 @@ import de.tools400.lpex.irpgformatter.rules.casing.FormatCompilerDirectiveRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatDataTypeRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatKeywordRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatSpecialWordsRule;
-import de.tools400.lpex.irpgformatter.rules.statements.FormatParameterRule;
 
 /**
  * Hybrid utility class containing RPGLE formatting rules.
@@ -96,8 +95,7 @@ public class FormattingRules implements RpgleSourceConstants {
      */
     public String formatCompilerDirective(String value) {
 
-        FormatParameterRule parameterRule = new FormatParameterRule(config);
-        String formatted = applyRules(value, new FormatCompilerDirectiveRule(config.getKeywordCasingStyle(), parameterRule));
+        String formatted = applyRules(value, new FormatCompilerDirectiveRule(config));
 
         return formatted;
     }

@@ -32,7 +32,7 @@ public class RemoveEmptyCommentLinesRuleTest extends AbstractTestCase {
     @Before
     public void setUp() {
         super.setUp();
-        formatter = new RpgleFormatter();
+        formatter = new RpgleFormatter(createFormatterConfig());
         formatter.getConfig().setRemoveEmptyCommentLines(true);
     }
 

@@ -183,7 +183,7 @@ public class FormatterProblemsTest extends AbstractTestCase {
     @Test
     public void fromFormatter_mapsLineNumbersToFormattedSource() throws RpgleFormatterException {
 
-        RpgleFormatter formatter = new RpgleFormatter();
+        RpgleFormatter formatter = new RpgleFormatter(createFormatterConfig());
         formatter.setSourceLength(40);
 
         // @formatter:off

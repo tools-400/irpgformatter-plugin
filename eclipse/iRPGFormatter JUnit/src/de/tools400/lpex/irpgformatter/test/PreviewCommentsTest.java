@@ -57,7 +57,7 @@ public class PreviewCommentsTest extends AbstractTestCase {
     @Test
     public void allCommentsExistInFormattedDefaultPreviewSource() throws Exception {
 
-        String[] lines = new RpgleFormatter().format(new TextLinesInput(getDefaultPreviewSource()), 0).toLines();
+        String[] lines = new RpgleFormatter(createFormatterConfig()).format(new TextLinesInput(getDefaultPreviewSource()), 0).toLines();
 
         for (String comment : getAllComments()) {
             assertTrue("Missing in the formatted preview: " + comment, PreviewComments.findLine(lines, comment) >= 0);

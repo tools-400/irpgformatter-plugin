@@ -16,10 +16,12 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.jobs.Job;
 
+import de.tools400.lpex.irpgformatter.IRpgleFormatterPlugin;
 import de.tools400.lpex.irpgformatter.handlers.jobs.FormatJavaIoStreamFileJob;
 import de.tools400.lpex.irpgformatter.handlers.jobs.FormatStreamFileJob;
 import de.tools400.lpex.irpgformatter.handlers.jobs.IFormatPostRun;
@@ -39,6 +41,7 @@ import de.tools400.lpex.irpgformatter.problems.WorkspaceFileSource;
  * The methods block, until the file is formatted. Do not call them in the UI
  * thread. They neither check, whether an editor has unsaved changes of the
  * file, nor refresh a file of the workspace: that is the job of the caller.
+ * Only the settings of its project are refreshed.
  * </p>
  */
 public final class FileFormatter {
@@ -59,6 +62,13 @@ public final class FileFormatter {
      *         waited for the format job
      */
     public static FileFormatResult formatWorkspaceFile(IFile file) throws InterruptedException {
+
+        try {
+            SourcePreferences.refresh(file);
+        } catch (CoreException e) {
+            // Eclipse still has the former settings.
+            IRpgleFormatterPlugin.logError("Could not refresh the settings of project " + file.getProject().getName() + ".", e); //$NON-NLS-1$ //$NON-NLS-2$
+        }
 
         boolean projectSettings = SourcePreferences.get(file).isProject();
         IPath location = file.getLocation();
@@ -85,6 +95,20 @@ public final class FileFormatter {
         FormatJavaIoStreamFileJob job = new FormatJavaIoStreamFileJob(new File[] { file }, postRun);
 
         return format(job, postRun, file, new LocalFileSource(file).getKey(), false);
+    }
+
+    /**
+     * Returns the file of the workspace, that is the given local file. If it
+     * belongs to several open projects, e.g. because the root of a Git
+     * repository is a project, too, the file of the innermost project is
+     * returned.
+     *
+     * @param file - a file of the local file system
+     * @return the file of the workspace or <code>null</code>, if the file is
+     *         not in an open project
+     */
+    public static IFile findWorkspaceFile(File file) {
+        return SourcePreferences.findWorkspaceFile(file);
     }
 
     /**

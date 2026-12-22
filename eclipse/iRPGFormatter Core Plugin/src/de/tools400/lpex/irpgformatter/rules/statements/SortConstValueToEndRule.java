@@ -10,6 +10,7 @@ package de.tools400.lpex.irpgformatter.rules.statements;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.IStatementRule;
@@ -77,7 +78,7 @@ public class SortConstValueToEndRule implements IStatementRule {
     }
 
     private static boolean isConstOrValue(IToken token) {
-        String upper = token.getValue().toUpperCase();
+        String upper = token.getValue().toUpperCase(Locale.ROOT);
         return "CONST".equals(upper) || "VALUE".equals(upper);
     }
 }

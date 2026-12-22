@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.preferences;
 
+import java.util.Locale;
+
 import de.tools400.lpex.irpgformatter.Messages;
 
 /**
@@ -77,14 +79,14 @@ public enum SqlCasingStyle {
 
         switch (this) {
         case UPPER:
-            return word.toUpperCase();
+            return word.toUpperCase(Locale.ROOT);
         case LOWER:
-            return word.toLowerCase();
+            return word.toLowerCase(Locale.ROOT);
         case INITIAL:
             if (word.isEmpty()) {
                 return word;
             }
-            return word.substring(0, 1).toUpperCase() + word.substring(1).toLowerCase();
+            return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1).toLowerCase(Locale.ROOT);
         default:
             return word;
         }

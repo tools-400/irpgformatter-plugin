@@ -8,6 +8,7 @@
 
 package de.tools400.lpex.irpgformatter.rules.casing;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,10 +43,6 @@ public class FormatCompileTimeArrayRule extends AbstractCasingRule implements IF
      */
     private static final Pattern CTDATA_PATTERN = Pattern.compile("^\\s*\\*\\*\\s*(ctdata)\\b", Pattern.CASE_INSENSITIVE);
 
-    public FormatCompileTimeArrayRule() {
-        super();
-    }
-
     public FormatCompileTimeArrayRule(KeywordCasingStyle keywordCasingStyle) {
         super(keywordCasingStyle);
     }
@@ -74,14 +71,14 @@ public class FormatCompileTimeArrayRule extends AbstractCasingRule implements IF
 
         switch (style) {
         case UPPERCASE:
-            return keyword.toUpperCase();
+            return keyword.toUpperCase(Locale.ROOT);
         case UPPER_CAMEL:
         case FIRST_UPPER:
-            return Character.toUpperCase(keyword.charAt(0)) + keyword.substring(1).toLowerCase();
+            return Character.toUpperCase(keyword.charAt(0)) + keyword.substring(1).toLowerCase(Locale.ROOT);
         case LOWER_CAMEL:
         case LOWERCASE:
         default:
-            return keyword.toLowerCase();
+            return keyword.toLowerCase(Locale.ROOT);
         }
     }
 }

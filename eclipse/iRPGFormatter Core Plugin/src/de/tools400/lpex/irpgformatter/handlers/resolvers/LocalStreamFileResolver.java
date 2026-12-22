@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.handlers.resolvers;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
@@ -93,7 +94,8 @@ public class LocalStreamFileResolver extends AbstractResolver {
     private void addFileIfSupported(IFile file) {
 
         String extension = file.getFileExtension();
-        if (extension != null && RpgleFormatter.isSupportedSourceType(extension.toUpperCase()) && isNewSource(file.getFullPath().toString())) {
+        if (extension != null && RpgleFormatter.isSupportedSourceType(extension.toUpperCase(Locale.ROOT))
+            && isNewSource(file.getFullPath().toString())) {
             files.add(file);
         }
     }
