@@ -11,7 +11,8 @@ Right-click in the LPEX editor and select **Source > iFormat**.
 
 - Without a selection, the whole source is formatted.
 - With selected lines, only these lines are formatted. If the selection starts or ends inside a block (DCL-DS, DCL-PR,
-  DCL-PI, DCL-PROC, DCL-ENUM), it is expanded to the whole block. The selected lines are indented like in the whole source.
+  DCL-PI, DCL-PROC, DCL-ENUM), it is expanded to the whole block, and a partly selected statement to the whole statement.
+  The selected lines are indented like in the whole source.
 
 ### Formatting Several Sources
 

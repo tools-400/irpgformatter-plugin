@@ -8,11 +8,16 @@
 
 package de.tools400.lpex.irpgformatter.test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -29,31 +34,31 @@ public class BlockFinderTest extends AbstractTestCase {
     // --- findBlockStart tests ---
 
     @Test
-    public void findBlockStart_fromBlockStart() {
+    public void findBlockStart_fromBlockStart() throws RpgleFormatterException {
         String[] lines = { "dcl-ds myDs;", "  field1 char(10);", "end-ds;" };
         assertEquals(0, BlockFinder.findBlockStart(lines, 0));
     }
 
     @Test
-    public void findBlockStart_fromSubfield() {
+    public void findBlockStart_fromSubfield() throws RpgleFormatterException {
         String[] lines = { "dcl-ds myDs;", "  field1 char(10);", "end-ds;" };
         assertEquals(0, BlockFinder.findBlockStart(lines, 1));
     }
 
     @Test
-    public void findBlockStart_fromBlockEnd() {
+    public void findBlockStart_fromBlockEnd() throws RpgleFormatterException {
         String[] lines = { "dcl-ds myDs;", "  field1 char(10);", "end-ds;" };
         assertEquals(0, BlockFinder.findBlockStart(lines, 2));
     }
 
     @Test
-    public void findBlockStart_notInBlock() {
+    public void findBlockStart_notInBlock() throws RpgleFormatterException {
         String[] lines = { "dcl-s myVar char(10);", "dcl-s otherVar int;" };
         assertEquals(-1, BlockFinder.findBlockStart(lines, 0));
     }
 
     @Test
-    public void findBlockStart_nestedBlocks() {
+    public void findBlockStart_nestedBlocks() throws RpgleFormatterException {
         String[] lines = { "dcl-ds outer;", "  dcl-ds inner;", "    field1 char(10);", "  end-ds;", "end-ds;" };
         // From inner subfield, should find inner block start
         assertEquals(1, BlockFinder.findBlockStart(lines, 2));
@@ -204,6 +209,107 @@ public class BlockFinderTest extends AbstractTestCase {
 
         assertEquals(0, expandedStart);
         assertEquals(3, expandedEnd);
+    }
+
+    /**
+     * A declaration, that is closed in the same statement, does not enclose the
+     * lines, that follow it: the selection is expanded to the procedure.
+     */
+    @Test
+    public void expandSelection_behindClosedDeclaration_isExpandedToProcedure() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[][] declarations = {
+            { "  dcl-s y char(1);" },
+            { "  dcl-ds d;", "    a char(1);", "  end-ds;" },
+            { "  dcl-ds d likeds(a);" },
+            { "  dcl-ds d", "    likeds(a);" },
+            { "  dcl-ds d likeds(a);", "  dcl-ds e likerec(b);" },
+            { "  dcl-ds d extname('FILE') end-ds;" },
+            { "  dcl-ds d", "    extname('FILE') end-ds;" },
+            { "  dcl-ds d extname('FILE')", "    end-ds;" },
+            { "  dcl-ds d extname('FILE')", "    end-ds", "    ;" },
+            { "  dcl-pi *n ind end-pi;" },
+            { "  dcl-pi *n ind", "  end-pi;" },
+            { "  dcl-pr p extproc('P')", "    end-pr;" },
+            { "  dcl-pr p overload(a : b);" },
+            { "  dcl-pr p char(10) // comment;", "    overload(a", "    : b);" }
+        };
+        // @formatter:on
+
+        for (String[] declaration : declarations) {
+
+            List<String> source = new ArrayList<>();
+            source.add("dcl-proc myProc;");
+            source.addAll(Arrays.asList(declaration));
+            source.add("  x = 'a';");
+            source.add("  x = 'b';");
+            source.add("end-proc;");
+            String[] lines = source.toArray(new String[source.size()]);
+
+            int selectedLine = declaration.length + 2;
+            assertArrayEquals(String.join("", declaration), new int[] { 1, lines.length },
+                BlockFinder.expandSelection(lines, selectedLine, selectedLine));
+            assertArrayEquals(String.join("", declaration), new int[] { 1, lines.length }, BlockFinder.expandSelection(lines, 1, 1));
+        }
+    }
+
+    /**
+     * The end of an inner block must not shorten a selection, that is expanded
+     * to the procedure.
+     */
+    @Test
+    public void expandSelection_startsInProcedureAndEndsInInnerBlock_isExpandedToProcedure() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] lines = {
+            "dcl-proc myProc;",
+            "  dcl-pi *n",
+            "    ind end-pi;",
+            "  dcl-s x char(1);",
+            "  dcl-ds d;",
+            "    a char(1);",
+            "  end-ds;",
+            "  x = 'a';",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        int[][] selections = { { 1, 2 }, { 1, 5 }, { 1, 6 }, { 4, 5 }, { 4, 6 }, { 4, 7 }, { 6, 8 } };
+
+        for (int[] selection : selections) {
+            assertArrayEquals(Arrays.toString(selection), new int[] { 1, 9 }, BlockFinder.expandSelection(lines, selection[0], selection[1]));
+        }
+        assertArrayEquals(new int[] { 5, 7 }, BlockFinder.expandSelection(lines, 6, 6));
+    }
+
+    @Test
+    public void expandSelection_startsInContinuedLine_isExpandedToStatement() throws RpgleFormatterException {
+
+        String[] declaration = { "dcl-ds d", "  likeds(a);", "dcl-s x char(1);" };
+        assertArrayEquals(new int[] { 1, 2 }, BlockFinder.expandSelection(declaration, 2, 2));
+        assertArrayEquals(new int[] { 1, 3 }, BlockFinder.expandSelection(declaration, 2, 3));
+
+        String[] calculation = { "x = a", "  + b", "  + c;", "y = d;" };
+        assertArrayEquals(new int[] { 1, 3 }, BlockFinder.expandSelection(calculation, 2, 2));
+        assertArrayEquals(new int[] { 4, 4 }, BlockFinder.expandSelection(calculation, 4, 4));
+
+        String[] procedure = { "dcl-proc myProc;", "  dcl-ds d", "    extname('FILE')", "    end-ds;", "end-proc;" };
+        assertArrayEquals(new int[] { 1, 5 }, BlockFinder.expandSelection(procedure, 3, 3));
+    }
+
+    /**
+     * Without the closing quote the statement ends at the end of the source. It
+     * must not be tokenized, which would block RDi for seconds.
+     */
+    @Test(timeout = 5000)
+    public void expandSelection_missingQuoteInLongSource_isFast() throws RpgleFormatterException {
+
+        String[] lines = new String[6000];
+        Arrays.fill(lines, "  x = %trim(y) + 'a';");
+        lines[0] = "dcl-pr run extpgm('RUN);";
+
+        BlockFinder.expandSelection(lines, 3000, 3000);
     }
 
     @Test

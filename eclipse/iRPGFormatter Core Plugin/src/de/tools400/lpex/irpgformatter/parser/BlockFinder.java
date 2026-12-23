@@ -110,8 +110,9 @@ public final class BlockFinder {
      * @param lines the source lines (0-based array)
      * @param fromLine the line index to start searching from (0-based)
      * @return the line index of the block start, or -1 if not found
+     * @throws RpgleFormatterException
      */
-    public static int findBlockStart(String[] lines, int fromLine) {
+    public static int findBlockStart(String[] lines, int fromLine) throws RpgleFormatterException {
 
         int nestingLevel;
         if (isBlockStart(lines[fromLine])) {
@@ -132,9 +133,14 @@ public final class BlockFinder {
             }
             // Check for start statements
             else if (isBlockStart(line)) {
-                nestingLevel--;
-                if (nestingLevel == 0) {
-                    return i;
+                // A closed declaration does not enclose the lines, that follow
+                // it. But if END-* has a line of its own, it was counted.
+                int lastLine = findEndOfClosedDeclaration(lines, i);
+                if (lastLine < 0 || containsBlockEnd(lines, i + 1, Math.min(lastLine, fromLine))) {
+                    nestingLevel--;
+                    if (nestingLevel == 0) {
+                        return i;
+                    }
                 }
             }
         }
@@ -167,12 +173,14 @@ public final class BlockFinder {
 
             // Check for start statements (increase nesting when going forwards)
             if (isBlockStart(line)) {
-                nestingLevel++;
-                if (StatementIdentifier.isSingleLineStatement(line)) {
-                    nestingLevel--;
-                    if (nestingLevel == 0) {
-                        return i;
-                    }
+                int lastLine = findEndOfClosedDeclaration(lines, i);
+                if (lastLine < 0) {
+                    nestingLevel++;
+                } else if (nestingLevel == 0) {
+                    return lastLine;
+                } else {
+                    // END-* can have a line of its own
+                    i = lastLine;
                 }
             }
             // Check for end statements
@@ -184,6 +192,47 @@ public final class BlockFinder {
             }
         }
         return -1;
+    }
+
+    /**
+     * Returns the last line of a declaration, that is closed in the same
+     * statement, e.g. with <code>LIKEDS</code> or <code>END-PR</code>. The
+     * keyword can be in a continued line.
+     *
+     * @param lines the source lines (0-based array)
+     * @param startLine the line index of the block start (0-based)
+     * @return the line index of the last line of the declaration, or -1 if it
+     *         opens a block or is not complete
+     * @throws RpgleFormatterException
+     */
+    private static int findEndOfClosedDeclaration(String[] lines, int startLine) throws RpgleFormatterException {
+
+        CollectedStatement statement = new CollectedStatement();
+        for (int i = startLine; i < lines.length && !statement.isComplete(); i++) {
+            statement.add(lines[i]);
+        }
+
+        // An incomplete statement can reach to the end of the source, e.g.
+        // because of a missing quote. It would take too long to tokenize it.
+        if (statement.isComplete() && StatementIdentifier.isSingleLineStatement(statement.getStatement())) {
+            return startLine + statement.numLines() - 1;
+        }
+
+        return -1;
+    }
+
+    /**
+     * Checks if one of the lines is a block end statement.
+     */
+    private static boolean containsBlockEnd(String[] lines, int firstLine, int lastLine) {
+
+        for (int i = firstLine; i <= lastLine; i++) {
+            if (isBlockEnd(lines[i])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -271,12 +320,23 @@ public final class BlockFinder {
      * @throws RpgleFormatterException
      */
     public static boolean isInsideBlock(String[] lines, int lineIndex) throws RpgleFormatterException {
+        return findBlockAround(lines, lineIndex) != null;
+    }
+
+    /**
+     * Returns the block, whose start and end are in front of and behind the
+     * given line.
+     *
+     * @return the block, or null if the line is not inside a block
+     */
+    private static BlockRange findBlockAround(String[] lines, int lineIndex) throws RpgleFormatterException {
+
         BlockRange block = findEnclosingBlock(lines, lineIndex);
-        if (block == null) {
-            return false;
+        if (block != null && lineIndex > block.getStartLine() && lineIndex < block.getEndLine()) {
+            return block;
         }
-        // Check if we're strictly between start and end
-        return lineIndex > block.getStartLine() && lineIndex < block.getEndLine();
+
+        return null;
     }
 
     /**
@@ -284,9 +344,9 @@ public final class BlockFinder {
      * a block. Parses the source from the beginning to find all blocks.
      * <p>
      * If the selection starts or ends inside a block, the selection is expanded
-     * to include the entire block. If the selection ends inside a statement, it
-     * is expanded to the end of the statement. Otherwise the original selection
-     * is returned unchanged.
+     * to include the entire block. If the selection starts or ends inside a
+     * statement, it is expanded to the entire statement. Otherwise the original
+     * selection is returned unchanged.
      * </p>
      *
      * @param view the LPEX view containing the source
@@ -322,61 +382,58 @@ public final class BlockFinder {
         int expandedEnd = endIdx;
 
         // Check if start line is inside a block
-        if (isInsideBlock(lines, startIdx)) {
-            BlockRange block = findEnclosingBlock(lines, startIdx);
-            if (block != null) {
-                expandedStart = block.getStartLine();
-                expandedEnd = Math.max(expandedEnd, block.getEndLine());
-            }
+        BlockRange blockOfStart = findBlockAround(lines, startIdx);
+        if (blockOfStart != null) {
+            expandedStart = blockOfStart.getStartLine();
+            expandedEnd = Math.max(expandedEnd, blockOfStart.getEndLine());
         }
 
         // Check if end line is inside a block
-        if (isInsideBlock(lines, endIdx)) {
-            BlockRange block = findEnclosingBlock(lines, endIdx);
-            if (block != null) {
-                expandedStart = Math.min(expandedStart, block.getStartLine());
-                expandedEnd = block.getEndLine();
-            }
+        BlockRange blockOfEnd = findBlockAround(lines, endIdx);
+        if (blockOfEnd != null) {
+            expandedStart = Math.min(expandedStart, blockOfEnd.getStartLine());
+            expandedEnd = Math.max(expandedEnd, blockOfEnd.getEndLine());
         }
 
         // Check if selection spans partial blocks (starts before block, ends
         // inside)
         for (int i = startIdx; i <= endIdx; i++) {
             if (isBlockStart(lines[i])) {
-                int blockEnd = findBlockEnd(lines, i);
-                if (blockEnd > endIdx) {
-                    expandedEnd = blockEnd;
-                }
+                expandedEnd = Math.max(expandedEnd, findBlockEnd(lines, i));
             }
         }
 
-        expandedEnd = findEndOfStatement(lines, expandedEnd);
+        // Check if the selection starts or ends inside a statement
+        for (CollectedStatement statement : collectStatements(lines)) {
+            int firstLine = statement.getStartLineNumber() - 1;
+            int lastLine = statement.getEndLineNumber() - 1;
+            if (firstLine <= expandedStart && expandedStart <= lastLine) {
+                expandedStart = firstLine;
+            }
+            if (firstLine <= expandedEnd && expandedEnd <= lastLine) {
+                expandedEnd = lastLine;
+            }
+        }
 
         // Convert back to 1-based line numbers
         return new int[] { expandedStart + 1, expandedEnd + 1 };
     }
 
     /**
-     * Returns the index of the last line of the statement, that contains the
-     * line with the given index. A statement, that is not complete at the end
-     * of the source, ends with the last line.
+     * Returns the statements of the source. A statement, that is not complete
+     * at the end of the source, ends with the last line.
      *
-     * @return the index of the last line of the statement or the given index,
-     *         if the statements of the source cannot be collected
+     * @return the statements with 1-based line numbers or an empty array, if
+     *         they cannot be collected
      */
-    private static int findEndOfStatement(String[] lines, int lineIndex) {
+    private static CollectedStatement[] collectStatements(String[] lines) {
 
         try {
-            for (CollectedStatement statement : ContinuationHandler.collectStatements(lines, 1)) {
-                if (statement.getStartLineNumber() - 1 <= lineIndex && lineIndex <= statement.getEndLineNumber() - 1) {
-                    return statement.getEndLineNumber() - 1;
-                }
-            }
+            return ContinuationHandler.collectStatements(lines, 1);
         } catch (RpgleFormatterException e) {
             // E.g. a block, that is not closed: the formatter reports it.
+            return new CollectedStatement[0];
         }
-
-        return lineIndex;
     }
 
     /**
