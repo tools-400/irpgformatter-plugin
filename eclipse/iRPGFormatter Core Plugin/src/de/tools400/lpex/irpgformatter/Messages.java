@@ -291,6 +291,7 @@ public class Messages extends NLS {
     public static String Question_Apply_IBM_settings_of_profile_to_RDi_A;
     public static String Error_IBM_settings_not_saved_A;
     public static String Error_Invalid_value_A_of_IBM_setting_B;
+    public static String Error_Invalid_value_A_of_setting_B;
     public static String Label_IBM_setting_of_SQL_A;
 
     static {

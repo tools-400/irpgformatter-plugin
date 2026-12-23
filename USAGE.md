@@ -237,7 +237,8 @@ The settings can be exported to and imported from XML files, e.g. to share a pro
   version of RDi is. Files of an earlier version can differ in line breaks and in the order of the word lists.
 - **Import...** loads a profile and shows its settings on the page. They are saved, when you click **Apply** or
   **Apply and Close**. Settings, that are missing in the profile, e.g. in a profile of a former version, keep their current
-  values; a message tells so.
+  values; a message tells so. A profile with an invalid value, e.g. a misspelled one, is not imported; the message names
+  the setting.
 - The IBM settings belong to RDi. If the IBM settings of a profile differ from those of RDi, **Import...** on the
   preference page asks, whether they are written into the settings of RDi, when you click **Apply** or **Apply and Close**.
   Then they apply to the LPEX editor and the IBM formatter, too. A profile without IBM settings leaves them unchanged.
@@ -273,7 +274,8 @@ the same way. Right-click the project in the **Project Explorer**, select **Prop
   missing there, stays as it is in the project, because the list of an earlier version does not contain the new entries.
 - A project, whose settings were created with version 2.2.0, has no IBM settings. Its sources are not formatted, until you
   open the page and save it: the missing settings are shown with the values of RDi. The same applies to an invalid value,
-  e.g. after a merge of the file. An invalid setting of iRPGFormatter itself is shown with its default value.
+  e.g. after a merge of the file. An invalid setting of iRPGFormatter itself is shown with its default value,
+  a number out of range with the nearest limit.
 - If a file belongs to several projects, because the folder of a project contains another project, the innermost project
   with project specific settings applies. A project, that only links to the file, comes last.
 - The preview always is that of the workspace. **Import...** on the page of a project takes over the settings, the word

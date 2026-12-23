@@ -139,12 +139,14 @@ public class FormatterSettingsBlock {
             Messages.Tooltip_Unindent_compiler_directives, PreviewComments.UNINDENT_COMPILER_DIRECTIVES);
 
         // Maximum name length
-        maxNameLengthSpinner = WidgetFactory.createSpinner(group, Messages.Label_Max_name_length, Messages.Tooltip_Max_name_length, 51, 100);
+        maxNameLengthSpinner = WidgetFactory.createSpinner(group, Messages.Label_Max_name_length, Messages.Tooltip_Max_name_length,
+            Preferences.SMALLEST_MAX_NAME_LENGTH, Preferences.LARGEST_MAX_NAME_LENGTH);
         maxNameLengthSpinner.setLayoutData(createSpinnerGridData());
         previewPanel.addPreviewTrigger(maxNameLengthSpinner, PreviewComments.BREAK_NAME_ON_CASE_CHANGE);
 
         // Minimum name length
-        minNameLengthSpinner = WidgetFactory.createSpinner(group, Messages.Label_Min_name_length, Messages.Tooltip_Min_name_length, 1, 50);
+        minNameLengthSpinner = WidgetFactory.createSpinner(group, Messages.Label_Min_name_length, Messages.Tooltip_Min_name_length,
+            Preferences.SMALLEST_MIN_NAME_LENGTH, Preferences.LARGEST_MIN_NAME_LENGTH);
         minNameLengthSpinner.setLayoutData(createSpinnerGridData());
         previewPanel.addPreviewTrigger(minNameLengthSpinner, PreviewComments.BREAK_NAME_ON_CASE_CHANGE);
 

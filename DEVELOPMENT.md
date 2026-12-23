@@ -261,6 +261,10 @@ without the two settings, that only RDi uses) and the IDs of the IBM settings in
 is imported, gets only the IBM settings of the file (`ProfileData.getIbmSettings()`), so that the page knows, whether it
 contains any; they do not count for the check, whether the profile is complete.
 
+The import ignores an unknown setting, but rejects a profile with an invalid value (`checkIbmSettingValue()` and
+`checkFormatterSettingValue()`). The rules are those for the file of a project: a boolean is `true` or `false`, a number has
+the limits of its field on the page, an unknown value of a list is invalid.
+
 Exported profiles are compared with text compare tools, so that the same settings must result in the same file.
 `PreferencesProfileManager` sorts the word lists, because the ones of `Preferences` have the order of a hash table, and
 writes the XML declaration and the line breaks itself, because the output of the `Transformer` with `INDENT` differs between

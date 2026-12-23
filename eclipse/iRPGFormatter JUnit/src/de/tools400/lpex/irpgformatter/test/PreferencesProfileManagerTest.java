@@ -63,6 +63,10 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         "removeEmptyCommentLines", "removeEmptyLinesBeforeDclPi", "conditionParentheses", "formatOperationCodesAndBuiltInFunctions",
         "formatSpecialWordsOfCalculations", "dataTypes", "declarationTypes", "keywords", "specialWords", "operationCodes", "builtInFunctions");
 
+    /** The settings, whose values are word lists */
+    private static final List<String> MAP_SETTING_IDS = Arrays.asList("dataTypes", "declarationTypes", "keywords", "specialWords", "operationCodes",
+        "builtInFunctions");
+
     /*
      * IBM settings by their keys in the preferences of IBM.
      */
@@ -225,10 +229,44 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         assertImportFails("RPGLE.FORMATTING.multiple", "yes");
     }
 
+    /**
+     * Every setting of iRPGFormatter is checked: the page would ignore an
+     * unknown value of a list and disable a misspelled boolean.
+     */
+    @Test
+    public void importProfile_invalidValueOfAnySettingFails() throws Exception {
+
+        for (String id : REQUIRED_SETTING_IDS) {
+            if (!MAP_SETTING_IDS.contains(id)) {
+                assertImportFails(id, "ture");
+                assertImportFails(id, "");
+            }
+        }
+        assertImportFails("executeIbmFormatter", "ture");
+    }
+
+    @Test
+    public void importProfile_acceptsAllValuesOfLists() throws Exception {
+
+        for (ParameterSpacingStyle style : ParameterSpacingStyle.values()) {
+            assertEquals(style.name(), importSetting("parameterSpacingStyle", style.name()).getParameterSpacingStyle());
+        }
+        for (ConditionParentheses style : ConditionParentheses.values()) {
+            assertEquals(style.name(), importSetting("conditionParentheses", style.name()).getConditionParentheses());
+        }
+        for (CalculationFormatter formatter : CalculationFormatter.values()) {
+            assertEquals(formatter.name(), importSetting("formatCalculations", formatter.name()).getCalculationFormatter());
+        }
+    }
+
+    private ProfileData importSetting(String id, String value) throws Exception {
+        return importProfile(writeProfile("<setting id=\"" + id + "\" value=\"" + value + "\"/>"));
+    }
+
     private void assertImportFails(String id, String value) throws Exception {
 
         try {
-            importProfile(writeProfile("<setting id=\"" + id + "\" value=\"" + value + "\"/>"));
+            importSetting(id, value);
             fail("IllegalArgumentException expected");
         } catch (IllegalArgumentException e) {
             assertTrue(e.getMessage(), e.getMessage().contains(id));
@@ -244,7 +282,7 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         assertEquals("true", settings.get("useConstKeyword").getAttribute("value"));
         assertEquals("false", settings.get("alignSubFields").getAttribute("value"));
         assertEquals("AFTER", settings.get("parameterSpacingStyle").getAttribute("value"));
-        assertEquals("33", settings.get("maxNameLength").getAttribute("value"));
+        assertEquals("63", settings.get("maxNameLength").getAttribute("value"));
 
         Element entry = (Element)settings.get("dataTypes").getElementsByTagName("entry").item(0);
         assertEquals("CHAR", entry.getAttribute("key"));
@@ -289,7 +327,7 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
             "        <setting id=\"replacePiName\" value=\"false\"/>", //
             "        <setting id=\"removeEndProcName\" value=\"false\"/>", //
             "        <setting id=\"unindentCompilerDirectives\" value=\"false\"/>", //
-            "        <setting id=\"maxNameLength\" value=\"33\"/>", //
+            "        <setting id=\"maxNameLength\" value=\"63\"/>", //
             "        <setting id=\"minNameLength\" value=\"7\"/>", //
             "        <setting id=\"executeIrpgFormatter\" value=\"false\"/>", //
             "        <setting id=\"formatCalculations\" value=\"IBM_FORMATTER\"/>", //
@@ -449,10 +487,10 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
     public void importProfile_lastOfDuplicateSettingsWins() throws Exception {
 
         ProfileData imported = importProfile(writeProfile( //
-            "<setting id=\"maxNameLength\" value=\"30\"/>", //
-            "<setting id=\"maxNameLength\" value=\"40\"/>"));
+            "<setting id=\"maxNameLength\" value=\"70\"/>", //
+            "<setting id=\"maxNameLength\" value=\"80\"/>"));
 
-        assertEquals(40, imported.getMaxNameLength());
+        assertEquals(80, imported.getMaxNameLength());
     }
 
     /**
@@ -503,7 +541,7 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
             "<setting id=\"replacePiName\" value=\"false\"/>", //
             "<setting id=\"removeEndProcName\" value=\"false\"/>", //
             "<setting id=\"unindentCompilerDirectives\" value=\"false\"/>", //
-            "<setting id=\"maxNameLength\" value=\"33\"/>", //
+            "<setting id=\"maxNameLength\" value=\"63\"/>", //
             "<setting id=\"minNameLength\" value=\"7\"/>", //
             "<setting id=\"executeIrpgFormatter\" value=\"false\"/>", //
             "<setting id=\"formatOnSave\" value=\"true\"/>", //
@@ -529,18 +567,13 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         assertEquals(dump(expected), dump(data));
     }
 
+    /**
+     * The same rule as for the IBM settings and for the file of a project
+     */
     @Test
-    public void importProfile_readsBooleanOtherThanTrueAsFalse() throws Exception {
-
-        ProfileData data = new ProfileData();
-        data.setAlignSubFields(true);
-
-        importProfile(writeProfile( //
-            "<setting id=\"alignSubFields\" value=\"yes\"/>", //
-            "<setting id=\"formatOnSave\" value=\"TRUE\"/>"), data);
-
-        assertFalse(data.isAlignSubFields());
-        assertTrue(data.isFormatOnSave());
+    public void importProfile_booleanOtherThanTrueOrFalseFails() throws Exception {
+        assertImportFails("alignSubFields", "yes");
+        assertImportFails("formatOnSave", "TRUE");
     }
 
     @Test
@@ -566,10 +599,30 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         }
     }
 
-    @Test(expected = NumberFormatException.class)
+    @Test
     public void importProfile_invalidNumberFails() throws Exception {
+        assertImportFails("maxNameLength", "abc");
+    }
 
-        importProfile(writeProfile("<setting id=\"maxNameLength\" value=\"abc\"/>"));
+    /**
+     * The fields of the page would change the number without a message.
+     */
+    @Test
+    public void importProfile_numberOutOfRangeFails() throws Exception {
+
+        assertImportFails("maxNameLength", "50");
+        assertImportFails("maxNameLength", "101");
+        assertImportFails("minNameLength", "0");
+        assertImportFails("minNameLength", "51");
+    }
+
+    @Test
+    public void importProfile_acceptsLimitsOfNumbers() throws Exception {
+
+        assertEquals(51, importSetting("maxNameLength", "51").getMaxNameLength());
+        assertEquals(100, importSetting("maxNameLength", "100").getMaxNameLength());
+        assertEquals(1, importSetting("minNameLength", "1").getMinNameLength());
+        assertEquals(50, importSetting("minNameLength", "50").getMinNameLength());
     }
 
     @Test
@@ -626,7 +679,7 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         data.setReplacePiName(false);
         data.setRemoveEndProcName(false);
         data.setUnindentCompilerDirectives(false);
-        data.setMaxNameLength(33);
+        data.setMaxNameLength(63);
         data.setMinNameLength(7);
         data.setCalculationFormatter(CalculationFormatter.IBM_FORMATTER.name());
         data.setFormatDeclarations(false);
@@ -700,12 +753,30 @@ public class PreferencesProfileManagerTest extends AbstractTestCase {
         List<String> settings = new ArrayList<>();
         for (String id : REQUIRED_SETTING_IDS) {
             if (!id.equals(missingId)) {
-                settings.add("<setting id=\"" + id + "\" value=\"1\"/>");
+                settings.add("<setting id=\"" + id + "\" value=\"" + getValidValue(id) + "\"/>");
             }
         }
         settings.addAll(Arrays.asList(additionalSettings));
 
         return writeProfile(settings.toArray(new String[settings.size()]));
+    }
+
+    private static String getValidValue(String id) {
+
+        switch (id) {
+        case "parameterSpacingStyle":
+            return ParameterSpacingStyle.BOTH.name();
+        case "conditionParentheses":
+            return ConditionParentheses.OFF.name();
+        case "formatCalculations":
+            return CalculationFormatter.OFF.name();
+        case "maxNameLength":
+            return "60";
+        case "minNameLength":
+            return "10";
+        default:
+            return "true";
+        }
     }
 
     private File writeProfile(String... settings) throws Exception {

@@ -334,21 +334,27 @@ public final class PreferencesProfileManager {
 
     /**
      * Reads a setting into the profile data. Unknown settings are ignored for
-     * forward compatibility.
+     * forward compatibility. An invalid value ends the import, because the page
+     * would ignore it without a message.
+     *
+     * @throws IllegalArgumentException if the value is invalid
      */
     private static void readSetting(Element setting, ProfileData data) {
 
         String id = setting.getAttribute(ATTR_ID);
+        String value = setting.getAttribute(ATTR_VALUE);
 
         if (LEGACY_SETTING_EXECUTE_IBM_FORMATTER.equals(id)) {
-            boolean isExecuteIbmFormatter = Boolean.parseBoolean(setting.getAttribute(ATTR_VALUE));
+            Preferences.checkFormatterSettingValue(id, value);
+            boolean isExecuteIbmFormatter = Boolean.parseBoolean(value);
             data.setCalculationFormatter(isExecuteIbmFormatter ? CalculationFormatter.IRPG_FORMATTER.name() : CalculationFormatter.OFF.name());
             return;
         }
 
         Setting<String> scalarSetting = findSetting(SCALAR_SETTINGS, id);
         if (scalarSetting != null) {
-            scalarSetting.set(data, setting.getAttribute(ATTR_VALUE));
+            Preferences.checkFormatterSettingValue(id, value);
+            scalarSetting.set(data, value);
             return;
         }
 
@@ -359,7 +365,6 @@ public final class PreferencesProfileManager {
         }
 
         if (Preferences.getIbmSettingNames().contains(id)) {
-            String value = setting.getAttribute(ATTR_VALUE);
             Preferences.checkIbmSettingValue(id, value);
             data.getIbmSettings().put(id, value);
             return;

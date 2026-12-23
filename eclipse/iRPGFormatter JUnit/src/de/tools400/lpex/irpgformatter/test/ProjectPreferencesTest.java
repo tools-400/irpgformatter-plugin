@@ -519,6 +519,23 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     }
 
     /**
+     * The fields of the page would show another number.
+     */
+    @Test
+    public void validate_findsNumberOutOfRange() {
+
+        String[][] numbers = { { "maxNameLength", "50" }, { "maxNameLength", "101" }, { "minNameLength", "0" }, { "minNameLength", "51" } };
+
+        for (String[] number : numbers) {
+            Map<String, String> file = createIbmSettingsOfProject();
+            file.put(number[0], number[1]);
+            String message = PreferenceStoreProvider.createTestProjectPreferences(file).validate();
+            assertNotNull(number[0] + "=" + number[1], message);
+            assertTrue(message, message.contains(number[0]));
+        }
+    }
+
+    /**
      * An invalid switch, e.g. with a blank at the end of the line, must not
      * disable the settings of the project: the settings of the workspace would
      * apply without a message.
@@ -1132,7 +1149,7 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     private static void setOtherValue(Preferences preferences, Method setter) throws Exception {
 
         Map<String, Object> before = getValues(preferences);
-        for (Object value : getCandidates(setter.getParameterTypes()[0])) {
+        for (Object value : getCandidates(setter)) {
             setter.invoke(preferences, value);
             if (!before.equals(getValues(preferences))) {
                 return;
@@ -1142,9 +1159,12 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         throw new AssertionError(setter.getName() + " changes no value of the project");
     }
 
-    private static Object[] getCandidates(Class<?> type) {
+    private static Object[] getCandidates(Method setter) {
 
-        if (type == boolean.class) {
+        Class<?> type = setter.getParameterTypes()[0];
+        if (setter.getName().equals("setMinLiteralLength")) {
+            return new Object[] { 27, 28 };
+        } else if (type == boolean.class) {
             return new Object[] { true, false };
         } else if (type == int.class) {
             return new Object[] { 77, 78 };

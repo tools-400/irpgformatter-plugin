@@ -210,15 +210,21 @@ public final class Preferences implements RpgleSourceConstants {
         PROJECT_SETTINGS = Collections.unmodifiableList(projectSettings);
     }
 
-    /*
-     * The settings of the formatter by the type of their values.
+    /**
+     * The settings of the formatter, whose values are <code>true</code> or
+     * <code>false</code>
      */
     private static final List<String> BOOLEAN_SETTINGS = Collections
         .unmodifiableList(Arrays.asList(PROJECT_SPECIFIC_SETTINGS, USE_CONST_KEYWORD, DELIMITER_BEFORE_PARAMETER, ALIGN_SUB_FIELDS,
             BREAK_BETWEEN_CASE_CHANGE, BREAK_BEFORE_KEYWORD, SORT_CONST_VALUE_TO_END, REPLACE_PI_NAME, REMOVE_END_PROC_NAME,
             UNINDENT_COMPILER_DIRECTIVES, REMOVE_EMPTY_COMMENT_LINES, REMOVE_EMPTY_LINES_BEFORE_DCL_PI, FORMAT_OPERATION_CODES_AND_BUILT_IN_FUNCTIONS,
             FORMAT_SPECIAL_WORDS_OF_CALCULATIONS, EXECUTE_IBM_FORMATTER, FORMAT_DECLARATIONS, FORMAT_ON_SAVE));
-    private static final List<String> NUMBER_SETTINGS = Collections.unmodifiableList(Arrays.asList(MAX_NAME_LENGTH, MIN_NAME_LENGTH));
+
+    /** The limits of the maximum and of the minimum name length */
+    public static final int SMALLEST_MAX_NAME_LENGTH = 51;
+    public static final int LARGEST_MAX_NAME_LENGTH = 100;
+    public static final int SMALLEST_MIN_NAME_LENGTH = 1;
+    public static final int LARGEST_MIN_NAME_LENGTH = 50;
 
     /**
      * The minimum and the maximum of the IBM settings, whose values are
@@ -744,12 +750,30 @@ public final class Preferences implements RpgleSourceConstants {
         return null;
     }
 
+    /**
+     * Checks the value of a setting of the formatter, e.g. of a profile, that
+     * is imported.
+     *
+     * @param name - the name of the setting
+     * @param value - the value as text
+     * @throws IllegalArgumentException - the value is invalid; the message
+     *         names the value and the setting
+     */
+    public static void checkFormatterSettingValue(String name, String value) {
+
+        if (!isValidFormatterSettingValue(name, value)) {
+            throw new IllegalArgumentException(Messages.bind(Messages.Error_Invalid_value_A_of_setting_B, value, name));
+        }
+    }
+
     private static boolean isValidFormatterSettingValue(String name, String value) {
 
         if (BOOLEAN_SETTINGS.contains(name)) {
             return isBoolean(value);
-        } else if (NUMBER_SETTINGS.contains(name)) {
-            return isNumber(value);
+        } else if (MAX_NAME_LENGTH.equals(name)) {
+            return isNumber(value, SMALLEST_MAX_NAME_LENGTH, LARGEST_MAX_NAME_LENGTH);
+        } else if (MIN_NAME_LENGTH.equals(name)) {
+            return isNumber(value, SMALLEST_MIN_NAME_LENGTH, LARGEST_MIN_NAME_LENGTH);
         } else if (PARAMETER_SPACING_STYLE.equals(name)) {
             return isConstant(ParameterSpacingStyle.class, value);
         } else if (CONDITION_PARENTHESES.equals(name)) {
