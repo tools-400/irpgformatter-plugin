@@ -76,6 +76,32 @@ public class StatementTypeTest extends AbstractTestCase {
         assertTrue(StatementIdentifier.isSingleLineStatement(line));
     }
 
+    /**
+     * A prototype with the keyword OVERLOAD has no parameters and does not end
+     * with END-PR (ILE RPG Reference 7.3, page 459).
+     */
+    @Test
+    public void dcl_pr_overload() throws RpgleFormatterException {
+        assertTrue(StatementIdentifier.isSingleLineStatement("DCL-PR format VARCHAR(100) OVERLOAD(format_date : retrieve_message);"));
+        assertTrue(StatementIdentifier.isSingleLineStatement("dcl-pr assertEqual overload(assertEqual_string : assertEqual_float);"));
+        assertFalse(StatementIdentifier.isSingleLineStatement("dcl-pr format extproc('OVERLOAD');"));
+    }
+
+    /**
+     * Only a keyword with parameters closes a declaration. A name, that is
+     * spelled like the keyword, has none.
+     */
+    @Test
+    public void keywordWithoutParameters_doesNotCloseDeclaration() throws RpgleFormatterException {
+        assertFalse(StatementIdentifier.isSingleLineStatement("dcl-pr overload ind;"));
+        assertFalse(StatementIdentifier.isSingleLineStatement("dcl-ds likeds qualified;"));
+        assertFalse(StatementIdentifier.isSingleLineStatement("dcl-ds likerec qualified;"));
+        assertTrue(StatementIdentifier.isSingleLineStatement("dcl-ds *n likeds(other);"));
+        assertTrue(StatementIdentifier.isSingleLineStatement("dcl-ds myStructure likeds (other);"));
+        assertTrue(StatementIdentifier.isSingleLineStatement("dcl-ds\tmyStructure likeds(other);"));
+        assertTrue(StatementIdentifier.isSingleLineStatement("dcl-ds\tmyStructure likerec(other : *all);"));
+    }
+
     @Test
     public void dcl_pi() throws RpgleFormatterException {
         String line = "dcl-pi myProcedure ind extproc(*dclcase);";

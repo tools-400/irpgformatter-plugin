@@ -1053,6 +1053,32 @@ public class RpgleFormatterTest extends AbstractTestCase {
         assertTrue(result[0].toLowerCase().startsWith("/if"));
     }
 
+    /**
+     * Example of the ILE RPG Reference 7.3, page 460. The prototype with the
+     * keyword OVERLOAD has no END-PR.
+     */
+    @Test
+    public void format_dclPr_withOverload() throws RpgleFormatterException {
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "DCL-PR format_date VARCHAR(100);",
+            "dateParm DATE(*ISO) CONST;",
+            "END-PR;",
+            "DCL-PR format VARCHAR(100)",
+            "OVERLOAD(format_time : format_date);",
+            "DCL-S result VARCHAR(50);"
+        ), 0).toLines();
+
+        assertArrayEquals(new String[] {
+            "dcl-pr format_date varchar(100);",
+            "  dateParm date(*iso) const;",
+            "end-pr;",
+            "dcl-pr format varchar(100) overload(format_time: format_date);",
+            "dcl-s result varchar(50);"
+        }, result);
+        // @formatter:on
+    }
+
     @Test
     public void format_dclDs_withEmbeddedCompilerDirectives() throws RpgleFormatterException {
         // @formatter:off

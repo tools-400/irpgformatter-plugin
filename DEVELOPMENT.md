@@ -346,7 +346,8 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
   missing in a list, that is taken over from the workspace or from a profile, it stays as it is in the project, because
   the list of a former version does not contain the new words.
 * `StatementIdentifier` always uses the default lists (`FormatterConfig.fromDefaultWordLists()`): `LIKEDS` tells, that a
-  data structure has no `END-DS`. This is syntax, and a source could not be formatted, if a user removed the word.
+  data structure has no `END-DS`, and `OVERLOAD`, that a prototype has no `END-PR` (ILE RPG Reference 7.3, page 459).
+  This is syntax, and a source could not be formatted, if a user removed the word.
 
 ## Translations
 

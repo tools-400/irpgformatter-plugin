@@ -79,6 +79,8 @@ public class StatementIdentifier implements RpgleSourceConstants {
      * statement has no parameters.</li>
      * <li>A <code>DCL-PR</code> with a <code>END-PR</code> in the same
      * statement has no parameters.</li>
+     * <li>A <code>DCL-PR</code> with the keyword <code>OVERLOAD</code> has
+     * neither parameters nor an <code>END-PR</code>.</li>
      * </ul>
      * 
      * @throws RpgleFormatterException
@@ -86,34 +88,51 @@ public class StatementIdentifier implements RpgleSourceConstants {
     public static boolean isSingleLineStatement(String line) throws RpgleFormatterException {
 
         StatementType type = identifyStatementType(line);
-        if (type == StatementType.DCL_DS && containsToken(line, TokenType.KEYWORD, "LIKEDS")) {
-            return true;
-        } else if (type == StatementType.DCL_DS && containsToken(line, TokenType.KEYWORD, "LIKEREC")) {
-            return true;
-        } else if (type == StatementType.DCL_DS && containsToken(line, TokenType.DCL, "END-DS")) {
-            return true;
-        } else if (type == StatementType.DCL_PI && containsToken(line, TokenType.DCL, "END-PI")) {
-            return true;
-        } else if (type == StatementType.DCL_PR && containsToken(line, TokenType.DCL, "END-PR")) {
-            return true;
+        if (type != StatementType.DCL_DS && type != StatementType.DCL_PI && type != StatementType.DCL_PR) {
+            return false;
+        }
+
+        IToken[] tokens = TOKENIZER.tokenize(line);
+
+        switch (type) {
+        case DCL_DS:
+            return containsKeyword(tokens, "LIKEDS") || containsKeyword(tokens, "LIKEREC") || containsEndStatement(tokens, "END-DS");
+        case DCL_PI:
+            return containsEndStatement(tokens, "END-PI");
+        default:
+            return containsEndStatement(tokens, "END-PR") || containsKeyword(tokens, "OVERLOAD");
+        }
+    }
+
+    /**
+     * Returns <code>true</code>, if a declaration has the keyword with its
+     * parameters. The name of a declaration can be spelled like a keyword, but
+     * has no parameters.
+     */
+    private static boolean containsKeyword(IToken[] tokens, String keyword) {
+
+        for (IToken token : tokens) {
+            if (isToken(token, TokenType.KEYWORD, keyword) && token.haveChildren()) {
+                return true;
+            }
         }
 
         return false;
     }
 
-    private static boolean containsToken(String line, TokenType tokenType, String endStatement) throws RpgleFormatterException {
-
-        IToken[] tokens = TOKENIZER.tokenize(line);
+    private static boolean containsEndStatement(IToken[] tokens, String endStatement) {
 
         for (IToken token : tokens) {
-            if (token.getType() == tokenType) {
-                if (endStatement.equals(token.getValue().toUpperCase(Locale.ROOT))) {
-                    return true;
-                }
+            if (isToken(token, TokenType.DCL, endStatement)) {
+                return true;
             }
         }
 
         return false;
+    }
+
+    private static boolean isToken(IToken token, TokenType tokenType, String value) {
+        return token.getType() == tokenType && value.equals(token.getValue().toUpperCase(Locale.ROOT));
     }
 
     /**
