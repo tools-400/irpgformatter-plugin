@@ -147,10 +147,13 @@ public final class LpexViewUtils {
     }
 
     /**
-     * Returns true if there is a block selection in the view.
+     * Returns true if there is a block selection in the view. LPEX has one
+     * block selection for all views, so that
+     * <code>block.anythingSelected</code> is also on, if the selection is in
+     * another editor.
      */
     public static boolean hasBlockSelection(LpexView view) {
-        return view.queryOn("block.anythingSelected");
+        return view.queryOn("block.inView") && view.queryOn("block.anythingSelected");
     }
 
     /**

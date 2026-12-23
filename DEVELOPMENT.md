@@ -443,3 +443,5 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
   of RDi, are elements, but no lines of the document. `queryInt("lines")` does not count them, `elementOfLine()` returns
   the element of a line and `lineOfElement()` of a show element the line in front of it. The editor input and output and
   `BlockFinder` therefore work with lines (`LpexViewUtils.getLineText()`), the selection is converted to lines.
+* LPEX of RDi 9.6, 9.8 and 9.9, 2026-12-23: there is one block selection for all views. `block.anythingSelected`,
+  `block.topElement` etc. return the selection of another editor, too, only `block.inView` tells, whether it is in the view.
