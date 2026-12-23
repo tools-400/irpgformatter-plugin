@@ -20,9 +20,18 @@ How the plug-in works and how it is built. For its use, see [USAGE.md](USAGE.md)
 * Launch configurations for German, English, Italian and Dutch: one project per RDi version,
   `eclipse/iRPGFormatter Launches (RDi 9.6)`, `(RDi 9.8)` and `(RDi 9.9)`, because the selected bundles depend on the
   version. Import only the project of the running RDi version, then *Run Configurations* does not show the
-  configurations of the other versions. They contain iAgentBridge and `iRPGFormatter iAgentBridge Plugin` and set
-  `-Diagentbridge.port=39196`, `39198` or `39199`, so that the server of a test instance does not take the port of the
-  RDi it was started from.
+  configurations of the other versions. They contain `iRPGFormatter iAgentBridge Plugin` and iAgentBridge with its UI
+  tools (`-Diagentbridge.uiTools=true`), so that Claude Code can test a change in the test instance. The plug-ins of
+  iAgentBridge, iSphere and IFS Projects come from the target platform, not from the workspace, also when their projects
+  are open: a build of them does not change a running test instance. iRPGFormatter also runs without iAgentBridge in
+  RDi: only `iRPGFormatter iAgentBridge Plugin` is not loaded then, and the arguments `-Diagentbridge...` have no
+  effect. Install iAgentBridge with its UI tools, if Claude Code shall test. The configurations set
+  `-Diagentbridge.port=39396`, `39398` or `39399`. Every plug-in has ports of its own, so that test instances of
+  different plug-ins run at the same time and do not take the port of the RDi they were started from.
+  `plugin_customization.ini` turns off the search of iSphere for updates, whose dialog would block the UI tools. The
+  configurations of RDi 9.9 also set `-Djavax.net.ssl.trustStoreType=Windows-ROOT` and
+  `-Djavax.net.ssl.trustStore=NONE`, as in `RDi.ini`: the test instance trusts the certificates of Windows. Without them
+  a secure connection to an IBM i with a certificate of a company fails.
 * Release: `build/iRPGFormatter Build/build/build.xml` (the same script as the other tools-400 plug-ins, settings in
   `build.properties`). The home page is `build/iRPGFormatter Homepage`.
 * Tags: pushing a commit to `main`, that sets a release version (`x.y.z.r`) in `build.version`, tags this commit with
