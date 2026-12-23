@@ -146,26 +146,73 @@ public class RpgleFormatter implements ILineNumberProvider {
      * @throws RpgleFormatterException if formatting fails
      */
     public FormattedResult format(IRpgleInput input, int indent) throws RpgleFormatterException {
-        return format(input, indent, new String[0]);
+        return format(input, indent, new String[0], new String[0], indent, false);
     }
 
     /**
-     * Formats the RPGLE source from the given input, that follows the given
-     * lines.
+     * Formats selected lines, so that they are indented like in the whole
+     * source or stay, where they are.
      * <p>
-     * The preceding lines are not formatted. They only tell the blocks, that
-     * enclose the input, so that selected lines are indented like in the whole
-     * source. A statement, that starts in front of the input, is not formatted
-     * either.
+     * If the user selects only lines within a block, the selection is expanded
+     * to the block. The block keeps the indent of its first line then, because
+     * this line was not selected: in a source, that is formatted by hand, the
+     * block must not move away from the lines around it. The statements behind
+     * the block were selected and are indented like in the whole source. An
+     * indent with tabs is not kept, because the formatter indents with blanks.
+     * </p>
+     * <p>
+     * The lines around the selection are not formatted. They only tell the
+     * blocks, that enclose it. A statement, that is only partly in the
+     * selection, is not formatted either.
+     * </p>
+     * <p>
+     * If the source has an error behind the selection, the lines in front of it
+     * tell the blocks, that enclose it. If they do not either, the selection is
+     * formatted alone, starting with its current indent.
      * </p>
      *
-     * @param input - the input source
+     * @param input - the selected lines
      * @param indent - the indent of the statements outside of all blocks
-     * @param precedingLines - the source lines in front of the input
+     * @param precedingLines - the source lines in front of the selection
+     * @param followingLines - the source lines behind the selection
+     * @param currentIndent - the current indent of the selection
+     * @param isKeepIndent - <code>true</code>, if the first statement or block
+     *        of the selection keeps its current indent, <code>false</code>, if
+     *        it is indented like in the whole source
      * @return formatted result containing statement-level mapping
      * @throws RpgleFormatterException if formatting fails
      */
-    public FormattedResult format(IRpgleInput input, int indent, String[] precedingLines) throws RpgleFormatterException {
+    public FormattedResult formatSelection(IRpgleInput input, int indent, String[] precedingLines, String[] followingLines, int currentIndent,
+        boolean isKeepIndent) throws RpgleFormatterException {
+
+        try {
+            return format(input, indent, precedingLines, followingLines, currentIndent, isKeepIndent);
+        } catch (RpgleFormatterException e) {
+            // Continue with the lines in front of the selection
+        }
+
+        try {
+            return format(input, indent, precedingLines, new String[0], currentIndent, isKeepIndent);
+        } catch (RpgleFormatterException e) {
+            if (precedingLines.length == 0) {
+                throw e;
+            }
+            return format(input, currentIndent);
+        }
+    }
+
+    /**
+     * Formats the input, that is a part of the source. The lines in front of
+     * and behind it are not formatted.
+     *
+     * @param indent - the indent of the statements outside of all blocks
+     * @param currentIndent - the current indent of the first statement
+     * @param isKeepIndent - <code>true</code>, if the first statement keeps its
+     *        current indent and the statements of its block are indented to
+     *        match it
+     */
+    private FormattedResult format(IRpgleInput input, int indent, String[] precedingLines, String[] followingLines, int currentIndent,
+        boolean isKeepIndent) throws RpgleFormatterException {
 
         if (!input.isFreeFormat()) {
             IRpgleFormatterPlugin.logError(Messages.Error_Not_free_format, null);
@@ -178,14 +225,25 @@ public class RpgleFormatter implements ILineNumberProvider {
         warnings.clear();
 
         String[] inputLines = input.getSourceLines();
-        String[] sourceLines = new String[precedingLines.length + inputLines.length];
+        String[] sourceLines = new String[precedingLines.length + inputLines.length + followingLines.length];
         System.arraycopy(precedingLines, 0, sourceLines, 0, precedingLines.length);
         System.arraycopy(inputLines, 0, sourceLines, precedingLines.length, inputLines.length);
+        System.arraycopy(followingLines, 0, sourceLines, precedingLines.length + inputLines.length, followingLines.length);
         List<FormattedStatement> results = new ArrayList<>();
 
         // Step 1: Collect multi-line statements
         int startLineNumber = input.getStartLineNumber();
+        int endLineNumber = startLineNumber + inputLines.length - 1;
         CollectedStatement[] statements = ContinuationHandler.collectStatements(sourceLines, startLineNumber - precedingLines.length);
+
+        int keptIndent = indent;
+        int keptEndLineNumber = 0;
+        if (isKeepIndent && !StringUtils.isIndentedWithTabs(inputLines[0])) {
+            CollectedStatement firstStatement = getStatementOfLine(statements, startLineNumber);
+            // Negative, if the blocks around the statement are not indented
+            keptIndent = currentIndent - getNestingIndent(firstStatement);
+            keptEndLineNumber = getEndLineNumberOfBlock(statements, firstStatement);
+        }
 
         // Step 2: Pre-compute which comment lines should be suppressed (output
         // as blank)
@@ -201,6 +259,18 @@ public class RpgleFormatter implements ILineNumberProvider {
 
         for (int stmtIdx = 0; stmtIdx < statements.length; stmtIdx++) {
             currentStatement = statements[stmtIdx];
+
+            // Statements behind the input only tell the end of the blocks
+            if (currentStatement.getStartLineNumber() > endLineNumber) {
+                break;
+            }
+
+            // The lines of a statement, that ends behind the input, stay
+            // unchanged.
+            if (currentStatement.getEndLineNumber() > endLineNumber) {
+                results.add(asUnformatted(currentStatement, Math.max(currentStatement.getStartLineNumber(), startLineNumber), endLineNumber));
+                break;
+            }
 
             if (!currentStatement.isComplete()) {
                 addIncompleteStatement(currentStatement, startLineNumber, results);
@@ -242,7 +312,7 @@ public class RpgleFormatter implements ILineNumberProvider {
                 // The lines of a statement, that starts in front of the input,
                 // stay unchanged.
                 if (currentStatement.getEndLineNumber() >= startLineNumber) {
-                    results.add(asUnformatted(currentStatement, startLineNumber));
+                    results.add(asUnformatted(currentStatement, startLineNumber, currentStatement.getEndLineNumber()));
                 }
                 continue;
             }
@@ -261,12 +331,64 @@ public class RpgleFormatter implements ILineNumberProvider {
                 continue;
             }
 
-            List<String> stmtOutput = formatStatement(currentStatement, type, suppressBeforeDclPi[stmtIdx], suppressComment[stmtIdx], indent);
+            int baseIndent = currentStatement.getStartLineNumber() <= keptEndLineNumber ? keptIndent : indent;
+            List<String> stmtOutput = formatStatement(currentStatement, type, suppressBeforeDclPi[stmtIdx], suppressComment[stmtIdx], baseIndent);
             results
                 .add(new FormattedStatement(currentStatement.getStartLineNumber(), currentStatement.numLines(), stmtOutput.toArray(new String[0])));
         }
 
         return new FormattedResult(results.toArray(new FormattedStatement[0]), inputLines);
+    }
+
+    private static CollectedStatement getStatementOfLine(CollectedStatement[] statements, int lineNumber) {
+
+        for (CollectedStatement statement : statements) {
+            if (lineNumber <= statement.getEndLineNumber()) {
+                return statement;
+            }
+        }
+
+        throw new IllegalArgumentException("No statement on line " + lineNumber); //$NON-NLS-1$
+    }
+
+    /**
+     * Returns the last line of a statement and of the statements, that belong
+     * to it: those, that are nested in it, and the branches and the end of the
+     * block, that it starts.
+     */
+    private static int getEndLineNumberOfBlock(CollectedStatement[] statements, CollectedStatement firstStatement) throws RpgleFormatterException {
+
+        boolean isBlock = firstStatement.getType().isStartOfBLock();
+        int endLineNumber = firstStatement.getEndLineNumber();
+
+        for (CollectedStatement statement : statements) {
+            if (statement.getStartLineNumber() <= endLineNumber) {
+                continue;
+            }
+
+            if (!statement.isComplete()) {
+                break;
+            }
+
+            StatementType type = statement.getType();
+            if (type == StatementType.COMMENT || type == StatementType.BLANK || type == StatementType.COMPILER_DIRECTIVE) {
+                // Belongs to the block, if a statement of the block follows
+                continue;
+            }
+
+            boolean isNested = statement.getIndentLevel() > firstStatement.getIndentLevel();
+            boolean isEndOfBlock = isBlock && !isNested && type.isEndOfBlock();
+            if (!isNested && !isEndOfBlock && !(isBlock && type.isBranchOfBlock())) {
+                break;
+            }
+
+            endLineNumber = statement.getEndLineNumber();
+            if (isEndOfBlock) {
+                break;
+            }
+        }
+
+        return endLineNumber;
     }
 
     /**
@@ -351,7 +473,7 @@ public class RpgleFormatter implements ILineNumberProvider {
     private void addIncompleteStatement(CollectedStatement statement, int startLineNumber, List<FormattedStatement> results) {
 
         if (statement.getStartLineNumber() < startLineNumber) {
-            results.add(asUnformatted(statement, startLineNumber));
+            results.add(asUnformatted(statement, startLineNumber, statement.getEndLineNumber()));
         } else {
             results.add(asUnformatted(statement));
         }
@@ -365,14 +487,14 @@ public class RpgleFormatter implements ILineNumberProvider {
     }
 
     /**
-     * Returns the lines of a statement from the given line on unchanged.
+     * Returns the given lines of a statement unchanged.
      */
-    private FormattedStatement asUnformatted(CollectedStatement stmt, int firstLineNumber) {
+    private FormattedStatement asUnformatted(CollectedStatement stmt, int firstLineNumber, int lastLineNumber) {
 
-        List<String> lines = stmt.getOriginalStatements();
-        List<String> tail = lines.subList(firstLineNumber - stmt.getStartLineNumber(), lines.size());
+        int startLineNumber = stmt.getStartLineNumber();
+        List<String> lines = stmt.getOriginalStatements().subList(firstLineNumber - startLineNumber, lastLineNumber - startLineNumber + 1);
 
-        return new FormattedStatement(firstLineNumber, tail.size(), tail.toArray(new String[0]));
+        return new FormattedStatement(firstLineNumber, lines.size(), lines.toArray(new String[0]));
     }
 
     public int getErrorCount() {
@@ -560,9 +682,18 @@ public class RpgleFormatter implements ILineNumberProvider {
 
     /**
      * Returns the indent of a statement from the nesting of its blocks.
+     *
+     * @param defaultIndent - the indent of the statements outside of all
+     *        blocks. It is negative, if a block keeps its indent, although it
+     *        is indented less than its nesting. Then a directive, whose group
+     *        starts in front of the block, starts in the first column.
      */
     private int getStatementIndent(CollectedStatement statement, int defaultIndent) {
-        return statement.getIndentLevel() * config.getIndent() + statement.getSelectDepth() * config.getSelectIndent() + defaultIndent;
+        return Math.max(0, getNestingIndent(statement) + defaultIndent);
+    }
+
+    private int getNestingIndent(CollectedStatement statement) {
+        return statement.getIndentLevel() * config.getIndent() + statement.getSelectDepth() * config.getSelectIndent();
     }
 
     /**

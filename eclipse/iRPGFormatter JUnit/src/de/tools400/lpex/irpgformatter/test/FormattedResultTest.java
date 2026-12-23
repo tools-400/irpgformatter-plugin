@@ -173,6 +173,25 @@ public class FormattedResultTest extends AbstractTestCase {
         assertEquals(14, result.getFormattedLineNumber(13));
     }
 
+    // -- getLineNumberBehindStart: the editor selects the formatted lines from
+    // there on, if the first line of the block was not selected --
+
+    @Test
+    public void getLineNumberBehindStart_isSecondLine() {
+        assertEquals(11, result(stmt(10, 1, "dcl-ds d;"), stmt(11, 1, "a char(1);")).getLineNumberBehindStart());
+        assertEquals(11, result(stmt(10, 3, "x = a", "+ b;"), stmt(13, 1, "y = 1;")).getLineNumberBehindStart());
+    }
+
+    @Test
+    public void getLineNumberBehindStart_commentInFrontOfStatement() {
+        assertEquals(12, result(stmt(10, 2, "// comment", "dcl-ds d;"), stmt(12, 1, "a char(1);")).getLineNumberBehindStart());
+    }
+
+    @Test
+    public void getLineNumberBehindStart_onlyOneLine() {
+        assertEquals(10, result(stmt(10, 2, "x = a + b;")).getLineNumberBehindStart());
+    }
+
     @Test
     public void isChanged_withoutSourceLines() {
         assertTrue(result(stmt(1, 1, "A1")).isChanged());

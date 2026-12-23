@@ -61,7 +61,7 @@ public class RpgleInputFactory {
             // Expand selection to include complete blocks if selection is
             // inside a block
             int[] expandedRange = BlockFinder.expandSelectionToCompleteBlocks(view, range[0], range[1]);
-            return new RpgleLpexInput(view, expandedRange[0], expandedRange[1]);
+            return new RpgleLpexInput(view, expandedRange[0], expandedRange[1], range[0]);
         }
         return new RpgleLpexInput(view);
     }

@@ -128,6 +128,17 @@ public class StringUtilsTest {
         assertEquals("", StringUtils.trimL("   "));
     }
 
+    // --- isIndentedWithTabs ---
+
+    @Test
+    public void isIndentedWithTabs_onlyInFrontOfText() {
+        assertTrue(StringUtils.isIndentedWithTabs("\tx = 1;"));
+        assertTrue(StringUtils.isIndentedWithTabs("  \tx = 1;"));
+        assertFalse(StringUtils.isIndentedWithTabs("  x =\t1;"));
+        assertFalse(StringUtils.isIndentedWithTabs("  "));
+        assertFalse(StringUtils.isIndentedWithTabs(""));
+    }
+
     // --- trimR ---
 
     @Test

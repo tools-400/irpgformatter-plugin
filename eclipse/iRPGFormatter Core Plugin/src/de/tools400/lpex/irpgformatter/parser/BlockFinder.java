@@ -343,10 +343,10 @@ public final class BlockFinder {
      * Expands a selection to include complete blocks if the selection is inside
      * a block. Parses the source from the beginning to find all blocks.
      * <p>
-     * If the selection starts or ends inside a block, the selection is expanded
-     * to include the entire block. If the selection starts or ends inside a
-     * statement, it is expanded to the entire statement. Otherwise the original
-     * selection is returned unchanged.
+     * If the selection starts or ends inside a block or contains only its start
+     * or end, the selection is expanded to include the entire block. If the
+     * selection starts or ends inside a statement, it is expanded to the entire
+     * statement. Otherwise the original selection is returned unchanged.
      * </p>
      *
      * @param view the LPEX view containing the source
@@ -400,6 +400,17 @@ public final class BlockFinder {
         for (int i = startIdx; i <= endIdx; i++) {
             if (isBlockStart(lines[i])) {
                 expandedEnd = Math.max(expandedEnd, findBlockEnd(lines, i));
+            }
+        }
+
+        // Check if selection contains the end of a block, that starts in front
+        // of it
+        for (int i = expandedEnd; i >= expandedStart; i--) {
+            if (isBlockEnd(lines[i])) {
+                int blockStart = findBlockStart(lines, i);
+                if (blockStart >= 0) {
+                    expandedStart = Math.min(expandedStart, blockStart);
+                }
             }
         }
 

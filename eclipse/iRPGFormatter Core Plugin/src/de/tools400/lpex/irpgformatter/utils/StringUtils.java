@@ -36,6 +36,14 @@ public class StringUtils implements RpgleSourceConstants {
         return line.substring(0, i);
     }
 
+    /**
+     * Tells, whether there is a tab in front of the text of the line, so that
+     * {@link #getIndent(String)}, which counts only blanks, is not its indent.
+     */
+    public static boolean isIndentedWithTabs(String line) {
+        return line.startsWith("\t", getIndent(line).length());
+    }
+
     public static boolean isLiteral(String value) {
 
         String trimmed = value.trim();

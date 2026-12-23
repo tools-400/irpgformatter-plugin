@@ -102,8 +102,9 @@ public final class LpexViewUtils {
     /**
      * Returns the indent of the first source line at or after the given line,
      * that is neither blank nor the <code>**FREE</code> directive. The manual
-     * format of a selection starts with this indent, if the lines in front of
-     * the selection cannot be collected into statements.
+     * format of a selection starts with this indent, if the user did not select
+     * the first line of its block or if the lines in front of the selection
+     * cannot be collected into statements.
      *
      * @return indent or 0, if there is no such line up to the end of the source
      */
@@ -172,8 +173,8 @@ public final class LpexViewUtils {
     }
 
     /**
-     * Selects a block range from startLine to endLine (inclusive). Uses stream
-     * mode which clears automatically when the cursor moves.
+     * Selects a block range from startLine to endLine (inclusive). The lines
+     * stay selected, when the cursor moves or the source is changed.
      *
      * @param view the LPEX view
      * @param startLine the first line to select (1-based)

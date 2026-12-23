@@ -298,6 +298,19 @@ public class BlockFinderTest extends AbstractTestCase {
         assertArrayEquals(new int[] { 1, 5 }, BlockFinder.expandSelection(procedure, 3, 3));
     }
 
+    @Test
+    public void expandSelection_containsOnlyEndOfBlock_isExpandedToBlock() throws RpgleFormatterException {
+
+        String[] structure = { "dcl-s x char(1);", "dcl-ds d;", "  a char(1);", "end-ds;", "dcl-s y char(1);" };
+        assertArrayEquals(new int[] { 2, 4 }, BlockFinder.expandSelection(structure, 4, 4));
+        assertArrayEquals(new int[] { 2, 5 }, BlockFinder.expandSelection(structure, 4, 5));
+
+        String[] procedure = { "dcl-proc one;", "  dcl-pi *n;", "    p char(1);", "  end-pi;", "  x = 1;", "end-proc;", "dcl-s y char(1);" };
+        assertArrayEquals(new int[] { 1, 6 }, BlockFinder.expandSelection(procedure, 2, 6));
+        assertArrayEquals(new int[] { 1, 6 }, BlockFinder.expandSelection(procedure, 6, 6));
+        assertArrayEquals(new int[] { 1, 7 }, BlockFinder.expandSelection(procedure, 4, 7));
+    }
+
     /**
      * Without the closing quote the statement ends at the end of the source. It
      * must not be tokenized, which would block RDi for seconds.

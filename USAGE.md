@@ -10,9 +10,11 @@ is for and how to install it, see [README.md](README.md).
 Right-click in the LPEX editor and select **Source > iFormat**.
 
 - Without a selection, the whole source is formatted.
-- With selected lines, only these lines are formatted. If the selection starts or ends inside a block (DCL-DS, DCL-PR,
-  DCL-PI, DCL-PROC, DCL-ENUM), it is expanded to the whole block, and a partly selected statement to the whole statement.
-  The selected lines are indented like in the whole source.
+- With selected lines, only these lines are formatted. A partly selected block (DCL-DS, DCL-PR, DCL-PI, DCL-PROC, DCL-ENUM)
+  is expanded to the whole block and a partly selected statement to the whole statement. The selected lines are indented like
+  in the whole source. But if the first line of a block or statement is not selected, this block stays, where it is, and its
+  other lines are indented to match it, e.g. the sub-fields of a data structure in a source, that is formatted by hand. This
+  does not apply to a block, that is indented with tabs.
 
 ### Formatting Several Sources
 
@@ -380,7 +382,7 @@ end-proc;
 ### Comments
 
 A comment line gets the indentation of the statement that follows it. Blank lines and compiler directives in between are
-skipped. A comment line at the end of the source or of the selection keeps the indentation of the block that encloses it.
+skipped. A comment line at the end of the source keeps the indentation of the block that encloses it.
 
 Comments between the lines of a declaration are moved in front of the declaration and get its indentation.
 

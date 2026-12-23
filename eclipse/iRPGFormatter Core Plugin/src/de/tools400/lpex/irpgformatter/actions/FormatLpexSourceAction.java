@@ -139,7 +139,10 @@ public class FormatLpexSourceAction implements LpexAction {
             // since the lines have been written back to the view.
             if (haveSelection && result.getLineCount() > 0) {
                 endLine = startLine + result.getLineCount() - 1;
-                LpexViewUtils.selectBlockRange(view, startLine, endLine);
+                // The first line of the block stays unselected, if the user did
+                // not select it: the next format must not indent the block.
+                int firstLine = input.isStartLineSelected() ? startLine : result.getLineNumberBehindStart();
+                LpexViewUtils.selectBlockRange(view, firstLine, endLine);
             }
 
             // The view lists the problems with the lines of the formatted
@@ -183,11 +186,10 @@ public class FormatLpexSourceAction implements LpexAction {
     }
 
     /**
-     * Formats the input. The lines in front of a selection tell the formatter
-     * the blocks, that enclose the selection, so that the selection is indented
-     * like the whole source. If these lines cannot be collected into
-     * statements, the selection is formatted alone, starting with the current
-     * indent of its first line.
+     * Formats the input. The lines around a selection tell the formatter the
+     * blocks, that enclose the selection, so that the selection is indented
+     * like the whole source. A block, whose first line is not selected, keeps
+     * its indent, see {@link RpgleFormatter#formatSelection}.
      *
      * @param preferences - the preferences of the source, whose start column is
      *        the indent of the first level
@@ -197,14 +199,8 @@ public class FormatLpexSourceAction implements LpexAction {
 
         int defaultIndent = preferences.getStartColumn() - 1;
 
-        try {
-            return formatter.format(input, defaultIndent, input.getPrecedingSourceLines());
-        } catch (RpgleFormatterException e) {
-            if (startLine == 1) {
-                throw e;
-            }
-            return formatter.format(input, LpexViewUtils.getIndentOfFirstStatement(view, startLine));
-        }
+        return formatter.formatSelection(input, defaultIndent, input.getPrecedingSourceLines(), input.getFollowingSourceLines(),
+            LpexViewUtils.getIndentOfFirstStatement(view, startLine), !input.isStartLineSelected());
     }
 
     private void saveCursorPosition(LpexView view) {

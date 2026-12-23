@@ -27,6 +27,7 @@ public class RpgleLpexInput extends AbstractRpgleInput implements IRpgleInput {
     private final LpexView view;
     private final int startLine;
     private final int endLine;
+    private final int selectedLine;
     private final boolean isRange;
 
     /**
@@ -35,7 +36,7 @@ public class RpgleLpexInput extends AbstractRpgleInput implements IRpgleInput {
      * @param view the LPEX view
      */
     RpgleLpexInput(LpexView view) {
-        this(view, 1, LpexViewUtils.getNumLines(view), false);
+        this(view, 1, LpexViewUtils.getNumLines(view), 1, false);
     }
 
     /**
@@ -44,15 +45,17 @@ public class RpgleLpexInput extends AbstractRpgleInput implements IRpgleInput {
      * @param view the LPEX view
      * @param startLine the first line to read (1-based)
      * @param endLine the last line to read (1-based, inclusive)
+     * @param selectedLine the first line, that the user selected (1-based)
      */
-    RpgleLpexInput(LpexView view, int startLine, int endLine) {
-        this(view, startLine, endLine, true);
+    RpgleLpexInput(LpexView view, int startLine, int endLine, int selectedLine) {
+        this(view, startLine, endLine, selectedLine, true);
     }
 
-    private RpgleLpexInput(LpexView view, int startLine, int endLine, boolean isRange) {
+    private RpgleLpexInput(LpexView view, int startLine, int endLine, int selectedLine, boolean isRange) {
         this.view = view;
         this.startLine = startLine;
         this.endLine = endLine;
+        this.selectedLine = selectedLine;
         this.isRange = isRange;
     }
 
@@ -68,12 +71,7 @@ public class RpgleLpexInput extends AbstractRpgleInput implements IRpgleInput {
 
     @Override
     public String[] getSourceLines() throws RpgleFormatterException {
-
-        List<String> lines = new ArrayList<>();
-        for (int i = startLine; i <= endLine; i++) {
-            lines.add(LpexViewUtils.getLineText(view, i));
-        }
-        return lines.toArray(new String[0]);
+        return getSourceLines(startLine, endLine);
     }
 
     @Override
@@ -103,9 +101,23 @@ public class RpgleLpexInput extends AbstractRpgleInput implements IRpgleInput {
      * @return the source lines in front of the range, none for the entire view
      */
     public String[] getPrecedingSourceLines() {
+        return getSourceLines(1, startLine - 1);
+    }
+
+    /**
+     * Returns the source lines behind the range. The formatter needs them to
+     * know, where the blocks, that enclose the range, end.
+     *
+     * @return the source lines behind the range, none for the entire view
+     */
+    public String[] getFollowingSourceLines() {
+        return getSourceLines(endLine + 1, LpexViewUtils.getNumLines(view));
+    }
+
+    private String[] getSourceLines(int firstLine, int lastLine) {
 
         List<String> lines = new ArrayList<>();
-        for (int i = 1; i < startLine; i++) {
+        for (int i = firstLine; i <= lastLine; i++) {
             lines.add(LpexViewUtils.getLineText(view, i));
         }
         return lines.toArray(new String[0]);
@@ -123,6 +135,14 @@ public class RpgleLpexInput extends AbstractRpgleInput implements IRpgleInput {
      */
     public int getEndLine() {
         return endLine;
+    }
+
+    /**
+     * Tells, whether the user selected the start line. Otherwise the selection
+     * was expanded to a whole block or statement.
+     */
+    public boolean isStartLineSelected() {
+        return selectedLine <= startLine;
     }
 
     @Override

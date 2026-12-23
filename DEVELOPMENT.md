@@ -68,8 +68,12 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
      block is ignored, because a selection may start within the block. All errors are thrown together as
      `BlockStructureException`, ordered by line number, and the source is not formatted.
    * A comment line gets the level of the statement that follows it.
-3. **Formatting.** `RpgleFormatter.format()` goes over the statements. The lines in front of a selection only tell the
-   nesting. **Format declarations** and **Format calculations** decide, which statements are formatted; a comment line
+3. **Formatting.** `RpgleFormatter.format()` goes over the statements. The lines around a selection only tell the
+   nesting (`formatSelection()`): those behind it close the blocks, that enclose it. If the source has an error behind the
+   selection, the lines in front of it must do, otherwise the selection keeps the indent of its first line. The first block
+   or statement of the selection also keeps its indent, if its first line was not selected, but added by
+   `BlockFinder.expandSelection()`. The editor leaves this line unselected afterwards, so that a second format does not move
+   the block. **Format declarations** and **Format calculations** decide, which statements are formatted; a comment line
    follows the statement after it.
    * Declarations are tokenized and rebuilt by `FormatterUtils` with the rules. A declaration with `/IF` ... `/ENDIF`
      between its lines is formatted section by section.

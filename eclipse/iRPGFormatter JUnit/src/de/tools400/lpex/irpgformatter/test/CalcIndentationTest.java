@@ -855,6 +855,6 @@ public class CalcIndentationTest extends AbstractTestCase {
             }
         };
 
-        return formatter.format(input, 0, precedingLines).toLines();
+        return formatter.formatSelection(input, 0, precedingLines, new String[0], 0, false).toLines();
     }
 }

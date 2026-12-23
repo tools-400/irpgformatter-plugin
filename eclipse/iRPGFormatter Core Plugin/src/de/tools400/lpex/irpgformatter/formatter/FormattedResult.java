@@ -10,6 +10,8 @@ package de.tools400.lpex.irpgformatter.formatter;
 
 import java.util.Arrays;
 
+import de.tools400.lpex.irpgformatter.parser.StatementType;
+
 /**
  * Wraps the array of {@link FormattedStatement}s produced by the formatter and
  * provides convenience methods for flat-line access.
@@ -135,6 +137,26 @@ public class FormattedResult {
         }
 
         return lineNumber;
+    }
+
+    /**
+     * Returns the number of the line behind the start of the first statement or
+     * the number of the last line, if there is none. A comment within the
+     * statement may have been moved in front of it.
+     *
+     * @return the line number in the formatted source
+     */
+    public int getLineNumberBehindStart() {
+
+        int startLineNumber = statements[0].getOriginalStartLine();
+        String[] lines = toLines();
+
+        int index = 0;
+        while (index < lines.length - 1 && StatementType.COMMENT.pattern().matcher(lines[index]).find()) {
+            index++;
+        }
+
+        return startLineNumber + Math.min(index + 1, lines.length - 1);
     }
 
     /**
