@@ -122,20 +122,27 @@ public final class LpexViewUtils {
     }
 
     /**
-     * Returns the physical record length for source members, or the end column
-     * of the given preferences for stream files (where LPEX reports "default"
-     * instead of a number), which is <code>Integer.MAX_VALUE</code> for
-     * <code>*MAX</code>.
+     * Returns the length of the source lines: for a source member the length of
+     * the text in its records, like the format job of source members, for a
+     * stream file the end column of the given preferences, which is
+     * <code>Integer.MAX_VALUE</code> for <code>*MAX</code>.
+     * <p>
+     * The text limit of a stream file is "default". A general text limit of the
+     * preferences of LPEX is ignored, because the format jobs do not have it:
+     * the result must not depend on the way, how a source is formatted.
+     * </p>
      *
      * @param view - the view of the source
      * @param preferences - the preferences of the source, e.g. of its project
      */
     public static int getMaxLineLength(LpexView view, Preferences preferences) {
-        String raw = view.query("save.textLimit");
-        if (raw == null || "default".equals(raw)) {
+
+        String textLimit = view.query("save.textLimit");
+        if (textLimit == null || "default".equals(textLimit)) {
             return preferences.getEndColumn();
         }
-        return Integer.parseInt(raw);
+
+        return TextLimitUtils.getTextLength(Integer.parseInt(textLimit), view.query("current.sequenceNumbers"));
     }
 
     /**

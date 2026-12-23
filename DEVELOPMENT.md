@@ -231,6 +231,9 @@ iRPGFormatter reads these preferences of RDi (plug-in `com.ibm.etools.iseries.ed
 
 The order of `SqlBreakStyle` and `SqlCasingStyle` matches the values of the IBM preferences.
 
+* The end column `*MAX` is the length of the source lines. `LpexViewUtils.getMaxLineLength()` is only called for the
+  LPEX editor; the format jobs run without LPEX and get the length from the field SRCDTA of the source file
+  (`SourceMember.getSourceLength()`) or, for stream files, no limit. Both must return the same length.
 * `SQLRPGLE.FORMATTING.column80` has no default value in RDi, so that its text is empty until the user changes it.
   `getIbmSettingValues()` therefore reads a boolean as a boolean: the import of a profile rejects an empty value.
 * RDi reads `SQLRPGLE.FORMATTING.AcsSQLFormatter` only once, when the first SQLRPGLE source is opened. After the preference
@@ -350,6 +353,17 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* RDi 9.6, 2026-12-23: a source member with `RCDLEN(112)` has the same lines, sequence numbers and dates, whether it is
+  formatted and saved in the editor or formatted in the Remote Systems view, with the end column `*MAX` and with 80. RDi
+  saves a line of 110 characters as 100 without a message. The Remote Systems view uploads the member after the message
+  about the number of the formatted members.
+* RDi 9.6, 2026-12-23: RDi logs `QSYSObjectService.getFileOverride` with an `InterruptedException`, when a source with an
+  externally described file is opened, without iRPGFormatter, too: `LiveModelSupport.dispose()` interrupts the parser.
+* 2026-12-23, LPEX and jt400 of RDi 9.6 without an IBM i: RDi sets `save.textLimit` of a source member to the record
+  length, 112 for `RCDLEN(112)`. LPEX counts the sequence number and the date (`sequenceNumbers 1 6 7 6`), so that it
+  truncates the text to 100 characters, when the member is saved. The IBM formatter uses the 112 for `*MAX`
+  (`LiveModelSupport.loadRightMargin()`). `save.textLimit` of a stream file is `default`; a general text limit of the
+  LPEX preferences is only in `current.save.textLimit` and does not apply to the format jobs.
 * 2026-12-22, Eclipse 4.6 with the bundles of RDi 9.6: after `refreshLocal()` of the folder `.settings`,
   `ScopedPreferenceStore` returns the values of a file, that was created, changed or deleted outside of Eclipse, before it
   the former ones. `findFilesForLocationURI()` returns the file in the outer project before the file in the inner project.

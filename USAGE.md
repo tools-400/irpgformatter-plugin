@@ -140,6 +140,10 @@ project shows the IBM settings of the project, see [Project Specific Settings](#
 | **Identifiers**                                      | Free-form SQL Formatting | The casing of the SQL identifiers, if **Automatic uppercasing** is on                                |
 | **Keyword casing style**                             | Key Behavior             | The style of **Automatic closure of control block**, used for keywords, special words and data types |
 
+The end column `*MAX` means the length of the source lines. For a source member this is the length of its text: 100 characters,
+if the source file was created with `RCDLEN(112)`, because the sequence number and the date take 12. The lines of a stream file
+have no limit. If the sources of a project are copied to a source file, enter the length of its text as the end column.
+
 ### General Settings
 
 | Setting                                    | Default          | Description                                                                                  |
