@@ -8,9 +8,12 @@
 
 package de.tools400.lpex.irpgformatter.formatter;
 
+import java.util.Collections;
+
 import com.ibm.ibmi.sql.formatter.ISqlFormattingSettings.BREAK_SETTING;
 import com.ibm.ibmi.sql.formatter.impl.SQLUpperCaseSettings;
 import com.ibm.ibmi.sql.formatter.impl.SqlFormatter;
+import com.ibm.ibmi.sql.formatter.impl.SqlFormatterException;
 import com.ibm.ibmi.sql.formatter.impl.SqlFormattingSettings;
 import com.ibm.ibmi.sql.formatter.impl.SqlFormattingSettings.UPPERCASE_SETTING;
 
@@ -33,6 +36,17 @@ import de.tools400.lpex.irpgformatter.preferences.SqlCasingStyle;
  */
 final class AcsSqlFormatter {
 
+    /**
+     * Limit of the queries of the settings, see {@link LimitedSettings}. The
+     * SQL formatter needs up to 4 queries for each character of a usual
+     * statement in lines of a usual length and up to 75 in very short lines
+     * (measured with RDi 9.6, 9.8 and 9.9). Only extreme statements exceed the
+     * limit, although the SQL formatter would return, e.g. a list of 500
+     * columns in lines of 30 characters after more than 10 seconds.
+     */
+    private static final int MINIMUM_QUERIES = 1000;
+    private static final int QUERIES_PER_CHARACTER = 100;
+
     private AcsSqlFormatter() {
         // Utility class
     }
@@ -46,12 +60,13 @@ final class AcsSqlFormatter {
      * @param lineLength - the maximum length of the lines
      * @param adjustCaseOnly - <code>true</code>, if only the casing is changed
      * @return the formatted statement or <code>null</code>, if the SQL
-     *         formatter reports a syntax error
+     *         formatter reports a syntax error or if the lines are too short
+     *         for it
      * @throws Exception if the SQL formatter fails
      */
     static String format(String sql, FormatterConfig config, int initialIndent, int lineLength, boolean adjustCaseOnly) throws Exception {
 
-        SqlFormattingSettings settings = new SqlFormattingSettings();
+        SqlFormattingSettings settings = new LimitedSettings(MINIMUM_QUERIES + (long)QUERIES_PER_CHARACTER * sql.length());
         settings.setIndent(config.getSqlIndent());
         settings.setInitialIndent(initialIndent);
         settings.setLineLength(lineLength);
@@ -64,7 +79,15 @@ final class AcsSqlFormatter {
         SqlFormatter formatter = new SqlFormatter(settings);
         formatter.setInitialIndent(initialIndent);
 
-        String formatted = formatter.formatSQLStatement(sql);
+        String formatted;
+        try {
+            formatted = formatter.formatSQLStatement(sql);
+        } catch (SqlFormatterException e) {
+            // Not an exception, but an error: the lines are too short, either
+            // for the SQL formatter or because of the limit of the queries.
+            return null;
+        }
+
         if (!formatter.getMessageHandler().getMessages().isEmpty()) {
             return null;
         }
@@ -95,6 +118,52 @@ final class AcsSqlFormatter {
             return UPPERCASE_SETTING.INITIAL;
         default:
             return UPPERCASE_SETTING.IGNORE;
+        }
+    }
+
+    /**
+     * Settings, that end the formatting after too many queries.
+     * <p>
+     * If a word does not fit into the line, the SQL formatter goes back and
+     * tries other line breaks. For some statements that never ends: RDi would
+     * hang. The SQL formatter cannot be cancelled, but it asks for the length
+     * of the line and for the indents again and again. The
+     * {@link SqlFormatterException} is the only error, that it passes on
+     * without logging it.
+     * </p>
+     */
+    private static final class LimitedSettings extends SqlFormattingSettings {
+
+        private long remainingQueries;
+
+        LimitedSettings(long maximumQueries) {
+            this.remainingQueries = maximumQueries;
+        }
+
+        @Override
+        public int getLineLength() {
+            countQuery();
+            return super.getLineLength();
+        }
+
+        @Override
+        public int getIndent() {
+            countQuery();
+            return super.getIndent();
+        }
+
+        @Override
+        public int getInitialIndent() {
+            countQuery();
+            return super.getInitialIndent();
+        }
+
+        private void countQuery() {
+
+            remainingQueries--;
+            if (remainingQueries < 0) {
+                throw new SqlFormatterException(Collections.emptyList());
+            }
         }
     }
 }

@@ -137,6 +137,13 @@ The formatted statement is used only, if it has the same literals and delimited 
 blanks and casing (`isSameStatement()`). Otherwise, and if the SQL formatter reports a syntax error, a literal is continued,
 a comment follows the semicolon or a line exceeds the end column, the statement is only indented.
 
+If a word does not fit into the line, the SQL formatter goes back and tries other line breaks, for some statements without
+end: RDi would hang, e.g. while the end column 100 is typed on the property page and is 10 for a moment. No minimum width
+prevents that, it depends on the statement. The SQL formatter cannot be cancelled, but it reads the length of the line and
+the indents from its settings all the time. `AcsSqlFormatter.LimitedSettings` counts these queries and throws a
+`SqlFormatterException` after too many of them. The SQL formatter throws the same class itself, e.g. if there is no room for
+a comment; it extends `Error`.
+
 ### Format on save
 
 LPEX has no general pre-save hook in RDi 9.8: `LpexAbstractTextEditor.performSave()` does not call
@@ -353,6 +360,12 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* 2026-12-23, the SQL formatters of RDi 9.6, 9.8 and 9.9 with 94 statements of tools-400 projects: in lines of 40 or more
+  characters, they need up to 4 queries of the settings for each character of the statement. In shorter lines, it is up to
+  75 (`SET OPTION` in lines of one character) or an endless loop, the longest room behind the SQL indent, in which that
+  happened, was 36 characters. Artificial statements exceed the limit of 100, although the SQL formatter would return: an
+  `INSERT` with 500 columns in lines of 30 characters, for which it needs 10 to 18 seconds without the limit, and in RDi
+  9.8 and 9.9 `CASE` nested 12 times in `THEN` in lines of 36 characters. They are only indented.
 * RDi 9.6, 2026-12-23: a source member with `RCDLEN(112)` has the same lines, sequence numbers and dates, whether it is
   formatted and saved in the editor or formatted in the Remote Systems view, with the end column `*MAX` and with 80. RDi
   saves a line of 110 characters as 100 without a message. The Remote Systems view uploads the member after the message

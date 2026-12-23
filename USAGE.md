@@ -405,8 +405,8 @@ exec sql
 ```
 
 Only the blanks, the line breaks and the casing outside of literals and delimited identifiers are changed. If the SQL formatter
-cannot format a statement safely, for example because of a syntax error, a literal continued on the next line or a comment
-after the semicolon, the statement is only indented.
+cannot format a statement safely, for example because of a syntax error, a literal continued on the next line, a comment
+after the semicolon or too little room up to the end column, the statement is only indented.
 
 Differences to RDi:
 

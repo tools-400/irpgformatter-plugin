@@ -10,6 +10,7 @@ package de.tools400.lpex.irpgformatter.test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -181,6 +182,22 @@ public class FormatterExceptionsTest extends AbstractTestCase {
 
         assertEquals("**ctdata a2", result[5]);
         assertEquals(0, formatter.getErrorCount());
+    }
+
+    /**
+     * RDi allows the end column 1. It is much too small, but no unexpected
+     * error.
+     */
+    @Test
+    public void format_endColumn1_reportsTooSmallLine() throws RpgleFormatterException {
+
+        RpgleFormatter formatter = createFormatter(createFormatterConfig(), 1);
+
+        String[] result = format(formatter, "dcl-s name char(10);");
+
+        assertArrayEquals(new String[] { "dcl-s name char(10);" }, result);
+        assertEquals(1, formatter.getErrorCount());
+        assertNull(formatter.getErrors().get(0).getCause());
     }
 
     // --- Helpers ---

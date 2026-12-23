@@ -11,12 +11,14 @@ package de.tools400.lpex.irpgformatter.test;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Test;
 
 import de.tools400.lpex.irpgformatter.formatter.EmbeddedSqlFormatter;
+import de.tools400.lpex.irpgformatter.formatter.FormatError;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.input.TextLinesInput;
@@ -35,6 +37,9 @@ import de.tools400.lpex.irpgformatter.preferences.SqlCasingStyle;
 public class EmbeddedSqlTest extends AbstractTestCase {
 
     private static int MAX_LINE_LENGTH = 80;
+
+    /** In milliseconds */
+    private static final long TIMEOUT = 10000;
 
     private RpgleFormatter formatter;
     private FormatterConfig config;
@@ -388,6 +393,72 @@ public class EmbeddedSqlTest extends AbstractTestCase {
         assertEquals(0, formatter.getErrorCount());
     }
 
+    /**
+     * The SQL formatter tries to break the statement again and again, if a word
+     * does not fit into the line. That happens for example, while an end column
+     * like 100 is typed on the property page.
+     */
+    @Test(timeout = TIMEOUT)
+    public void format_endlessLoopOfSqlFormatter_onlyIndents() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+        String sql = "exec sql declare c1 cursor for with x as (select a, b from t where c = :c), "
+            + "y as (select a from x where b > 1) select a from y order by a for read only;";
+
+        for (int sourceLength = 1; sourceLength <= 40; sourceLength++) {
+
+            formatter.setSourceLength(sourceLength);
+
+            assertEquals(normalize(sql), normalize(String.join(" ", format(sql))));
+            assertNoUnexpectedErrors();
+        }
+    }
+
+    /**
+     * The SQL formatter throws an error, if there is no room for a comment. It
+     * is no exception, but would end the formatting of the source.
+     */
+    @Test(timeout = TIMEOUT)
+    public void format_errorOfSqlFormatter_onlyIndents() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+        config.setSqlIndent(4);
+        String[] sql = { "exec sql select a -- the first column", "into :x from t;" };
+
+        for (int sourceLength = 1; sourceLength <= 20; sourceLength++) {
+
+            formatter.setSourceLength(sourceLength);
+
+            assertArrayEquals(sql, format(sql));
+            assertNoUnexpectedErrors();
+        }
+    }
+
+    /**
+     * The SQL formatter is not given up too early: it needs many queries of the
+     * settings for a long list in short lines, about 65 for each character.
+     */
+    @Test(timeout = TIMEOUT)
+    public void format_longListInShortLines_isFormatted() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+        config.setSqlIndent(8);
+        config.setSqlBreakOnComma(SqlBreakStyle.BEFORE);
+        formatter.setSourceLength(38);
+
+        StringBuilder columns = new StringBuilder("col0");
+        StringBuilder values = new StringBuilder(":ds.col0");
+        for (int i = 1; i < 200; i++) {
+            columns.append(", col").append(i);
+            values.append(", :ds.col").append(i);
+        }
+
+        String[] result = format("exec sql insert into t (" + columns + ") values(" + values + ");");
+
+        assertEquals("exec sql", result[0]);
+        assertTrue(result.length > 200);
+    }
+
     // ----------------------------------------------------------------------
     // Safety check
     // ----------------------------------------------------------------------
@@ -419,5 +490,15 @@ public class EmbeddedSqlTest extends AbstractTestCase {
 
     private String[] format(String... source) throws RpgleFormatterException {
         return formatter.format(new TextLinesInput(source), 0).toLines();
+    }
+
+    private static String normalize(String sql) {
+        return sql.replaceAll("\\s+", "");
+    }
+
+    private void assertNoUnexpectedErrors() {
+        for (FormatError error : formatter.getErrors()) {
+            assertNull(error.getMessage(), error.getCause());
+        }
     }
 }

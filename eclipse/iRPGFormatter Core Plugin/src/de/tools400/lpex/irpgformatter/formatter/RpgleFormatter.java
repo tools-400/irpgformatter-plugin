@@ -961,7 +961,7 @@ public class RpgleFormatter implements ILineNumberProvider {
 
     private int ensureEndColumn() throws RpgleFormatterException {
 
-        if (endColumn <= 1) {
+        if (endColumn < 1) {
             throw new RpgleFormatterException("End column not set.");
         }
 
