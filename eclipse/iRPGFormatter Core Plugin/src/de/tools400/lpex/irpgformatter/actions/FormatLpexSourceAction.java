@@ -65,18 +65,10 @@ public class FormatLpexSourceAction implements LpexAction {
             // Use selection-aware input factory - formats only selected lines
             // if there is a selection, otherwise formats the entire source
             RpgleLpexInput input;
-            int startLine;
-            int endLine;
             if (haveSelection) {
                 input = (RpgleLpexInput)RpgleInputFactory.createFromSelection(view);
-                startLine = input.getStartLine();
-                endLine = input.getEndLine();
-                // Extend selected lines to logical block
-                LpexViewUtils.selectBlockRange(view, startLine, endLine);
             } else {
                 input = (RpgleLpexInput)RpgleInputFactory.createFromAll(view);
-                startLine = 1;
-                endLine = -1;
             }
 
             Preferences preferences = SourcePreferences.get(view);
@@ -90,7 +82,7 @@ public class FormatLpexSourceAction implements LpexAction {
                 MessageDialog.openError(UIUtils.getShell(), Messages.E_R_R_O_R, validationError);
                 return;
             } else {
-                executeFormatter(view, input, preferences, haveSelection, startLine);
+                executeFormatter(view, input, preferences, haveSelection);
             }
 
         } catch (BlockStructureException e) {
@@ -109,7 +101,7 @@ public class FormatLpexSourceAction implements LpexAction {
         }
     }
 
-    private void executeFormatter(LpexView view, RpgleLpexInput input, Preferences preferences, boolean haveSelection, int startLine)
+    private void executeFormatter(LpexView view, RpgleLpexInput input, Preferences preferences, boolean haveSelection)
         throws RpgleFormatterException {
 
         CalculationFormatter calculationFormatter = preferences.getCalculationFormatter();
@@ -119,15 +111,21 @@ public class FormatLpexSourceAction implements LpexAction {
         RpgleFormatter formatter = new RpgleFormatter(FormatterConfig.fromPreferences(preferences));
         formatter.setSourceLength(LpexViewUtils.getMaxLineLength(view, preferences));
 
+        int startLine = input.getStartLine();
         int endLine = -1;
         saveCursorPosition(view);
 
         if (executeIbmFormatter) {
-            IBMRpgleFormatterUtils.executeIBMFormatter(view);
+            if (executeIrpgFormatter) {
+                // Fails, before the IBM formatter changes the source and the
+                // selection, if the source has an error
+                format(formatter, preferences, view, input);
+            }
+            executeIbmFormatter(view, input, haveSelection);
         }
 
         if (executeIrpgFormatter) {
-            FormattedResult result = format(formatter, preferences, view, input, startLine);
+            FormattedResult result = format(formatter, preferences, view, input);
 
             // Write formatted source back to view. Statements that failed to
             // format are written as their original source lines, so the
@@ -174,6 +172,28 @@ public class FormatLpexSourceAction implements LpexAction {
         restoreCursorPosition(view);
     }
 
+    /**
+     * Executes the IBM formatter. It formats the selected lines, so that the
+     * whole block has to be selected. Afterwards its first line is unselected,
+     * if the user did not select it: the next format must not indent the block.
+     */
+    private static void executeIbmFormatter(LpexView view, RpgleLpexInput input, boolean haveSelection) {
+
+        if (!haveSelection) {
+            IBMRpgleFormatterUtils.executeIBMFormatter(view);
+            return;
+        }
+
+        int startLine = input.getStartLine();
+        LpexViewUtils.selectBlockRange(view, startLine, input.getEndLine());
+
+        IBMRpgleFormatterUtils.executeIBMFormatter(view);
+
+        int endLine = input.getEndLine();
+        int firstLine = input.isStartLineSelected() ? startLine : Math.min(startLine + 1, endLine);
+        LpexViewUtils.selectBlockRange(view, firstLine, endLine);
+    }
+
     private static int getFirstLineNumber(List<FormatterProblem> problems, Severity severity) {
 
         for (FormatterProblem problem : problems) {
@@ -194,13 +214,13 @@ public class FormatLpexSourceAction implements LpexAction {
      * @param preferences - the preferences of the source, whose start column is
      *        the indent of the first level
      */
-    private FormattedResult format(RpgleFormatter formatter, Preferences preferences, LpexView view, RpgleLpexInput input, int startLine)
+    private FormattedResult format(RpgleFormatter formatter, Preferences preferences, LpexView view, RpgleLpexInput input)
         throws RpgleFormatterException {
 
         int defaultIndent = preferences.getStartColumn() - 1;
 
         return formatter.formatSelection(input, defaultIndent, input.getPrecedingSourceLines(), input.getFollowingSourceLines(),
-            LpexViewUtils.getIndentOfFirstStatement(view, startLine), !input.isStartLineSelected());
+            LpexViewUtils.getIndentOfFirstStatement(view, input.getStartLine()), !input.isStartLineSelected());
     }
 
     private void saveCursorPosition(LpexView view) {

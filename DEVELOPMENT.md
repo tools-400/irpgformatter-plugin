@@ -80,6 +80,10 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
    * Calculations are formatted by `CalculationStatementFormatter`: embedded SQL, outer parentheses, casing, indentation.
    * If a statement cannot be formatted (`LineOverflowException`, `RpgleFormatterException`), it keeps its original lines
      and becomes a `FormatError`. Unexpected exceptions are logged with their stack trace.
+   * If RDi formats the calculations (**IBM formatter**), its formatter runs first in the editor. It may wrap embedded SQL
+     and so change the number of lines. `RpgleLpexInput` therefore reads the lines when they are needed, and its `LineRange`
+     keeps the number of lines behind the range instead of the last line. `FormatLpexSourceAction` and `FormatOnSaveListener`
+     format the source once before it without writing the result, so that a source with errors stays unchanged.
 4. **Writing.** The output writes the `FormattedResult` statement by statement from the bottom to the top, so that inserted
    and deleted lines do not move the statements above.
 
@@ -381,6 +385,8 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* RDi 9.6, 2026-12-23: the IBM formatter wraps embedded SQL in the whole source and in selected lines, so that the number of
+  lines changes. It leaves a source unchanged, that it cannot parse, e.g. with a declaration behind a calculation.
 * 2026-12-23, bytecode of RDi 9.6, 9.8 and 9.9: the preference pages allow the start column 1 to 80, the indentation and
   the indent of WHEN/OTHER 0 to 20, the SQL indent 1 to 20 and an end column of at least 1 or `*MAX`.
 * 2026-12-23, the SQL formatters of RDi 9.6, 9.8 and 9.9 with 94 statements of tools-400 projects: in lines of 40 or more

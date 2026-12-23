@@ -112,12 +112,18 @@ public final class FormatOnSaveListener {
         int defaultIndent = preferences.getStartColumn() - 1;
 
         CalculationFormatter calculationFormatter = preferences.getCalculationFormatter();
+        boolean executeIrpgFormatter = preferences.isFormatDeclarations() || calculationFormatter == CalculationFormatter.IRPG_FORMATTER;
 
         if (calculationFormatter == CalculationFormatter.IBM_FORMATTER) {
+            if (executeIrpgFormatter) {
+                // Fails, before the IBM formatter changes the source, if the
+                // source has an error
+                formatter.format(input, defaultIndent);
+            }
             IBMRpgleFormatterUtils.executeIBMFormatter(view);
         }
 
-        if (preferences.isFormatDeclarations() || calculationFormatter == CalculationFormatter.IRPG_FORMATTER) {
+        if (executeIrpgFormatter) {
             FormattedResult result = formatter.format(input, defaultIndent);
             IRpgleOutput output = input.getOutput();
             output.writeSourceLines(result);
