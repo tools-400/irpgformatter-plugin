@@ -14,6 +14,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Label;
@@ -31,19 +32,51 @@ public final class WidgetFactory {
     }
 
     /**
+     * Creates a label and a text field, both with the tooltip.
+     */
+    public static Text createText(Composite parent, String label, String tooltipText) {
+        return createText(parent, SWT.BORDER, label, tooltipText);
+    }
+
+    /**
      * Creates a label and a read-only text field, both with the tooltip.
      */
     public static Text createReadOnlyText(Composite parent, String label, String tooltipText) {
 
-        Label textLabel = new Label(parent, SWT.NONE);
-        textLabel.setText(label);
-        textLabel.setToolTipText(tooltipText);
-
-        Text text = new Text(parent, SWT.NONE);
+        Text text = createText(parent, SWT.NONE, label, tooltipText);
         text.setEditable(false);
+
+        return text;
+    }
+
+    private static Text createText(Composite parent, int style, String label, String tooltipText) {
+
+        createLabel(parent, label, tooltipText);
+
+        Text text = new Text(parent, style);
         text.setToolTipText(tooltipText);
 
         return text;
+    }
+
+    private static void createLabel(Composite parent, String text, String tooltipText) {
+
+        Label label = new Label(parent, SWT.NONE);
+        label.setText(text);
+        label.setToolTipText(tooltipText);
+    }
+
+    /**
+     * Creates a label and a checkbox without text, both with the tooltip.
+     */
+    public static Button createLabeledCheckbox(Composite parent, String label, String tooltipText) {
+
+        createLabel(parent, label, tooltipText);
+
+        Button checkbox = new Button(parent, SWT.CHECK);
+        checkbox.setToolTipText(tooltipText);
+
+        return checkbox;
     }
 
     /**
@@ -52,15 +85,25 @@ public final class WidgetFactory {
      */
     public static Button createReadOnlyCheckbox(Composite parent, String label, String tooltipText) {
 
-        Label checkboxLabel = new Label(parent, SWT.NONE);
-        checkboxLabel.setText(label);
-        checkboxLabel.setToolTipText(tooltipText);
-
-        Button checkbox = new Button(parent, SWT.CHECK);
+        Button checkbox = createLabeledCheckbox(parent, label, tooltipText);
         checkbox.setEnabled(false);
-        checkbox.setToolTipText(tooltipText);
 
         return checkbox;
+    }
+
+    /**
+     * Creates a label and a combo box, whose items can only be selected, both
+     * with the tooltip.
+     */
+    public static Combo createCombo(Composite parent, String label, String tooltipText, String[] items) {
+
+        createLabel(parent, label, tooltipText);
+
+        Combo combo = new Combo(parent, SWT.READ_ONLY | SWT.DROP_DOWN);
+        combo.setItems(items);
+        combo.setToolTipText(tooltipText);
+
+        return combo;
     }
 
     public static Button createToggleButton(Composite parent, String label, String tooltipText) {
@@ -109,9 +152,7 @@ public final class WidgetFactory {
      */
     public static Spinner createSpinner(Composite parent, String label, String tooltip, int min, int max) {
 
-        Label spinnerLabel = new Label(parent, SWT.NONE);
-        spinnerLabel.setText(label);
-        spinnerLabel.setToolTipText(tooltip);
+        createLabel(parent, label, tooltip);
 
         Spinner spinner = new Spinner(parent, SWT.BORDER);
         spinner.setToolTipText(tooltip);

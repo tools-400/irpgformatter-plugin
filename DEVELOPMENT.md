@@ -238,6 +238,8 @@ iRPGFormatter reads these preferences of RDi (plug-in `com.ibm.etools.iseries.ed
 
 The order of `SqlBreakStyle` and `SqlCasingStyle` matches the values of the IBM preferences.
 
+* RDi accepts `*MAX` in any casing and stores it as it was typed. `Preferences` returns `*MAX` and stores it
+  in a project.
 * The end column `*MAX` is the length of the source lines. `LpexViewUtils.getMaxLineLength()` is only called for the
   LPEX editor; the format jobs run without LPEX and get the length from the field SRCDTA of the source file
   (`SourceMember.getSourceLength()`) or, for stream files, no limit. Both must return the same length.
@@ -247,6 +249,11 @@ The order of `SqlBreakStyle` and `SqlCasingStyle` matches the values of the IBM 
   page has written the IBM settings into RDi, it calls `IBMRpgleFormatterUtils.switchSqlFormatter()`, like the page of IBM.
 * `SQLRPGLE.FORMATTING.onCase`, `SQLRPGLE.FORMATTING.comments` and `RPGLE.FORMATTING.refactoring.enabled` have only a
   default value, but no field on the pages of RDi. They are no IBM settings of iRPGFormatter.
+
+A project takes over only valid values from RDi (`Preferences.toValidIbmSettingValues()`). RDi can only have others, if its
+preference file was edited: the fields of the page would show a valid value, but the project would not be formatted with
+the stored one. A number is replaced by the nearest valid one, an unknown value of a list by the one, with which the
+sources are formatted like before. The page names the replaced values.
 
 The keys are also the names of the IBM settings in the file of a project (`Preferences.getIbmSettingNamesOfProject()`,
 without the two settings, that only RDi uses) and the IDs of the IBM settings in a profile
@@ -304,10 +311,15 @@ Java 8, 11 and 21, the versions of RDi 9.6, 9.8 and 9.9.
 * The property page is `IRPGFormatterPreferencePage` as `IWorkbenchPropertyPage`. Without project specific settings it
   shows the settings of the workspace and disables them with `ControlEnableState`. The state of the preview is always
   stored in the workspace.
-* `IbmSettingsGroup` keeps the IBM settings of the page (`getValues()`, `null` = the settings of RDi) and whether they are
-  written into RDi (`isApplyToRdi()`, only after the import of a profile on the preference page). Enabling the settings of
-  the project and **Take Over RDi Settings** copy the settings of RDi. The page of an incomplete project shows the missing
-  settings with the values of RDi and stores them, when it is saved.
+* `IbmSettingsGroup` keeps the IBM settings of the page (`getValues()`, `null` = the settings of RDi) and whether they
+  are written into RDi (`isApplyToRdi()`, only after the import of a profile on the preference page). Enabling the
+  settings of the project and **Take Over RDi Settings** copy the settings of RDi. The page of an incomplete project
+  shows the missing settings with the values of RDi and stores them, when it is saved.
+* `IbmSettingFields` creates the fields: read-only on the preference page, editable on the page of a project. The
+  spinners have the limits of `Preferences.getIbmSettingMinimum()` and `getIbmSettingMaximum()`, which are also checked
+  by `validate()` and by the import of a profile: a spinner would silently change a value, that is out of range. RDi
+  uses the casing of the SQL keywords and identifiers only with the style "Custom", so that a change of one of them
+  stores all three settings.
 * The import on the preference page compares the IBM settings by their names, as the formatter applies them
   (`Preferences.getIbmSettingDifferences()`). The rows of the settings are in a composite with two columns of equal
   width; the status line and the button are below it in one column of the group: a long link, that spans columns of
@@ -360,6 +372,8 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* 2026-12-23, bytecode of RDi 9.6, 9.8 and 9.9: the preference pages allow the start column 1 to 80, the indentation and
+  the indent of WHEN/OTHER 0 to 20, the SQL indent 1 to 20 and an end column of at least 1 or `*MAX`.
 * 2026-12-23, the SQL formatters of RDi 9.6, 9.8 and 9.9 with 94 statements of tools-400 projects: in lines of 40 or more
   characters, they need up to 4 queries of the settings for each character of the statement. In shorter lines, it is up to
   75 (`SET OPTION` in lines of one character) or an endless loop, the longest room behind the SQL indent, in which that

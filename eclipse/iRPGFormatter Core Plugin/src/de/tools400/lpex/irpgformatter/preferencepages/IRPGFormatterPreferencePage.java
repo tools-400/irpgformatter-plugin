@@ -86,6 +86,10 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
 
     private FormatterSettingsBlock settingsBlock;
 
+    /* Error messages of the parts of the page or null */
+    private String previewError;
+    private String ibmSettingsError;
+
     /**
      * Creates the preference page.
      */
@@ -147,7 +151,7 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         settingsContainer.setLayoutData(new GridData(GridData.FILL_BOTH));
 
         // Create preview panel second (right column in grid)
-        previewPanel = new PreviewPanel(container, this::createPreviewConfig, error -> setErrorMessage(error), Preferences.getInstance());
+        previewPanel = new PreviewPanel(container, this::createPreviewConfig, this::setPreviewError, Preferences.getInstance());
 
         // Populate settings panel (needs previewPanel for addPreviewTrigger)
         settingsBlock = new FormatterSettingsBlock(previewPanel, preferences, this::refreshPreview);
@@ -265,6 +269,25 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         }
     }
 
+    private void setPreviewError(String error) {
+        previewError = error;
+        updateErrorMessage();
+    }
+
+    /**
+     * Shows the error of an IBM setting. The page cannot be saved with an
+     * invalid value.
+     */
+    private void setIbmSettingsError(String error) {
+        ibmSettingsError = error;
+        updateErrorMessage();
+        setValid(error == null);
+    }
+
+    private void updateErrorMessage() {
+        setErrorMessage(ibmSettingsError != null ? ibmSettingsError : previewError);
+    }
+
     private void refreshPreview() {
 
         if (!previewPanel.isEditMode()) {
@@ -325,7 +348,7 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         container.setLayout(new GridLayout(1, false));
 
         // IBM settings group
-        ibmSettingsGroup = new IbmSettingsGroup(isPropertyPage(), this::refreshPreview);
+        ibmSettingsGroup = new IbmSettingsGroup(isPropertyPage(), this::refreshPreview, this::setIbmSettingsError);
         ibmSettingsGroup.create(container);
 
         // General, experimental and save actions groups

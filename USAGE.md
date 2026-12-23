@@ -120,7 +120,8 @@ iRPGFormatter uses some settings of RDi. They are shown read-only, together with
 [exported profile](#import--export) contains all settings of the RDi pages **Formatter** and **Free-form SQL Formatting**. The
 links of the group open the RDi preference pages at
 **Remote Systems > Remote Systems LPEX Editor > IBM i Parsers > ILE RPG**, where the settings are changed. The page of a
-project shows the IBM settings of the project, see [Project Specific Settings](#project-specific-settings).
+project shows the IBM settings of the project, which are changed there, see
+[Project Specific Settings](#project-specific-settings).
 
 | Setting                                              | RDi preference page      | Description                                                                                          |
 | ---------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------- |
@@ -257,8 +258,10 @@ the same way. Right-click the project in the **Project Explorer**, select **Prop
   **Project Explorer**. **Format on save** is a setting of the project, too.
 - The settings are stored in the file `.settings/de.tools400.lpex.irpgformatter.core.plugin.prefs` of the project. Commit it,
   so that the team gets the settings.
-- The [IBM settings](#ibm-settings) are settings of the project, too. To change them, change them in RDi and click
-  **Take Over RDi Settings**. The two SQL settings, that only RDi uses, are not part of the project.
+- The [IBM settings](#ibm-settings) are settings of the project, too, and are changed on its page, with the limits of
+  the RDi pages. **Take Over RDi Settings** copies the current settings of RDi. The two SQL settings, that only RDi
+  uses, are not part of the project. An invalid value of RDi, e.g. of an edited preference file, is replaced; the page
+  names it.
 - The LPEX editor itself, e.g. with **Automatic closure of control block**, uses the settings of RDi. Its text gets the
   settings of the project, when the source is formatted.
 - The IBM formatter always uses the settings of RDi. **Format calculations** of a project therefore has the values **Off**

@@ -8,6 +8,7 @@
 
 package de.tools400.lpex.irpgformatter.test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -611,7 +612,6 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
         assertEquals(ofProject(createIbmSettingsOfProject()), project.getIbmSettingValues());
         assertEquals(8, project.getStartColumn());
-        assertEquals("8", project.getStartColumnAsText());
         assertEquals(100, project.getEndColumn());
         assertEquals("100", project.getEndColumnAsText());
         assertEquals(4, project.getIndent());
@@ -784,6 +784,187 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     @Test
     public void checkIbmSettingValue_rejectsUnknownKeywordCasingStyle() {
         assertRejected(KEYWORD_CASING_STYLE, "EnDxX");
+    }
+
+    /**
+     * The limits are those of the preference pages of RDi.
+     */
+    @Test
+    public void checkIbmSettingValue_acceptsLimits() {
+
+        assertAccepted(START_COLUMN, "1", "80");
+        assertAccepted(END_COLUMN, "1", "32767", "*MAX", "*max");
+        assertAccepted(INDENT, "0", "20");
+        assertAccepted(SELECT_INDENT, "0", "20");
+        assertAccepted(SQL_INDENT, "1", "20");
+        assertAccepted(SQL_BREAK_ON_COMMA, "0", "2");
+        assertAccepted(SQL_BREAK_ON_AND_OR, "0", "2");
+        assertAccepted(SQL_CASING_STYLE, "0", "2");
+        assertAccepted(SQL_KEYWORD_CASING, "0", "3");
+        assertAccepted(SQL_IDENTIFIER_CASING, "0", "3");
+    }
+
+    @Test
+    public void checkIbmSettingValue_rejectsNumbersOutOfRange() {
+
+        assertRejected(START_COLUMN, "0");
+        assertRejected(START_COLUMN, "81");
+        assertRejected(END_COLUMN, "0");
+        assertRejected(END_COLUMN, "-1");
+        assertRejected(INDENT, "-1");
+        assertRejected(INDENT, "21");
+        assertRejected(SELECT_INDENT, "-1");
+        assertRejected(SELECT_INDENT, "21");
+        assertRejected(SQL_INDENT, "0");
+        assertRejected(SQL_INDENT, "21");
+        assertRejected(SQL_BREAK_ON_COMMA, "3");
+        assertRejected(SQL_BREAK_ON_AND_OR, "3");
+        assertRejected(SQL_CASING_STYLE, "3");
+        assertRejected(SQL_KEYWORD_CASING, "4");
+        assertRejected(SQL_IDENTIFIER_CASING, "4");
+    }
+
+    private static void assertAccepted(String name, String... values) {
+        for (String value : values) {
+            Preferences.checkIbmSettingValue(name, value);
+        }
+    }
+
+    /**
+     * The spinners of the page have the same limits. They would change a value
+     * out of range, when the page is loaded.
+     */
+    @Test
+    public void getIbmSettingRange_returnsLimitsOfSpinners() {
+
+        assertEquals(1, Preferences.getIbmSettingMinimum(START_COLUMN));
+        assertEquals(80, Preferences.getIbmSettingMaximum(START_COLUMN));
+        assertEquals(1, Preferences.getIbmSettingMinimum(SQL_INDENT));
+        assertEquals(20, Preferences.getIbmSettingMaximum(SQL_INDENT));
+    }
+
+    /**
+     * The property page of a project stores the style, that the user selects.
+     */
+    @Test
+    public void getIbmValue_isInverseOfKeywordCasingStyle() {
+
+        for (KeywordCasingStyle style : KeywordCasingStyle.values()) {
+            project.setIbmSettingValues(settings(KEYWORD_CASING_STYLE, Preferences.getIbmValue(style)));
+            assertEquals(style, project.getKeywordCasingStyle());
+        }
+
+        assertEquals("ENDXX", Preferences.getIbmValue(KeywordCasingStyle.UPPERCASE));
+        assertEquals("EndXx", Preferences.getIbmValue(KeywordCasingStyle.UPPER_CAMEL));
+        assertEquals("Endxx", Preferences.getIbmValue(KeywordCasingStyle.FIRST_UPPER));
+        assertEquals("endXx", Preferences.getIbmValue(KeywordCasingStyle.LOWER_CAMEL));
+        assertEquals("endxx", Preferences.getIbmValue(KeywordCasingStyle.LOWERCASE));
+    }
+
+    /**
+     * The order of the styles matches the values of the IBM settings, which the
+     * property page of a project stores.
+     */
+    @Test
+    public void sqlStyles_haveOrderOfIbmValues() {
+
+        assertArrayEquals(new SqlBreakStyle[] { SqlBreakStyle.AFTER, SqlBreakStyle.BEFORE, SqlBreakStyle.NONE }, SqlBreakStyle.values());
+        assertArrayEquals(new SqlCasingStyle[] { SqlCasingStyle.UPPER, SqlCasingStyle.LOWER, SqlCasingStyle.INITIAL, SqlCasingStyle.IGNORE },
+            SqlCasingStyle.values());
+    }
+
+    /**
+     * RDi may have a number out of range, e.g. of an imported preference file.
+     */
+    @Test
+    public void toValidIbmSettingValues_replacesNumberByNearestOne() {
+
+        assertEquals("20", toValidIbmSettingValue(INDENT, "25"));
+        assertEquals("0", toValidIbmSettingValue(INDENT, "-1"));
+        assertEquals("0", toValidIbmSettingValue(INDENT, "x"));
+        assertEquals("1", toValidIbmSettingValue(START_COLUMN, "0"));
+        assertEquals("80", toValidIbmSettingValue(START_COLUMN, "81"));
+        assertEquals("*MAX", toValidIbmSettingValue(END_COLUMN, "0"));
+        assertEquals("*MAX", toValidIbmSettingValue(END_COLUMN, "x"));
+    }
+
+    @Test
+    public void toValidIbmSettingValues_keepsValidValues() {
+
+        Map<String, String> settings = createIbmSettingsOfProject();
+
+        assertEquals(settings, Preferences.toValidIbmSettingValues(settings));
+        assertEquals(Collections.emptyMap(), Preferences.getInvalidIbmSettingValues(settings));
+    }
+
+    /**
+     * A list has no nearest value. The project must format the sources like
+     * RDi, before the project got settings of its own. A text, that is no
+     * number, counts as 0.
+     */
+    @Test
+    public void toValidIbmSettingValues_replacesUnknownValueOfListWithSameResult() {
+
+        for (String name : Arrays.asList(SQL_BREAK_ON_COMMA, SQL_BREAK_ON_AND_OR, SQL_CASING_STYLE, SQL_KEYWORD_CASING, SQL_IDENTIFIER_CASING)) {
+            for (String value : Arrays.asList("9", "-1", "x", "")) {
+                assertSameResultOfValidValue(name, value);
+            }
+        }
+        assertSameResultOfValidValue(KEYWORD_CASING_STYLE, "EnDxX");
+    }
+
+    private void assertSameResultOfValidValue(String name, String value) {
+
+        Map<String, String> settings = workspace.getIbmSettingValues();
+        settings.putAll(settings(SQL_UPPERCASING, "true", SQL_CASING_STYLE, "2", SQL_KEYWORD_CASING, "1", SQL_IDENTIFIER_CASING, "1"));
+        settings.put(name, value);
+
+        Map<String, String> validSettings = Preferences.toValidIbmSettingValues(settings);
+
+        String message = name + "=" + value;
+        assertEquals(message, settings(name, value), Preferences.getInvalidIbmSettingValues(settings));
+        assertEquals(message, Collections.emptyMap(), Preferences.getInvalidIbmSettingValues(validSettings));
+        assertEquals(message, Collections.emptyList(),
+            Preferences.forIbmSettingValues(validSettings).getIbmSettingDifferences(Preferences.forIbmSettingValues(settings)));
+    }
+
+    private static String toValidIbmSettingValue(String name, String value) {
+        return Preferences.toValidIbmSettingValues(settings(name, value)).get(name);
+    }
+
+    @Test
+    public void setIbmSettingValues_ofProject_normalizesMax() {
+
+        project.setIbmSettingValues(settings(END_COLUMN, "*Max"));
+
+        assertEquals("*MAX", project.getProjectSettingValues().get(END_COLUMN));
+    }
+
+    @Test
+    public void getInvalidIbmSetting_findsNumberOutOfRange() {
+
+        Map<String, String> file = createIbmSettingsOfProject();
+        file.put(INDENT, "200");
+
+        assertEquals(INDENT, PreferenceStoreProvider.createTestProjectPreferences(file).getInvalidIbmSetting());
+    }
+
+    /**
+     * RDi accepts *MAX in any casing and stores it, as it was typed.
+     */
+    @Test
+    public void endColumn_ignoresCasingOfMax() {
+
+        PreferenceStoreProvider.setIbmTestValue(END_COLUMN, "*max");
+
+        assertEquals(Integer.MAX_VALUE, workspace.getEndColumn());
+        assertEquals("*MAX", workspace.getEndColumnAsText());
+        assertEquals("*MAX", workspace.getIbmSettingValues().get(END_COLUMN));
+
+        project.setIbmSettingValues(workspace.getIbmSettingValues());
+
+        assertNull(project.getInvalidIbmSetting());
+        assertEquals("*MAX", project.getProjectSettingValues().get(END_COLUMN));
     }
 
     private static void assertRejected(String name, String value) {

@@ -221,12 +221,49 @@ public final class Preferences implements RpgleSourceConstants {
     private static final List<String> NUMBER_SETTINGS = Collections.unmodifiableList(Arrays.asList(MAX_NAME_LENGTH, MIN_NAME_LENGTH));
 
     /**
-     * The IBM settings, whose values are numbers. The other IBM settings are
+     * The minimum and the maximum of the IBM settings, whose values are
+     * numbers, like on the preference pages of RDi. The other IBM settings are
      * the end column, the booleans and the style of the keyword casing.
      */
-    private static final List<String> IBM_NUMBER_SETTINGS = Collections
-        .unmodifiableList(Arrays.asList(IBM_START_COLUMN, IBM_INDENT, IBM_SELECT_INDENT, IBM_SQL_INDENT, IBM_SQL_BREAK_ON_COMMA,
-            IBM_SQL_BREAK_ON_AND_OR, IBM_SQL_CASING_STYLE, IBM_SQL_KEYWORD_CASING, IBM_SQL_IDENTIFIER_CASING));
+    private static final Map<String, int[]> IBM_NUMBER_RANGES;
+
+    static {
+        Map<String, int[]> ranges = new HashMap<>();
+        ranges.put(IBM_START_COLUMN, new int[] { 1, 80 });
+        ranges.put(IBM_INDENT, new int[] { 0, 20 });
+        ranges.put(IBM_SELECT_INDENT, new int[] { 0, 20 });
+        ranges.put(IBM_SQL_INDENT, new int[] { 1, 20 });
+        ranges.put(IBM_SQL_BREAK_ON_COMMA, new int[] { 0, SqlBreakStyle.values().length - 1 });
+        ranges.put(IBM_SQL_BREAK_ON_AND_OR, new int[] { 0, SqlBreakStyle.values().length - 1 });
+        ranges.put(IBM_SQL_CASING_STYLE, new int[] { 0, 2 });
+        ranges.put(IBM_SQL_KEYWORD_CASING, new int[] { 0, SqlCasingStyle.values().length - 1 });
+        ranges.put(IBM_SQL_IDENTIFIER_CASING, new int[] { 0, SqlCasingStyle.values().length - 1 });
+        IBM_NUMBER_RANGES = Collections.unmodifiableMap(ranges);
+    }
+
+    /**
+     * The value of {@link #IBM_SQL_CASING_STYLE}, with which RDi uses the
+     * casing of the keywords and of the identifiers
+     */
+    public static final String IBM_SQL_CASING_CUSTOM = "2";
+
+    /**
+     * The IBM settings, whose values are a list, with the value, that replaces
+     * an unknown one. Together they have the same result as the getters, e.g.
+     * {@link #getSqlBreakOnComma()}, for an unknown value.
+     */
+    private static final Map<String, String> IBM_LIST_REPLACEMENTS;
+
+    static {
+        Map<String, String> replacements = new HashMap<>();
+        replacements.put(IBM_SQL_BREAK_ON_COMMA, Integer.toString(SqlBreakStyle.NONE.ordinal()));
+        replacements.put(IBM_SQL_BREAK_ON_AND_OR, Integer.toString(SqlBreakStyle.NONE.ordinal()));
+        replacements.put(IBM_SQL_CASING_STYLE, IBM_SQL_CASING_CUSTOM);
+        replacements.put(IBM_SQL_KEYWORD_CASING, Integer.toString(SqlCasingStyle.IGNORE.ordinal()));
+        replacements.put(IBM_SQL_IDENTIFIER_CASING, Integer.toString(SqlCasingStyle.IGNORE.ordinal()));
+        replacements.put(IBM_KEYWORD_CASING_STYLE, getIbmValue(KeywordCasingStyle.LOWERCASE));
+        IBM_LIST_REPLACEMENTS = Collections.unmodifiableMap(replacements);
+    }
 
     /**
      * The IBM settings, whose values are <code>true</code> or
@@ -506,12 +543,19 @@ public final class Preferences implements RpgleSourceConstants {
         }
     }
 
-    private static boolean isValidIbmSettingValue(String name, String value) {
+    /**
+     * Returns <code>true</code>, if RDi allows the value of the IBM setting on
+     * its preference page.
+     *
+     * @param name - the name of the IBM setting
+     * @param value - the value as text
+     */
+    public static boolean isValidIbmSettingValue(String name, String value) {
 
-        if (IBM_NUMBER_SETTINGS.contains(name)) {
-            return isNumber(value);
+        if (IBM_NUMBER_RANGES.containsKey(name)) {
+            return isNumber(value, getIbmSettingMinimum(name), getIbmSettingMaximum(name));
         } else if (IBM_END_COLUMN.equals(name)) {
-            return IBM_END_COLUMN_MAX.equals(value) || isNumber(value);
+            return IBM_END_COLUMN_MAX.equalsIgnoreCase(value) || isNumber(value, 1, Integer.MAX_VALUE);
         } else if (IBM_BOOLEAN_SETTINGS.contains(name)) {
             return isBoolean(value);
         } else if (IBM_KEYWORD_CASING_STYLE.equals(name)) {
@@ -519,6 +563,67 @@ public final class Preferences implements RpgleSourceConstants {
         }
 
         return true;
+    }
+
+    /**
+     * Returns the IBM settings, whose values are invalid. RDi can have a value,
+     * that its preference pages do not offer, e.g. of an imported preference
+     * file.
+     *
+     * @param values - the values as text by the names of the IBM settings
+     * @return the invalid values by the names of the settings
+     */
+    public static Map<String, String> getInvalidIbmSettingValues(Map<String, String> values) {
+
+        Map<String, String> invalidValues = new LinkedHashMap<>(values);
+        invalidValues.entrySet().removeIf(setting -> isValidIbmSettingValue(setting.getKey(), setting.getValue()));
+
+        return invalidValues;
+    }
+
+    /**
+     * Returns the IBM settings, that a project takes over from RDi. A project
+     * would not be formatted with an invalid value: a number is replaced by the
+     * nearest valid one and an end column by <code>*MAX</code>. For a value,
+     * that is missing in its list, there is no nearest one: it is replaced by
+     * the value, that iRPGFormatter uses for it without the settings of a
+     * project. A text instead of a number counts as 0, like in the preference
+     * store.
+     *
+     * @param values - the values of RDi as text by the names of the IBM
+     *        settings
+     * @return the valid values by the names of the settings
+     */
+    public static Map<String, String> toValidIbmSettingValues(Map<String, String> values) {
+
+        Map<String, String> validValues = new LinkedHashMap<>(values);
+        validValues.replaceAll((name, value) -> IBM_NUMBER_RANGES.containsKey(name) && !isNumber(value) ? "0" : value);
+
+        boolean isUnknownCasingStyle = getInvalidIbmSettingValues(validValues).containsKey(IBM_SQL_CASING_STYLE);
+        validValues.replaceAll(Preferences::toValidIbmSettingValue);
+
+        if (isUnknownCasingStyle) {
+            // The style "Custom" would use the two casings, that did not apply.
+            validValues.put(IBM_SQL_KEYWORD_CASING, IBM_LIST_REPLACEMENTS.get(IBM_SQL_KEYWORD_CASING));
+            validValues.put(IBM_SQL_IDENTIFIER_CASING, IBM_LIST_REPLACEMENTS.get(IBM_SQL_IDENTIFIER_CASING));
+        }
+
+        return validValues;
+    }
+
+    private static String toValidIbmSettingValue(String name, String value) {
+
+        if (isValidIbmSettingValue(name, value)) {
+            return value;
+        } else if (IBM_LIST_REPLACEMENTS.containsKey(name)) {
+            return IBM_LIST_REPLACEMENTS.get(name);
+        } else if (IBM_END_COLUMN.equals(name)) {
+            return IBM_END_COLUMN_MAX;
+        } else if (IBM_NUMBER_RANGES.containsKey(name)) {
+            return Integer.toString(Math.max(getIbmSettingMinimum(name), Math.min(getIbmSettingMaximum(name), Integer.parseInt(value))));
+        }
+
+        return value;
     }
 
     private static boolean isBoolean(String value) {
@@ -537,13 +642,33 @@ public final class Preferences implements RpgleSourceConstants {
     }
 
     private static boolean isNumber(String value) {
+        return isNumber(value, Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    private static boolean isNumber(String value, int minimum, int maximum) {
 
         try {
-            Integer.parseInt(value);
-            return true;
+            int number = Integer.parseInt(value);
+            return number >= minimum && number <= maximum;
         } catch (NumberFormatException e) {
             return false;
         }
+    }
+
+    /**
+     * Returns the smallest valid value of an IBM setting, that is a number,
+     * e.g. {@link #IBM_INDENT}.
+     */
+    public static int getIbmSettingMinimum(String name) {
+        return IBM_NUMBER_RANGES.get(name)[0];
+    }
+
+    /**
+     * Returns the largest valid value of an IBM setting, that is a number, e.g.
+     * {@link #IBM_INDENT}.
+     */
+    public static int getIbmSettingMaximum(String name) {
+        return IBM_NUMBER_RANGES.get(name)[1];
     }
 
     /**
@@ -647,7 +772,7 @@ public final class Preferences implements RpgleSourceConstants {
         for (String name : ibmSettingNames) {
             IPreferenceStore store = getIbmStore();
             if (!store.isDefault(name) && isValidIbmSettingValue(name, store.getString(name))) {
-                values.put(name, store.getString(name));
+                values.put(name, getIbmSettingValue(name));
             }
         }
 
@@ -670,11 +795,33 @@ public final class Preferences implements RpgleSourceConstants {
 
         Map<String, String> values = new LinkedHashMap<>();
         for (String name : ibmSettingNames) {
-            IPreferenceStore store = getIbmStore();
-            values.put(name, IBM_BOOLEAN_SETTINGS.contains(name) ? Boolean.toString(store.getBoolean(name)) : store.getString(name));
+            values.put(name, getIbmSettingValue(name));
         }
 
         return values;
+    }
+
+    /**
+     * Returns the text of an IBM setting. RDi stores <code>*MAX</code> in the
+     * casing, in which it was typed.
+     */
+    private String getIbmSettingValue(String name) {
+
+        IPreferenceStore store = getIbmStore();
+        if (IBM_BOOLEAN_SETTINGS.contains(name)) {
+            return Boolean.toString(store.getBoolean(name));
+        }
+
+        return normalizeIbmSettingValue(name, store.getString(name));
+    }
+
+    private static String normalizeIbmSettingValue(String name, String value) {
+
+        if (IBM_END_COLUMN.equals(name) && IBM_END_COLUMN_MAX.equalsIgnoreCase(value)) {
+            return IBM_END_COLUMN_MAX;
+        }
+
+        return value;
     }
 
     /**
@@ -746,7 +893,7 @@ public final class Preferences implements RpgleSourceConstants {
                 preferenceStore.setToDefault(name);
             } else if (value != null) {
                 if (project) {
-                    preferenceStore.putValue(name, value);
+                    preferenceStore.putValue(name, normalizeIbmSettingValue(name, value));
                 } else {
                     ibmPreferenceStore.setValue(name, value);
                 }
@@ -762,13 +909,6 @@ public final class Preferences implements RpgleSourceConstants {
         return project ? preferenceStore : ibmPreferenceStore;
     }
 
-    public String getStartColumnAsText() {
-
-        String startColumnStr = Integer.toString(getStartColumn());
-
-        return startColumnStr;
-    }
-
     public int getStartColumn() {
 
         int startColumn = getIbmStore().getInt(IBM_START_COLUMN);
@@ -778,24 +918,25 @@ public final class Preferences implements RpgleSourceConstants {
 
     public String getEndColumnAsText() {
 
-        IPreferenceStore store = getIbmStore();
-        String endColumnStr = store.getString(IBM_END_COLUMN);
-        if (!IBM_END_COLUMN_MAX.equals(endColumnStr)) {
-            endColumnStr = Integer.toString(store.getInt(IBM_END_COLUMN));
+        if (isEndColumnMax()) {
+            return IBM_END_COLUMN_MAX;
         }
 
-        return endColumnStr;
+        return Integer.toString(getIbmStore().getInt(IBM_END_COLUMN));
     }
 
     public int getEndColumn() {
 
-        IPreferenceStore store = getIbmStore();
-        if (IBM_END_COLUMN_MAX.equals(store.getString(IBM_END_COLUMN))) {
+        if (isEndColumnMax()) {
             return Integer.MAX_VALUE;
         }
 
         // Returns 0 for an invalid value, see validate().
-        return store.getInt(IBM_END_COLUMN);
+        return getIbmStore().getInt(IBM_END_COLUMN);
+    }
+
+    private boolean isEndColumnMax() {
+        return IBM_END_COLUMN_MAX.equals(getIbmSettingValue(IBM_END_COLUMN));
     }
 
     public int getIndent() {
@@ -922,18 +1063,20 @@ public final class Preferences implements RpgleSourceConstants {
 
     public KeywordCasingStyle getKeywordCasingStyle() {
 
-        String ibmCasingStyle = getIbmStore().getString(IBM_KEYWORD_CASING_STYLE);
-        if ("ENDXX".equals(ibmCasingStyle)) {
-            return KeywordCasingStyle.UPPERCASE;
-        } else if ("EndXx".equals(ibmCasingStyle)) {
-            return KeywordCasingStyle.UPPER_CAMEL;
-        } else if ("Endxx".equals(ibmCasingStyle)) {
-            return KeywordCasingStyle.FIRST_UPPER;
-        } else if ("endXx".equals(ibmCasingStyle)) {
-            return KeywordCasingStyle.LOWER_CAMEL;
-        } else {
+        int index = IBM_KEYWORD_CASING_STYLES.indexOf(getIbmStore().getString(IBM_KEYWORD_CASING_STYLE));
+        if (index < 0) {
             return KeywordCasingStyle.LOWERCASE;
         }
+
+        return KeywordCasingStyle.values()[index];
+    }
+
+    /**
+     * Returns the value of the IBM setting {@link #IBM_KEYWORD_CASING_STYLE}
+     * for the given style.
+     */
+    public static String getIbmValue(KeywordCasingStyle style) {
+        return IBM_KEYWORD_CASING_STYLES.get(style.ordinal());
     }
 
     public ParameterSpacingStyle getParameterSpacingStyle() {

@@ -281,6 +281,12 @@ public class Messages extends NLS {
     public static String Label_Take_over_RDi_settings;
     public static String Tooltip_Take_over_RDi_settings;
     public static String Label_IBM_settings_of_project_incomplete;
+    public static String Label_Invalid_IBM_settings_of_RDi_replaced_A;
+    public static String Label_IBM_Formatter_Settings_of_project;
+    public static String Label_IBM_SQL_Formatting_Settings_of_project;
+    public static String Label_IBM_Key_Behavior_Settings_of_project;
+    public static String Tooltip_IBM_Settings_End_column_of_project;
+    public static String Error_Invalid_end_column_A;
     public static String Label_IBM_settings_are_applied_to_RDi;
     public static String Question_Apply_IBM_settings_of_profile_to_RDi_A;
     public static String Error_IBM_settings_not_saved_A;

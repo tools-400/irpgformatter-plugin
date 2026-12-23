@@ -425,11 +425,6 @@ public class PreferencesTest extends AbstractTestCase {
         assertEquals(1, Preferences.getInstance().getStartColumn());
     }
 
-    @Test
-    public void getStartColumnAsText_defaultIs1() {
-        assertEquals("1", Preferences.getInstance().getStartColumnAsText());
-    }
-
     // --- PreferenceStoreProvider ---
 
     @Test

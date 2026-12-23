@@ -16,7 +16,6 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Group;
-import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Spinner;
 import org.eclipse.swt.widgets.TabFolder;
 import org.eclipse.swt.widgets.TabItem;
@@ -263,14 +262,8 @@ public class FormatterSettingsBlock {
      */
     private Combo createSettingCombo(Composite group, String label, String tooltip, String[] items, String previewComment) {
 
-        Label comboLabel = new Label(group, SWT.NONE);
-        comboLabel.setText(label);
-        comboLabel.setToolTipText(tooltip);
-
-        Combo combo = new Combo(group, SWT.READ_ONLY | SWT.DROP_DOWN);
-        combo.setItems(items);
+        Combo combo = WidgetFactory.createCombo(group, label, tooltip, items);
         combo.setLayoutData(createStyleData());
-        combo.setToolTipText(tooltip);
         previewPanel.addPreviewTrigger(combo, previewComment);
 
         return combo;

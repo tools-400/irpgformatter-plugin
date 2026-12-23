@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -32,9 +33,6 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Group;
-import org.eclipse.swt.widgets.Link;
-import org.eclipse.swt.widgets.Text;
-import org.eclipse.ui.dialogs.PreferencesUtil;
 
 import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
@@ -46,20 +44,20 @@ import de.tools400.lpex.irpgformatter.utils.WidgetFactory;
 /**
  * The group <i>IBM settings</i> of the preference page. It shows the settings
  * of the IBM formatter and of the SQL formatting and the setting of the key
- * behavior, that iRPGFormatter uses, read-only with links to their preference
- * pages.
+ * behavior, that iRPGFormatter uses, see {@link IbmSettingFields}.
  * <p>
- * The preference page shows the settings of RDi and their new values, when they
- * change. The IBM settings of a profile, that is imported, are written into the
- * settings of RDi, when the page is saved, if the user agrees.
+ * The preference page shows the settings of RDi read-only and their new values,
+ * when they change. The IBM settings of a profile, that is imported, are
+ * written into the settings of RDi, when the page is saved, if the user agrees.
  * </p>
  * <p>
- * The property page of a project shows the IBM settings of the project. The
- * project takes them over from RDi, when its settings are enabled or with the
- * button <i>Take Over RDi Settings</i>. If the file of the project does not
- * contain all of them, e.g. the file of version 2.2.0, the page shows the
- * missing ones with the values of RDi and stores them, when it is saved. The
- * settings, that only RDi uses, are not shown.
+ * The property page of a project shows the IBM settings of the project, which
+ * can be changed there. The project takes them over from RDi, when its settings
+ * are enabled or with the button <i>Take Over RDi Settings</i>. If the file of
+ * the project does not contain all of them, e.g. the file of version 2.2.0, the
+ * page shows the missing ones with the values of RDi and stores them, when it
+ * is saved. An invalid value of RDi is replaced; the group names the setting
+ * and the value. The settings, that only RDi uses, are not shown.
  * </p>
  */
 public class IbmSettingsGroup implements IPropertyChangeListener {
@@ -80,21 +78,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     private boolean applyToRdi;
 
     private Group group;
-    private Text startColumnText;
-    private Text endColumnText;
-    private Text spacesToIndentText;
-    private Text selectIndentText;
-    private Button preserveRelativeIndentCheckbox;
-    private Button sqlFormattingCheckbox;
-    private Text sqlIndentText;
-    private Text sqlBreakOnCommaText;
-    private Text sqlBreakOnAndOrText;
-    private Button sqlBeyondColumn80Checkbox;
-    private Button sqlEnhancedFormatterCheckbox;
-    private Button sqlUppercasingCheckbox;
-    private Text sqlKeywordCasingText;
-    private Text sqlIdentifierCasingText;
-    private Text casingStyleText;
+    private final IbmSettingFields fields;
     private CLabel stateLabel;
 
     /**
@@ -103,15 +87,24 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     private boolean incomplete;
 
     /**
+     * The invalid values of RDi by the names of the IBM settings, that the page
+     * shows with a valid value instead
+     */
+    private final Map<String, String> replacedValues = new LinkedHashMap<>();
+
+    /**
      * Creates the group of the IBM settings.
      *
      * @param projectPage - <code>true</code> for the property page of a project
      * @param refreshPreview - formats the preview again, unless it is in edit
      *        mode
+     * @param errorHandler - receives the error message of an invalid value or
+     *        <code>null</code>, when all values are valid again
      */
-    public IbmSettingsGroup(boolean projectPage, Runnable refreshPreview) {
+    public IbmSettingsGroup(boolean projectPage, Runnable refreshPreview, Consumer<String> errorHandler) {
         this.projectPage = projectPage;
         this.refreshPreview = refreshPreview;
+        this.fields = new IbmSettingFields(projectPage, this::changeSettings, errorHandler);
     }
 
     /**
@@ -135,15 +128,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         settings.setLayout(settingsLayout);
         settings.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
 
-        createFormatterSubGroup(settings);
-
-        WidgetFactory.createLineSeparator(settings);
-
-        createSqlFormattingSubGroup(settings);
-
-        WidgetFactory.createLineSeparator(settings);
-
-        createKeyBehaviorSubGroup(settings);
+        fields.create(settings);
 
         createStateLabel(group);
 
@@ -160,97 +145,10 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         });
     }
 
-    private void createFormatterSubGroup(Composite parent) {
-
-        createHelpLink(parent, Messages.Label_IBM_Formatter_Settings_Help,
-            "com.ibm.etools.iseries.edit.preferences.formatter.ISeriesFormatterPreferencePageRPGILE");
-
-        // Start column
-        startColumnText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_Start_column,
-            Messages.Tooltip_IBM_Settings_Start_column);
-        startColumnText.setLayoutData(createTextGridData(60));
-
-        // End column
-        endColumnText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_End_column, Messages.Tooltip_IBM_Settings_End_column);
-        endColumnText.setLayoutData(createTextGridData(60));
-
-        // Indent length
-        spacesToIndentText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_Indent, Messages.Tooltip_IBM_Settings_Indent);
-        spacesToIndentText.setLayoutData(createTextGridData(60));
-
-        // Extra indent of WHEN/OTHER
-        selectIndentText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_Select_indent,
-            Messages.Tooltip_IBM_Settings_Select_indent);
-        selectIndentText.setLayoutData(createTextGridData(60));
-
-        // Preserve relative indentation of continued lines
-        preserveRelativeIndentCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_Preserve_relative_indent,
-            Messages.Tooltip_IBM_Settings_Preserve_relative_indent);
-    }
-
-    private void createSqlFormattingSubGroup(Composite parent) {
-
-        createHelpLink(parent, Messages.Label_IBM_SQL_Formatting_Settings_Help,
-            "com.ibm.etools.iseries.edit.preferences.sql.ParserPreferencePageSQLRPGLEFormatting");
-
-        // Formatting
-        sqlFormattingCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Formatting,
-            Messages.Tooltip_IBM_Settings_SQL_Formatting);
-
-        // Indent
-        sqlIndentText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_SQL_Indent, Messages.Tooltip_IBM_Settings_SQL_Indent);
-        sqlIndentText.setLayoutData(createTextGridData(60));
-
-        // New line on comma
-        sqlBreakOnCommaText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_SQL_Break_on_comma,
-            Messages.Tooltip_IBM_Settings_SQL_Break_on_comma);
-        sqlBreakOnCommaText.setLayoutData(createTextGridData(120));
-
-        // New line on AND/OR
-        sqlBreakOnAndOrText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_SQL_Break_on_and_or,
-            Messages.Tooltip_IBM_Settings_SQL_Break_on_and_or);
-        sqlBreakOnAndOrText.setLayoutData(createTextGridData(120));
-
-        // Only used by RDi: a project does not have them.
-        if (!projectPage) {
-            // Text beyond column 80
-            sqlBeyondColumn80Checkbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Beyond_column_80,
-                Messages.Tooltip_IBM_Settings_SQL_Beyond_column_80);
-
-            // Enhanced SQL formatter
-            sqlEnhancedFormatterCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Enhanced_formatter,
-                Messages.Tooltip_IBM_Settings_SQL_Enhanced_formatter);
-        }
-
-        // Automatic uppercasing
-        sqlUppercasingCheckbox = WidgetFactory.createReadOnlyCheckbox(parent, Messages.Label_IBM_Settings_SQL_Uppercasing,
-            Messages.Tooltip_IBM_Settings_SQL_Uppercasing);
-
-        // Casing of the keywords and built-in functions
-        sqlKeywordCasingText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_SQL_Keyword_casing,
-            Messages.Tooltip_IBM_Settings_SQL_Keyword_casing);
-        sqlKeywordCasingText.setLayoutData(createTextGridData(120));
-
-        // Casing of the identifiers
-        sqlIdentifierCasingText = WidgetFactory.createReadOnlyText(parent, Messages.Label_IBM_Settings_SQL_Identifier_casing,
-            Messages.Tooltip_IBM_Settings_SQL_Identifier_casing);
-        sqlIdentifierCasingText.setLayoutData(createTextGridData(120));
-    }
-
-    private void createKeyBehaviorSubGroup(Composite parent) {
-
-        createHelpLink(parent, Messages.Label_IBM_Key_Behavior_Settings_Help,
-            "com.ibm.etools.iseries.edit.ui.preferences.ParserPreferencePageRPGILEKeyBehavior.RPGILE");
-
-        // Keyword casing style
-        casingStyleText = WidgetFactory.createReadOnlyText(parent, Messages.Label_Keyword_casing_style, Messages.Tooltip_Keyword_casing_style);
-        casingStyleText.setLayoutData(createTextGridData(120));
-    }
-
     /**
-     * Creates the label, that tells, that IBM settings are missing in the
-     * project or are written into the settings of RDi. It is hidden, while it
-     * has no text.
+     * Creates the label, that tells, that invalid values of RDi were replaced,
+     * that IBM settings are missing in the project or that they are written
+     * into the settings of RDi. It is hidden, while it has no text.
      * <p>
      * The label has one line with the symbol of an information or of a warning
      * and takes the width of the group, but does not make the group wider. A
@@ -329,33 +227,6 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     /**
-     * Creates the hint with the link to the given IBM preference page, that
-     * spans both columns.
-     */
-    private void createHelpLink(Composite parent, String text, String preferencePageId) {
-
-        Link link = new Link(parent, SWT.NONE);
-        link.setText(text);
-        GridData helpData = new GridData();
-        helpData.horizontalSpan = 2;
-        link.setLayoutData(helpData);
-        link.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                PreferencesUtil.createPreferenceDialogOn(link.getShell(), preferencePageId, null, null).open();
-            }
-        });
-    }
-
-    private GridData createTextGridData(int widthHint) {
-
-        GridData gridData = new GridData();
-        gridData.widthHint = widthHint;
-
-        return gridData;
-    }
-
-    /**
      * Shows the IBM settings of the given preferences. Settings, that are
      * missing in a project or are invalid, have the values of RDi, until the
      * page is saved.
@@ -365,11 +236,14 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     public void load(Preferences preferences) {
 
         if (projectPage) {
+            Map<String, String> projectSettings = preferences.getValidIbmSettingValues();
             values = getRdiSettingsOfProject();
-            values.putAll(preferences.getValidIbmSettingValues());
+            values.putAll(projectSettings);
+            replacedValues.keySet().removeAll(projectSettings.keySet());
             incomplete = preferences.getInvalidIbmSetting() != null;
         } else {
             values = null;
+            replacedValues.clear();
         }
         applyToRdi = false;
 
@@ -384,6 +258,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     public void showRdiSettings() {
 
         values = null;
+        replacedValues.clear();
         incomplete = false;
         applyToRdi = false;
 
@@ -404,10 +279,18 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     /**
-     * Returns the values of RDi of the IBM settings, that a project has.
+     * Returns the values of RDi of the IBM settings, that a project has. They
+     * are valid, like the values, that the fields show. The invalid values are
+     * kept, so that the page can tell, that they were replaced.
      */
-    private static Map<String, String> getRdiSettingsOfProject() {
-        return ofProject(Preferences.getInstance().getIbmSettingValues());
+    private Map<String, String> getRdiSettingsOfProject() {
+
+        Map<String, String> settings = ofProject(Preferences.getInstance().getIbmSettingValues());
+
+        replacedValues.clear();
+        replacedValues.putAll(Preferences.getInvalidIbmSettingValues(settings));
+
+        return Preferences.toValidIbmSettingValues(settings);
     }
 
     /**
@@ -490,6 +373,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
 
         if (projectPage) {
             values = ofProject(merged);
+            replacedValues.keySet().removeAll(imported.keySet());
             incomplete = incomplete && !imported.keySet().containsAll(values.keySet());
         } else {
             values = merged;
@@ -520,42 +404,49 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
             return;
         }
 
-        Preferences shown = getShownPreferences();
-
-        startColumnText.setText(shown.getStartColumnAsText());
-        endColumnText.setText(shown.getEndColumnAsText());
-        spacesToIndentText.setText(Integer.toString(shown.getIndent()));
-        selectIndentText.setText(Integer.toString(shown.getSelectIndent()));
-        preserveRelativeIndentCheckbox.setSelection(shown.isPreserveRelativeIndentOfContinuedLines());
-        sqlFormattingCheckbox.setSelection(shown.isFormatEmbeddedSql());
-        sqlIndentText.setText(Integer.toString(shown.getSqlIndent()));
-        sqlBreakOnCommaText.setText(shown.getSqlBreakOnComma().getDisplayName());
-        sqlBreakOnAndOrText.setText(shown.getSqlBreakOnAndOr().getDisplayName());
-        if (!projectPage) {
-            sqlBeyondColumn80Checkbox.setSelection(shown.isSqlBeyondColumn80());
-            sqlEnhancedFormatterCheckbox.setSelection(shown.isUseEnhancedSqlFormatter());
-        }
-        sqlUppercasingCheckbox.setSelection(shown.isSqlUppercasing());
-        sqlKeywordCasingText.setText(shown.getSqlKeywordCasingStyle().getDisplayName());
-        sqlIdentifierCasingText.setText(shown.getSqlIdentifierCasingStyle().getDisplayName());
-        casingStyleText.setText(shown.getKeywordCasingStyle().getDisplayName());
+        fields.show(getShownPreferences(), values != null);
 
         showState();
     }
 
     /**
-     * Shows, whether IBM settings are missing in the project or are written
-     * into the settings of RDi.
+     * Takes over the changes of the user on the property page of a project.
+     */
+    private void changeSettings(Map<String, String> changes) {
+
+        values.putAll(changes);
+
+        fields.showSqlCasing(getShownPreferences());
+        refreshPreview.run();
+    }
+
+    /**
+     * Shows, whether invalid values of RDi were replaced, IBM settings are
+     * missing in the project or are written into the settings of RDi.
      */
     private void showState() {
 
-        if (incomplete) {
+        if (!replacedValues.isEmpty()) {
+            showState(Messages.bind(Messages.Label_Invalid_IBM_settings_of_RDi_replaced_A, getReplacedSettings()), Dialog.DLG_IMG_MESSAGE_WARNING);
+        } else if (incomplete) {
             showState(Messages.Label_IBM_settings_of_project_incomplete, Dialog.DLG_IMG_MESSAGE_WARNING);
         } else if (applyToRdi) {
             showState(Messages.Label_IBM_settings_are_applied_to_RDi, Dialog.DLG_IMG_MESSAGE_INFO);
         } else {
             showState("", Dialog.DLG_IMG_MESSAGE_INFO);
         }
+    }
+
+    /**
+     * Returns the labels of the IBM settings, whose invalid values of RDi were
+     * replaced, with these values, separated by commas.
+     */
+    private String getReplacedSettings() {
+
+        List<String> settings = new ArrayList<>();
+        replacedValues.forEach((name, value) -> settings.add(getListLabel(name) + " '" + value + "'"));
+
+        return String.join(", ", settings);
     }
 
     /**
@@ -570,19 +461,19 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
 
         List<String> labels = new ArrayList<>();
         for (String name : preferences.getIbmSettingDifferences(Preferences.getInstance())) {
-            labels.add(getDifferenceLabel(name));
+            labels.add(getListLabel(name));
         }
 
         return String.join(", ", labels);
     }
 
     /**
-     * Returns the label of an IBM setting for the list of the differences:
-     * without the colon, and the label of an SQL setting starts with "SQL",
-     * e.g. "SQL Indent" unlike "Number of spaces to indent by", unless it names
-     * SQL itself.
+     * Returns the label of an IBM setting for a list of settings: without the
+     * colon, and the label of an SQL setting starts with "SQL", e.g. "SQL
+     * Indent" unlike "Number of spaces to indent by", unless it names SQL
+     * itself.
      */
-    private static String getDifferenceLabel(String name) {
+    private static String getListLabel(String name) {
 
         switch (name) {
         case Preferences.IBM_START_COLUMN:
@@ -608,6 +499,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
         case Preferences.IBM_SQL_ENHANCED_FORMATTER:
             return withoutColon(Messages.Label_IBM_Settings_SQL_Enhanced_formatter);
         case Preferences.IBM_SQL_UPPERCASING:
+        case Preferences.IBM_SQL_CASING_STYLE:
             return ofSql(Messages.Label_IBM_Settings_SQL_Uppercasing);
         case Preferences.IBM_SQL_KEYWORD_CASING:
             return ofSql(Messages.Label_IBM_Settings_SQL_Keyword_casing);
@@ -629,12 +521,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     }
 
     private boolean isDisposed() {
-
-        if (startColumnText == null || startColumnText.isDisposed()) {
-            return true;
-        }
-
-        return false;
+        return group == null || group.isDisposed();
     }
 
     /**
@@ -645,7 +532,7 @@ public class IbmSettingsGroup implements IPropertyChangeListener {
     @Override
     public void propertyChange(PropertyChangeEvent event) {
 
-        if (Preferences.getIbmSettingNames().contains(event.getProperty())) {
+        if (values == null && Preferences.getIbmSettingNames().contains(event.getProperty())) {
             refresh();
         }
     }
