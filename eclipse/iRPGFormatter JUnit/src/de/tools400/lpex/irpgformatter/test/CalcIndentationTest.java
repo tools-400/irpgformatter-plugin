@@ -283,6 +283,79 @@ public class CalcIndentationTest extends AbstractTestCase {
         // @formatter:on
     }
 
+    /**
+     * A name may start like an operation code and go on with $, # or @, which
+     * appear as different symbols on some code pages (ILE RPG Reference 7.3,
+     * page 73), e.g. @ as § in CCSID 273.
+     */
+    @Test
+    public void format_subfieldsNamedLikeOperationCodes_areNoBlocks() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = format(
+            "DCL-DS ds QUALIFIED;",
+            "if# char(1);",
+            "for$   int(10);",
+            "select@ char(1);",
+            "other§ char(1);",
+            "endif# char(1);",
+            "z   char(1);",
+            "END-DS;",
+            "a = 1;"
+        );
+        // @formatter:on
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "dcl-ds ds qualified;",
+            "  if#     char(1);",
+            "  for$    int(10);",
+            "  select@ char(1);",
+            "  other§  char(1);",
+            "  endif#  char(1);",
+            "  z       char(1);",
+            "end-ds;",
+            "a = 1;"
+        }, result);
+        // @formatter:on
+        assertEquals(0, formatter.getWarningCount());
+    }
+
+    @Test
+    public void format_variablesNamedLikeOperationCodes_areNoBlocks() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = format(
+            "DCL-PROC p;",
+            "if# = 1;",
+            "for$ = 1;",
+            "if a = 1;",
+            "else@ = 2;",
+            "endif# = 3;",
+            "select§(1) = 4;",
+            "endif;",
+            "return;",
+            "END-PROC;"
+        );
+        // @formatter:on
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "dcl-proc p;",
+            "  if# = 1;",
+            "  for$ = 1;",
+            "  if a = 1;",
+            "    else@ = 2;",
+            "    endif# = 3;",
+            "    select§(1) = 4;",
+            "  endif;",
+            "  return;",
+            "end-proc;"
+        }, result);
+        // @formatter:on
+        assertEquals(0, formatter.getWarningCount());
+    }
+
     // ----------------------------------------------------------------------
     // Continued lines
     // ----------------------------------------------------------------------

@@ -10,6 +10,8 @@ package de.tools400.lpex.irpgformatter.parser;
 
 import java.util.regex.Pattern;
 
+import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
+
 /**
  * Enumeration of RPGLE statement types that the formatter handles.
  * <p>
@@ -62,22 +64,22 @@ public enum StatementType {
     END_ENUM ("^\\s*end-enum\\b"),
 
     /** End of an if group (endif) */
-    ENDIF ("^\\s*endif\\b", null, false),
+    ENDIF ("^\\s*endif", null, false),
 
     /** End of a do group (enddo) */
-    ENDDO ("^\\s*enddo\\b", null, false),
+    ENDDO ("^\\s*enddo", null, false),
 
     /** End of a for group (endfor) */
-    ENDFOR ("^\\s*endfor\\b", null, false),
+    ENDFOR ("^\\s*endfor", null, false),
 
     /** End of a select group (endsl) */
-    ENDSL ("^\\s*endsl\\b", null, false),
+    ENDSL ("^\\s*endsl", null, false),
 
     /** End of a monitor group (endmon) */
-    ENDMON ("^\\s*endmon\\b", null, false),
+    ENDMON ("^\\s*endmon", null, false),
 
     /** End of a subroutine (endsr) */
-    ENDSR ("^\\s*endsr\\b", null, false),
+    ENDSR ("^\\s*endsr", null, false),
 
     /* Start block statements */
 
@@ -97,60 +99,60 @@ public enum StatementType {
     DCL_ENUM ("^\\s*dcl-enum\\b", true, END_ENUM),
 
     /** Start of an if group (if) */
-    IF ("^\\s*if\\b", ENDIF, false),
+    IF ("^\\s*if", ENDIF, false),
 
     /** Start of a do-while group (dow) */
-    DOW ("^\\s*dow\\b", ENDDO, false),
+    DOW ("^\\s*dow", ENDDO, false),
 
     /** Start of a do-until group (dou) */
-    DOU ("^\\s*dou\\b", ENDDO, false),
+    DOU ("^\\s*dou", ENDDO, false),
 
     /** Start of a for-each group (for-each), must be declared before FOR */
-    FOR_EACH ("^\\s*for-each\\b", ENDFOR, false),
+    FOR_EACH ("^\\s*for-each", ENDFOR, false),
 
     /** Start of a for group (for) */
-    FOR ("^\\s*for\\b", ENDFOR, false),
+    FOR ("^\\s*for", ENDFOR, false),
 
     /** Start of a select group (select) */
-    SELECT ("^\\s*select\\b", ENDSL, false),
+    SELECT ("^\\s*select", ENDSL, false),
 
     /** Start of a monitor group (monitor) */
-    MONITOR ("^\\s*monitor\\b", ENDMON, false),
+    MONITOR ("^\\s*monitor", ENDMON, false),
 
     /** Start of a subroutine (begsr) */
-    BEGSR ("^\\s*begsr\\b", ENDSR, false),
+    BEGSR ("^\\s*begsr", ENDSR, false),
 
     /* Branch statements, placed on the level of the start of their block */
 
     /** Further condition of an if group (elseif) */
-    ELSEIF ("^\\s*elseif\\b", null, true),
+    ELSEIF ("^\\s*elseif", null, true),
 
     /** Last branch of an if group (else) */
-    ELSE ("^\\s*else\\b", null, true),
+    ELSE ("^\\s*else", null, true),
 
     /** Branch of a select group (when-is), must be declared before WHEN */
-    WHEN_IS ("^\\s*when-is\\b", null, true),
+    WHEN_IS ("^\\s*when-is", null, true),
 
     /** Branch of a select group (when-in), must be declared before WHEN */
-    WHEN_IN ("^\\s*when-in\\b", null, true),
+    WHEN_IN ("^\\s*when-in", null, true),
 
     /** Branch of a select group (when) */
-    WHEN ("^\\s*when\\b", null, true),
+    WHEN ("^\\s*when", null, true),
 
     /** Last branch of a select group (other) */
-    SELECT_OTHER ("^\\s*other\\b", null, true),
+    SELECT_OTHER ("^\\s*other", null, true),
 
     /** Error handler of a monitor group (on-error) */
-    ON_ERROR ("^\\s*on-error\\b", null, true),
+    ON_ERROR ("^\\s*on-error", null, true),
 
     /** Exception handler of a monitor group (on-excp) */
-    ON_EXCP ("^\\s*on-excp\\b", null, true),
+    ON_EXCP ("^\\s*on-excp", null, true),
 
     /** Exit section of a procedure (on-exit) */
-    ON_EXIT ("^\\s*on-exit\\b", null, true),
+    ON_EXIT ("^\\s*on-exit", null, true),
 
     /** Embedded SQL statement (exec sql) */
-    EXEC_SQL ("^\\s*exec\\s+sql\\b", null, false),
+    EXEC_SQL ("^\\s*exec\\s+sql", null, false),
 
     /** Subfield declaration (dcl-subf) */
     DCL_SUBF (null),
@@ -160,6 +162,15 @@ public enum StatementType {
 
     /** Other statement types (not formatted) */
     OTHER (null);
+
+    /**
+     * End of an operation code: no character of a name follows. A name may
+     * start like an operation code, such as <code>if#</code>. It consists of
+     * letters, digits, the underscore and
+     * {@link RpgleSourceConstants#NAME_SYMBOLS}, which a word boundary
+     * (<code>\b</code>) does not know.
+     */
+    private static final String END_OF_OPERATION_CODE = "(?![\\p{L}\\p{Nd}_" + RpgleSourceConstants.NAME_SYMBOLS + "])";
 
     private Pattern pattern;
     private boolean hasSubFields;
@@ -178,14 +189,14 @@ public enum StatementType {
     /**
      * Creates a calculation statement type.
      *
-     * @param pattern - pattern of the operation code
+     * @param pattern - pattern of the operation code without its end
      * @param endOfBlockType - type of the statement that ends the block, or
      *        <code>null</code>, if the statement does not start a block
      * @param isBranchOfBlock - <code>true</code> for a branch of a block, such
      *        as <code>ELSE</code>
      */
     private StatementType(String pattern, StatementType endOfBlockType, boolean isBranchOfBlock) {
-        this(pattern, false, endOfBlockType, isBranchOfBlock, true);
+        this(pattern + END_OF_OPERATION_CODE, false, endOfBlockType, isBranchOfBlock, true);
     }
 
     private StatementType(String pattern, boolean hasSubFields, StatementType endOfBlockType, boolean isBranchOfBlock, boolean isCalculation) {

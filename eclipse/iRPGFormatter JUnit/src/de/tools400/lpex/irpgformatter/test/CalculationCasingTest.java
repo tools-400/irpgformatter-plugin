@@ -100,6 +100,22 @@ public class CalculationCasingTest extends AbstractTestCase {
         assertEquals("CHAIN(e) key file;", format("chain(e) key file;")[0]);
     }
 
+    /**
+     * A name may start like an operation code and go on with $, # or @, which
+     * appear as different symbols on some code pages, e.g. @ as § in CCSID 273.
+     */
+    @Test
+    public void nameStartsLikeOperationCode_staysUnchanged() throws RpgleFormatterException {
+
+        setStyle(KeywordCasingStyle.UPPERCASE);
+
+        for (char ch : "$#@§£¥ÄÅÆÐÑÖØàİŞ_1".toCharArray()) {
+            assertEquals("read" + ch + " = 1;", format("read" + ch + " = 1;")[0]);
+            assertEquals("if" + ch + " = 1;", format("if" + ch + " = 1;")[0]);
+            assertEquals("if" + ch + "(1) = 1;", format("if" + ch + "(1) = 1;")[0]);
+        }
+    }
+
     @Test
     public void onlyTheFirstWordIsAnOperationCode() throws RpgleFormatterException {
 
@@ -256,6 +272,21 @@ public class CalculationCasingTest extends AbstractTestCase {
 
         assertEquals("total = price*VALUE + (a)*STATUS;", format("total = price*VALUE + (a)*STATUS;")[0]);
         assertEquals("x = a**VALUE * *zeros;", format("x = a**VALUE * *ZEROS;")[0]);
+    }
+
+    /**
+     * The name in front of the asterisk may end with $, # or @, which appear as
+     * different symbols on some code pages, e.g. @ as § in CCSID 273.
+     */
+    @Test
+    public void multiplicationBehindNationalCharacter_staysUnchanged() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        for (char ch : "$#@§£¥ÄÅÆÐÑÖØàİŞ".toCharArray()) {
+            String statement = "total = price" + ch + "*VALUE;";
+            assertEquals(statement, format(statement)[0]);
+        }
     }
 
     @Test

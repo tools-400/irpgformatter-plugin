@@ -12,6 +12,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Locale;
+
 import org.junit.Test;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
@@ -22,6 +24,13 @@ import de.tools400.lpex.irpgformatter.parser.StatementType;
  * Unit tests for {@link StatementIdentifier} and {@link StatementType}.
  */
 public class StatementTypeTest extends AbstractTestCase {
+
+    /** Operation codes without a hyphen, that have a statement type */
+    private static final String[] OPERATION_CODES = { "if", "elseif", "else", "endif", "dow", "dou", "enddo", "for", "endfor", "select", "when",
+        "other", "endsl", "monitor", "endmon", "begsr", "endsr" };
+
+    /** Operation codes, that cannot be the start of a name */
+    private static final String[] OTHER_OPERATION_CODES = { "for-each", "when-is", "when-in", "on-error", "on-excp", "on-exit", "exec sql" };
 
     @Test
     public void ctl_opt() throws RpgleFormatterException {
@@ -296,5 +305,44 @@ public class StatementTypeTest extends AbstractTestCase {
         assertEquals(StatementType.ON_ERROR, StatementIdentifier.identifyStatementType("on-error 1211;"));
         assertEquals(StatementType.ON_EXCP, StatementIdentifier.identifyStatementType("on-excp 'CPF0001';"));
         assertEquals(StatementType.ON_EXIT, StatementIdentifier.identifyStatementType("on-exit;"));
+    }
+
+    /**
+     * A name may start like an operation code and go on with $, # or @, which
+     * appear as different symbols on some code pages (ILE RPG Reference 7.3,
+     * page 73), e.g. @ as § in CCSID 273.
+     */
+    @Test
+    public void calculation_nameStartsLikeOperationCode_isOther() throws RpgleFormatterException {
+        for (String operationCode : OPERATION_CODES) {
+            for (char ch : "$#@§£¥ÄÅÆÐÑÖØàİŞx_1".toCharArray()) {
+                assertIsOther(operationCode + ch + " = 1;");
+                assertIsOther("  " + operationCode.toUpperCase(Locale.ROOT) + ch + " char(1);");
+                assertIsOther(operationCode + ch + "(1) = 1;");
+                assertIsOther(operationCode + ch + "name = 1;");
+            }
+        }
+    }
+
+    @Test
+    public void calculation_operationCodeEndsInFrontOfOtherCharacters() throws RpgleFormatterException {
+        assertEndsInFrontOfOtherCharacters(OPERATION_CODES);
+        assertEndsInFrontOfOtherCharacters(OTHER_OPERATION_CODES);
+    }
+
+    private void assertEndsInFrontOfOtherCharacters(String[] operationCodes) {
+        for (String operationCode : operationCodes) {
+            StatementType type = StatementIdentifier.identifyStatementType(operationCode + ";");
+            assertTrue(operationCode, type.isCalculation());
+            for (String next : new String[] { "", " x;", "\tx;", "(h) x;", "(x);", "%eof();", "*in01;", "'a' = x;", "//" }) {
+                assertEquals(operationCode + next, type, StatementIdentifier.identifyStatementType(operationCode + next));
+                String line = "  " + operationCode.toUpperCase(Locale.ROOT) + next;
+                assertEquals(line, type, StatementIdentifier.identifyStatementType(line));
+            }
+        }
+    }
+
+    private void assertIsOther(String line) {
+        assertEquals(line, StatementType.OTHER, StatementIdentifier.identifyStatementType(line));
     }
 }

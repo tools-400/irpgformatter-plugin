@@ -66,7 +66,7 @@ public class CalculationCasingRule implements RpgleSourceConstants {
     private static final Pattern SPECIAL_WORD_PATTERN = Pattern.compile("\\*[A-Za-z][A-Za-z0-9]*");
 
     /** Name, qualified name or number */
-    private static final Pattern OPERAND_PATTERN = Pattern.compile("[A-Za-z0-9_#@$.]+");
+    private static final Pattern OPERAND_PATTERN = Pattern.compile("[\\p{L}\\p{Nd}_." + NAME_SYMBOLS + "]+");
 
     private static final Pattern LITERAL_PATTERN = Pattern.compile("'(?:[^']|'')*'");
 

@@ -32,4 +32,12 @@ public interface RpgleSourceConstants {
 
     static final String SEMICOLON = ";";
 
+    /**
+     * The characters $, # and @, which a name may contain (ILE RPG Reference
+     * 7.3, page 73), and the symbols, as which they appear on other code pages,
+     * except for letters: the compiler knows the bytes x'5B', x'7B' and x'7C'.
+     * E.g. @ is § in CCSID 273 and # is £ in CCSID 280.
+     */
+    static final String NAME_SYMBOLS = "$#@§£¥";
+
 }

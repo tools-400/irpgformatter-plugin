@@ -167,6 +167,21 @@ public class ConditionParenthesesTest extends AbstractTestCase {
         assertEquals(1, formatter.getErrorCount());
     }
 
+    /**
+     * A name may start like an operation code and go on with $, # or @, which
+     * appear as different symbols on some code pages, e.g. @ as § in CCSID 273.
+     */
+    @Test
+    public void with_nameStartsLikeOperationCode_isNoCondition() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITH_PARENTHESES);
+
+        assertArrayEquals(new String[] { "if# = 1;" }, format("if# = 1;"));
+        assertArrayEquals(new String[] { "when$ = 1;" }, format("when$ = 1;"));
+        assertArrayEquals(new String[] { "dow@(1) = 1;" }, format("dow@(1) = 1;"));
+        assertArrayEquals(new String[] { "elseif§ = 1;" }, format("elseif§ = 1;"));
+    }
+
     // ----------------------------------------------------------------------
     // Without parentheses
     // ----------------------------------------------------------------------
