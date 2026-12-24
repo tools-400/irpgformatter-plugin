@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.formatter;
 import java.util.LinkedList;
 import java.util.List;
 
+import de.tools400.lpex.irpgformatter.parser.DirectiveType;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.FormattingRules;
@@ -692,9 +693,13 @@ public class FormatterUtils implements RpgleSourceConstants {
      * Returns the length of the next part of a character literal. A "+" at the
      * end of the part continues the literal with the first non-blank character
      * of the next line (ILE RPG Reference 7.3, page 311) and a quote in front
-     * of the "+" ends the literal (page 306). Therefore the rest of the literal
-     * never starts with a blank and an escaped quote is never split. The part
-     * ends in front of a word, if one starts within the maximum length.
+     * of the "+" ends the literal (page 306). The compiler skips tabs in front
+     * of that character, too (tested on IBM i 7.5, see DEVELOPMENT.md).
+     * Therefore the rest of the literal never starts with a blank or a tab and
+     * an escaped quote is never split. The rest does not start like a comment
+     * or a conditional directive either, because the compiler would take the
+     * line for one. The part ends in front of a word, if one starts within the
+     * maximum length.
      *
      * @return the length of the part or 0, if no part fits
      */
@@ -705,19 +710,35 @@ public class FormatterUtils implements RpgleSourceConstants {
         }
 
         for (int i = maxLength; i > 0; i--) {
-            if (literal.charAt(i - 1) == ' ' && literal.charAt(i) != ' ') {
+            if (literal.charAt(i - 1) == ' ' && canStartLine(literal, i)) {
                 return i;
             }
         }
 
         for (int i = maxLength; i > 0; i--) {
             boolean isEscapedQuote = literal.charAt(i - 1) == '\'' && literal.charAt(i) == '\'';
-            if (literal.charAt(i) != ' ' && !isEscapedQuote) {
+            if (canStartLine(literal, i) && !isEscapedQuote) {
                 return i;
             }
         }
 
         return 0;
+    }
+
+    /**
+     * Returns <code>true</code>, if the rest of the literal, that starts at the
+     * given index, can start a continuation line, so that the compiler reads
+     * the whole rest as a part of the literal.
+     */
+    private static boolean canStartLine(String literal, int index) {
+
+        char character = literal.charAt(index);
+        if (character == ' ' || character == '\t') {
+            return false;
+        }
+
+        String rest = literal.substring(index);
+        return !rest.startsWith(COMMENT) && !DirectiveType.of(rest).isConditional();
     }
 
     /**

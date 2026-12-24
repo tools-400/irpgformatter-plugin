@@ -39,6 +39,9 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  */
 public class Tokenizer implements RpgleSourceConstants {
 
+    private static final char TAB = '\t';
+    private static final char BLANK = ' ';
+
     private final FormatterConfig config;
 
     public Tokenizer(FormatterConfig config) {
@@ -59,6 +62,9 @@ public class Tokenizer implements RpgleSourceConstants {
      * misclassified as <code>KEYWORD</code>. Passing the statement type lets
      * the tokenizer force a <code>NAME</code> classification at those
      * positions.
+     * <p>
+     * A tab outside of literals and comments separates tokens like a blank.
+     * </p>
      *
      * @param value the source text of the statement
      * @param context the statement type the line was identified as; pass
@@ -69,7 +75,7 @@ public class Tokenizer implements RpgleSourceConstants {
 
         List<IToken> tokens = new LinkedList<>();
 
-        String remaining = value.trim();
+        String remaining = replaceTabs(value).trim();
 
         TokenType tokenType = classifyToken(remaining, context, tokens);
         IToken token = null;
@@ -123,6 +129,31 @@ public class Tokenizer implements RpgleSourceConstants {
         }
 
         return tokens.toArray(new IToken[0]);
+    }
+
+    /**
+     * Replaces each tab outside of literals and comments with one blank,
+     * because the compiler accepts it as a separator, too. The text keeps its
+     * length, so that the offsets of the tokens are right.
+     */
+    private static String replaceTabs(String value) {
+
+        if (value.indexOf(TAB) < 0) {
+            return value;
+        }
+
+        StringBuilder buffer = new StringBuilder(value);
+        for (int i = 0; i < value.length(); i++) {
+            if (value.startsWith(SINGLE_QUOTE, i)) {
+                i = findEndOfLiteral(value, i) - 1;
+            } else if (value.startsWith(COMMENT, i)) {
+                break;
+            } else if (value.charAt(i) == TAB) {
+                buffer.setCharAt(i, BLANK);
+            }
+        }
+
+        return buffer.toString();
     }
 
     private IToken parseControl(String line, int offset) {
@@ -551,10 +582,9 @@ public class Tokenizer implements RpgleSourceConstants {
 
         // The first character of the name must be alphabetic. This includes the
         // characters $, #, and @, which appear as different symbols on some
-        // code pages (ILE RPG Reference 7.3, page 73): the symbols of the bytes
-        // x'5B', x'7B' and x'7C' of the EBCDIC code pages, e.g. @ is § in CCSID
-        // 273 and # is Æ in CCSID 277.
-        final String firstChars = "$#@§£¥ÄÅÆÐÑÖØàİŞa-z";
+        // code pages, see NAME_SYMBOLS, or as letters, e.g. # is Æ in CCSID
+        // 277.
+        final String firstChars = NAME_SYMBOLS + "ÄÅÆÐÑÖØàİŞa-z";
 
         // The remaining characters must be alphabetic or numeric. This includes
         // the underscore (_).

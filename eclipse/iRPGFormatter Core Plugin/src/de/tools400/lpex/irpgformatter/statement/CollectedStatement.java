@@ -165,6 +165,8 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         if (isSingleLineStatement(line)) {
             appendLineSegment(line);
             setStatementComplete();
+        } else if (isSkippedInLiteral(line)) {
+            collectComment(line, 0);
         } else if (!insideLiteral && !insideSqlBlockComment && isConditionalDirective(line)) {
             // /IF, /ELSEIF, /ELSE and /ENDIF may appear within a free-form
             // declaration. The directive must keep its line, therefore it is
@@ -292,15 +294,18 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
      */
     private boolean isConditionalDirective(String line) {
 
-        switch (DirectiveType.of(line)) {
-        case IF:
-        case ELSEIF:
-        case ELSE:
-        case ENDIF:
-            return true;
-        default:
-            return false;
-        }
+        return DirectiveType.of(line).isConditional();
+    }
+
+    /**
+     * Returns <code>true</code> for a comment line or a blank line between the
+     * parts of a literal, that is continued. The compiler skips it, whatever
+     * the comment contains, also behind a hyphen. In an embedded SQL statement
+     * a line, that starts with two slashes, continues the literal instead (both
+     * tested on IBM i 7.5, see DEVELOPMENT.md).
+     */
+    private boolean isSkippedInLiteral(String line) {
+        return insideLiteral && !isEmbeddedSql(line) && (isLineComment(line) || isBlankLine(line));
     }
 
     private boolean isCompileTimeArray(String line) {

@@ -209,6 +209,113 @@ public class ContinuationHandlerTest extends AbstractTestCase {
         assertEquals(0, statements[3].getIndentLevel());
     }
 
+    // --- nesting tests ---
+
+    /**
+     * LIKEDS and LIKEREC define the return value of a prototype or a procedure
+     * interface. Only a DCL-DS is closed by them (ILE RPG Reference 7.3, page
+     * 391).
+     */
+    @Test
+    public void nesting_returnValueLikeDs() throws RpgleFormatterException {
+        // @formatter:off
+        String[] lines = {
+            "dcl-proc myProc;",
+            "  dcl-pi *n likeds(a);",
+            "    p char(1);",
+            "  end-pi;",
+            "  dcl-pr q likerec(b);",
+            "    p char(1);",
+            "  end-pr;",
+            "  dcl-s x char(1);",
+            "end-proc;"
+        };
+        // @formatter:on
+        assertIndentLevels(new int[] { 0, 1, 2, 1, 1, 2, 1, 1, 0 }, lines);
+    }
+
+    @Test
+    public void nesting_returnValueLikeDsAndEndInSameStatement() throws RpgleFormatterException {
+        // @formatter:off
+        String[] lines = {
+            "dcl-proc myProc;",
+            "  dcl-pi *n likeds(a) end-pi;",
+            "  dcl-pr q likerec(b) end-pr;",
+            "  dcl-s x char(1);",
+            "end-proc;"
+        };
+        // @formatter:on
+        assertIndentLevels(new int[] { 0, 1, 1, 1, 0 }, lines);
+    }
+
+    /**
+     * A constant needs DCL-C, if its name is an operation code (ILE RPG
+     * Reference 7.6, page 264). It does not end the enumeration.
+     */
+    @Test
+    public void nesting_dclEnum() throws RpgleFormatterException {
+        // @formatter:off
+        String[] lines = {
+            "dcl-enum actions qualified;",
+            "  enter 'EN';",
+            "  dcl-c leave 'LV';",
+            "  cancel 'CN';",
+            "end-enum actions;",
+            "dcl-enum sizes;",
+            "  small 'S';",
+            "end-enum;",
+            "dcl-s x char(1);"
+        };
+        // @formatter:on
+        assertIndentLevels(new int[] { 0, 1, 1, 1, 0, 0, 1, 0, 0 }, lines);
+    }
+
+    /**
+     * An inner data structure does not end the outer one.
+     */
+    @Test
+    public void nesting_dataStructures() throws RpgleFormatterException {
+        // @formatter:off
+        String[] lines = {
+            "dcl-ds outer qualified;",
+            "  dcl-ds i likeds(a);",
+            "  b char(1);",
+            "  dcl-ds j len(5) end-ds;",
+            "  c char(1);",
+            "  dcl-ds k;",
+            "    d char(1);",
+            "  end-ds k;",
+            "  e char(1);",
+            "end-ds outer;",
+            "dcl-s x char(1);"
+        };
+        // @formatter:on
+        assertIndentLevels(new int[] { 0, 1, 1, 1, 1, 1, 2, 1, 1, 0, 0 }, lines);
+    }
+
+    /**
+     * Neither LIKEDS nor a name, that is spelled like an operation code, make a
+     * block of a subfield or a parameter.
+     */
+    @Test
+    public void nesting_subfieldsAndParametersAreNoBlocks() throws RpgleFormatterException {
+        // @formatter:off
+        String[] lines = {
+            "dcl-ds d qualified;",
+            "  b likeds(a);",
+            "  dcl-subf select char(1);",
+            "  c char(1);",
+            "end-ds;",
+            "dcl-pr p;",
+            "  b likeds(a);",
+            "  dcl-parm select char(1);",
+            "  c char(1);",
+            "end-pr;"
+        };
+        // @formatter:on
+        assertIndentLevels(new int[] { 0, 1, 1, 1, 0, 0, 1, 1, 1, 0 }, lines);
+    }
+
     // --- joinContinuedLines tests ---
 
     @Test
@@ -411,6 +518,22 @@ public class ContinuationHandlerTest extends AbstractTestCase {
         CollectedStatement collectedStatement = joinStatements(lines);
         String result = collectedStatement.getStatement();
         assertEquals("dcl-c LITERAL 'This literal contains a -   character.';", result);
+    }
+
+    /**
+     * In an embedded SQL statement a line, that starts with two slashes,
+     * continues the literal, whereas the RPG compiler takes it for a comment.
+     */
+    @Test
+    public void collectStatements_slashesInContinuedLiteral_arePartOfLiteralInSqlOnly() throws RpgleFormatterException {
+
+        CollectedStatement[] sql = ContinuationHandler.collectStatements(new String[] { "exec sql set :a = 'http:+", "  //host/path';", "x = 1;" });
+        assertEquals(2, sql.length);
+        assertEquals("exec sql set :a = 'http://host/path';", sql[0].getStatement());
+
+        CollectedStatement[] rpg = ContinuationHandler.collectStatements(new String[] { "a = 'http:+", "  //host/path;", "  end';", "x = 1;" });
+        assertEquals(2, rpg.length);
+        assertEquals("a = 'http:end';", rpg[0].getStatement());
     }
 
     // --- Complex scenario tests ---
@@ -679,6 +802,20 @@ public class ContinuationHandlerTest extends AbstractTestCase {
         // @formatter:on
         CollectedStatement[] statements = ContinuationHandler.collectStatements(lines, 1);
         assertEquals(6, statements.length);
+    }
+
+    /**
+     * Checks the indent levels of statements, that have one line each.
+     */
+    private void assertIndentLevels(int[] expected, String[] lines) throws RpgleFormatterException {
+
+        CollectedStatement[] statements = ContinuationHandler.collectStatements(lines, 1);
+
+        int[] indentLevels = new int[statements.length];
+        for (int i = 0; i < statements.length; i++) {
+            indentLevels[i] = statements[i].getIndentLevel();
+        }
+        assertArrayEquals(expected, indentLevels);
     }
 
     private BlockStructureException collectStatementsWithError(String[] lines) throws RpgleFormatterException {

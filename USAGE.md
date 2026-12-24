@@ -338,6 +338,8 @@ built-in functions and special words of the calculations are formatted in the sa
 ### Indentation
 
 - Indentation uses blanks, never tabs. The number of blanks is the IBM setting **Indentation**.
+- A tab between the words of a declaration counts as a blank and is not in the formatted declaration. Tabs within literals
+  and comments are kept, and so are the tabs between the words of a calculation, like the blanks there.
 - Subfields and parameters within blocks (`dcl-ds`, `dcl-pr`, `dcl-pi`, `dcl-enum`) are indented one level deeper than their
   block.
 - Calculations are indented by the nesting of their blocks, see [Calculations](#calculations).
@@ -466,8 +468,10 @@ When a single name or literal does not fit on a line:
 
 - **Names** are broken with the ellipsis `...`. With **Break name on case change**, the break is placed at a camelCase boundary.
 - **Literals** are broken with `+` (leading blanks of the next line are skipped) or `-` (leading blanks are kept).
-  Character literals are broken so that no blank is lost: in front of a word, if one fits, and never in front of a blank
-  or between the two quotes of an escaped quote (`''`).
+  Character literals are broken so that nothing is lost: in front of a word, if one fits, and never in front of a blank or
+  a tab or between the two quotes of an escaped quote (`''`). They are not broken in front of `//`, `/if`, `/elseif`, `/else`
+  or `/endif` either, because the compiler takes a line, that starts like this, for a comment or a directive. A literal, that
+  cannot be broken anywhere else, e.g. a long line of slashes, is reported as an error and stays unchanged.
   Hexadecimal literals (`x'...'`) are broken behind a whole byte, UCS-2 literals (`u'...'`) behind a whole character.
   Graphic literals (`g'...'`) are not broken.
 

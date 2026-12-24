@@ -394,6 +394,24 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, stream file and source member, 2026-12-24: the RPG compiler accepts a
+  tab between the words of a statement, in front of a sub-field, parameter or calculation, in a literal and at the end of a
+  line. It rejects a tab in front of a `DCL-xx` or `END-xx`, that starts a statement. `Tokenizer.replaceTabs()` therefore
+  treats a tab outside of literals and comments like a blank.
+* IBM i 7.5, as above, 2026-12-24: behind a `+`, that continues a literal, the compiler skips a tab at the start of the next
+  line like a blank, although the ILE RPG Reference 7.3, page 311, speaks of the first non-blank character only. Behind a `-`
+  it keeps the tab, and a tab in front of the `+` belongs to the literal. `CollectedStatement` reads a literal the same way,
+  and `FormatterUtils.findBreakpointInLiteral()` never breaks a literal in front of a tab, which would change its value.
+* IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-24: the compiler skips comment lines and blank lines between the parts of
+  a continued literal, behind a `+` and a `-`, whatever the comment contains (`'`, `;` or a `+` at the end). So a line, that
+  starts with `//`, never continues a literal. In a definition it takes a line, that starts with `/if`, `/elseif`, `/else` or
+  `/endif`, for the directive even there, whereas `/copy`, `/include`, `/title`, `/eof` or a path such as `/ifs/x` continue
+  the literal. `CollectedStatement` skips such comment and blank lines, and `FormatterUtils` does not break a literal in
+  front of `//` or a conditional directive. Known difference: `CollectedStatement` takes a conditional directive within a
+  literal for text.
+* IBM i 7.5, `CRTSQLRPGI`, 2026-12-24: in an embedded SQL statement a line, that starts with `//`, continues a literal
+  (`'http:+` and `//host/path'` are `'http://host/path'`). Comment lines and blank lines between the parts of a literal are
+  errors there (SQL0010). Therefore `CollectedStatement` does not skip them in embedded SQL.
 * RDi 9.6, 2026-12-23: the IBM formatter wraps embedded SQL in the whole source and in selected lines, so that the number of
   lines changes. It leaves a source unchanged, that it cannot parse, e.g. with a declaration behind a calculation.
 * 2026-12-23, bytecode of RDi 9.6, 9.8 and 9.9: the preference pages allow the start column 1 to 80, the indentation and

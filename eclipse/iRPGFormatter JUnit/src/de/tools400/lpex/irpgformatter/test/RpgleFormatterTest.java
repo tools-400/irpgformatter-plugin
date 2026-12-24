@@ -16,6 +16,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -1862,6 +1863,252 @@ public class RpgleFormatterTest extends AbstractTestCase {
             assertArrayEquals(new String[] { "Error on line #3: DCL-DS myDs is not closed before END-PROC of line #5." }, e.getErrorMessages());
             assertEquals(3, e.getFirstLineNumber());
         }
+    }
+
+    // --- format - tabs ---
+
+    /**
+     * The compiler accepts a tab between the words of a statement, in front of
+     * a sub-field or parameter and at the end of a line (compiled on IBM i 7.5,
+     * 2026-12-24). The formatted declarations contain no tabs.
+     */
+    @Test
+    public void format_tabsInDeclarations_areFormattedLikeBlanks() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "**free",
+            "ctl-opt\tnomain;",
+            "dcl-c\tMAX\tconst(\t10\t);",
+            "dcl-ds\ta\tqualified\ttemplate;\t",
+            "\tf\tchar(1);",
+            "\tlongName \t packed(\t5\t:\t2\t)\tinz;",
+            "end-ds\ta;",
+            "dcl-ds d\tlikeds(a);",
+            "dcl-pr\to\tchar(1)\toverload(q);",
+            "dcl-pr\tr\tind;",
+            "\tv\tchar(1)\tconst;",
+            "end-pr\t;",
+            "dcl-proc\tp\texport;",
+            "dcl-pi *n ind\tend-pi;",
+            "dcl-ds\te\tlikeds(a);",
+            "dcl-s\tx",
+            "\t\tchar(1)\t",
+            "\t\tinz;",
+            "return *on;",
+            "end-proc\t;"
+        ), 0).toLines();
+
+        String[] expected = {
+            "**free",
+            "ctl-opt nomain;",
+            "dcl-c MAX 10;",
+            "dcl-ds a qualified template;",
+            "  f        char(1);",
+            "  longName packed(5: 2) inz;",
+            "end-ds a;",
+            "dcl-ds d likeds(a);",
+            "dcl-pr o char(1) overload(q);",
+            "dcl-pr r ind;",
+            "  v char(1) const;",
+            "end-pr;",
+            "dcl-proc p export;",
+            "  dcl-pi *n ind end-pi;",
+            "  dcl-ds e likeds(a);",
+            "  dcl-s x char(1) inz;",
+            "  return *on;",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        assertArrayEquals(new String[0], formatter.getErrorMessages());
+        assertArrayEquals(expected, result);
+        assertFalse(formatter.format(new TextLinesInput(result), 0).isChanged());
+    }
+
+    /**
+     * A name and a keyword, that end at a compiler directive between the lines
+     * of the statement.
+     */
+    @Test
+    public void format_tabsInDeclarationWithDirectives_areFormattedLikeBlanks() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] withTabs = {
+            "dcl-pr\tr\tind\t",
+            "/if\tdefined(\tX\t)",
+            "\textproc(\t'r\t1'\t)\t",
+            "/else",
+            "\textproc(\t'r\t2'\t)\t",
+            "/endif",
+            "\t;",
+            "end-pr;"
+        };
+        // @formatter:on
+
+        String[] withBlanks = new String[withTabs.length];
+        for (int i = 0; i < withTabs.length; i++) {
+            withBlanks[i] = withTabs[i].replace('\t', ' ').replace("r 1", "r\t1").replace("r 2", "r\t2");
+        }
+
+        String[] expected = formatter.format(new TextLinesInput(withBlanks), 0).toLines();
+
+        assertArrayEquals(expected, formatter.format(new TextLinesInput(withTabs), 0).toLines());
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    @Test
+    public void format_tabsInLiteralsOfDeclarations_areKept() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "dcl-c\tA\tconst('\t');",
+            "dcl-c\tB\tconst('it''s\t//\t(b');",
+            "dcl-c\tC\tconst('a\t+",
+            "  b\tc');",
+            "dcl-c\tD\tconst('a\t-",
+            "\tb\tc');"
+        ), 0).toLines();
+        // @formatter:on
+
+        assertArrayEquals(new String[] { "dcl-c A '\t';", "dcl-c B 'it''s\t//\t(b';", "dcl-c C 'a\tb\tc';", "dcl-c D 'a\t\tb\tc';" }, result);
+    }
+
+    @Test
+    public void format_tabsInLiteral_areKept_whenLiteralIsBroken() throws RpgleFormatterException {
+
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 30; i++) {
+            text.append("word").append(i).append('\t').append("and more ");
+        }
+        String literal = "'" + text + "'";
+
+        String[] result = formatter.format(new TextLinesInput("dcl-s\ttext\tvarchar(999)\tinz(" + literal + ");"), 0).toLines();
+
+        assertTrue(result.length > 1);
+        assertEquals("dcl-s text varchar(999) inz(" + literal + ");", buildStatement(result));
+        assertArrayEquals(result, formatter.format(new TextLinesInput(result), 0).toLines());
+    }
+
+    /**
+     * The compiler skips a tab at the start of a line, that continues a
+     * literal, so that the literal would lose it.
+     */
+    @Test
+    public void format_literalIsNeverBrokenInFrontOfTab() throws RpgleFormatterException {
+
+        formatter.setSourceLength(40);
+        for (String literal : new String[] { "'aaaa bbbb cccc dddd eeee \tffff gggg hhhh'",
+            "'aaaabbbbccccddddeeeeffffgggg\t\t\t\t\t\thhhhiiiijjjj'" }) {
+            String[] result = formatter.format(new TextLinesInput("dcl-c T " + literal + ";"), 0).toLines();
+            assertEquals(2, result.length);
+            assertEquals("dcl-c T " + literal + ";", buildStatement(result));
+        }
+    }
+
+    /**
+     * The compiler takes a line for a comment or a conditional directive, that
+     * starts like one, even if it continues a literal, so that the literal
+     * would lose it.
+     */
+    @Test
+    public void format_literalIsNeverBrokenInFrontOfCommentOrDirective() throws RpgleFormatterException {
+
+        formatter.setSourceLength(40);
+        for (String text : new String[] { "//www.example.com", "/if defined(x)", "/elseif x", "/else ", "/endif " }) {
+            for (int length = 2; length <= 121; length++) {
+                // With and without a blank, at which the literal can be broken
+                String start = String.join("", Collections.nCopies(length / 2, "a")) + (length % 2 == 0 ? "" : " ");
+                String literal = "'" + start + text + "bbbbbbbbbbbbbbbbbbbb'";
+                String[] result = formatter.format(new TextLinesInput("dcl-c T " + literal + ";"), 0).toLines();
+                for (int i = 1; i < result.length; i++) {
+                    assertFalse(result[i], result[i].trim().startsWith(text));
+                }
+                // The semicolon can have a line of its own
+                assertEquals("dcl-c T " + literal + ";", buildStatement(result).replace("' ;", "';"));
+            }
+        }
+    }
+
+    /**
+     * The compiler skips the comment lines and the blank lines between the
+     * parts of a continued literal, whatever the comment contains.
+     */
+    @Test
+    public void format_commentAndBlankLinesInContinuedLiteral_areNotPartOfLiteral() throws RpgleFormatterException {
+
+        for (String comment : new String[] { "// comment", "// it's", "// it's; a comment", "// comment +", "// comment -", "//" }) {
+            for (String continuation : new String[] { "+", "-" }) {
+                String[] result = formatter.format(new TextLinesInput("dcl-c T 'ab" + continuation, "  " + comment, "cd';", "dcl-s x int(10);"), 0)
+                    .toLines();
+                assertArrayEquals(comment + continuation, new String[] { comment, "dcl-c T 'abcd';", "dcl-s x int(10);" }, result);
+            }
+        }
+
+        for (String blankLine : new String[] { "", "    ", "\t" }) {
+            for (String continuation : new String[] { "+", "-" }) {
+                String[] result = formatter.format(new TextLinesInput("dcl-c T 'ab" + continuation, blankLine, "cd';"), 0).toLines();
+                assertArrayEquals(new String[] { "dcl-c T 'abcd';" }, result);
+            }
+        }
+    }
+
+    @Test
+    public void format_commentInContinuedLiteralOfCalculation_isKept() throws RpgleFormatterException {
+
+        String[] source = { "dcl-proc p;", "  y = 'ab+", "    // it's; a comment", "    cd';", "  z = 1;", "end-proc;" };
+
+        assertArrayEquals(source, formatter.format(new TextLinesInput(source), 0).toLines());
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    @Test
+    public void format_tabsInCommentsOfDeclarations_areKept() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "dcl-s\tx\tchar(1);\t//\tit's\tx",
+            "dcl-s\ty\t//\tit's\ty",
+            "\tchar(1);"
+        ), 0).toLines();
+        // @formatter:on
+
+        assertArrayEquals(new String[] { "dcl-s x char(1); //\tit's\tx", "//\tit's\ty", "dcl-s y char(1);" }, result);
+    }
+
+    /**
+     * Like blanks, the tabs between the words of a calculation and of embedded
+     * SQL are kept. They do not hide the blocks.
+     */
+    @Test
+    public void format_tabsInCalculations_areKept() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "dcl-proc\tp;",
+            "\tif\tx\t= 'a\tb';\t//\tcomment",
+            "\tx\t=\t'b';",
+            "\texec\tsql\tset\t:x\t=\t'\t';",
+            "\telse\t;",
+            "\treturn\tx\t= d.f;",
+            "\tendif\t;",
+            "end-proc;"
+        ), 0).toLines();
+
+        String[] expected = {
+            "dcl-proc p;",
+            "  if\tx\t= 'a\tb';\t//\tcomment",
+            "    x\t=\t'b';",
+            "    exec\tsql\tset\t:x\t=\t'\t';",
+            "  else\t;",
+            "    return\tx\t= d.f;",
+            "  endif\t;",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        assertArrayEquals(expected, result);
+        assertEquals(0, formatter.getErrorCount());
     }
 
     private String buildStatement(String[] result) throws RpgleFormatterException {

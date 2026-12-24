@@ -47,6 +47,15 @@ public enum DirectiveType {
     }
 
     /**
+     * Returns <code>true</code> for a directive of a conditional group:
+     * <code>/IF</code>, <code>/ELSEIF</code>, <code>/ELSE</code> or
+     * <code>/ENDIF</code>.
+     */
+    public boolean isConditional() {
+        return this == IF || this == ELSEIF || this == ELSE || this == ENDIF;
+    }
+
+    /**
      * Returns the type of the compiler directive of a given statement.
      *
      * @param statement - statement or source line

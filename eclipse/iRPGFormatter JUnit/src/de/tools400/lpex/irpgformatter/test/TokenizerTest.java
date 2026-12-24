@@ -376,4 +376,76 @@ public class TokenizerTest extends AbstractTestCase {
         assertEquals("options", tokens[0].getValue());
         assertEquals("*varsize", tokens[0].getChild(0).getValue());
     }
+
+    /* Tabs */
+
+    /**
+     * The compiler accepts a tab, where it accepts a blank. The tokens have the
+     * same values, offsets and lengths, as if there were blanks.
+     */
+    @Test
+    public void test_tab_separatesTokensLikeBlank() throws RpgleFormatterException {
+
+        assertSameTokensWithTabs("ctl-opt nomain option( *srcstmt : *nodebugio );", StatementType.CTL_OPT);
+        assertSameTokensWithTabs("dcl-c MAX const( 10 );", StatementType.DCL_C);
+        assertSameTokensWithTabs("dcl-f myFile usage( *input ) keyed;", StatementType.DCL_F);
+        assertSameTokensWithTabs("dcl-s x like( y ) dim( %elem ( z ) ) inz;", StatementType.DCL_S);
+        assertSameTokensWithTabs("dcl-s x packed (5 : 2) inz (*hival) ;", StatementType.DCL_S);
+        assertSameTokensWithTabs("dcl-ds d likeds(a) qualified;", StatementType.DCL_DS);
+        assertSameTokensWithTabs("dcl-pr o char(1) overload( q : r );", StatementType.DCL_PR);
+        assertSameTokensWithTabs("dcl-pi *n ind end-pi;", StatementType.DCL_PI);
+        assertSameTokensWithTabs("dcl-proc p export;", StatementType.DCL_PROC);
+        assertSameTokensWithTabs("end-proc p ;", StatementType.END_PROC);
+        assertSameTokensWithTabs("dcl-parm ccsid char(1) const;", StatementType.DCL_SUBF);
+        assertSameTokensWithTabs("ccsid int(10) options( *nopass : *omit ) const;", StatementType.DCL_SUBF);
+        assertSameTokensWithTabs("if defined( *V7R3M0 ) and not defined( X )", null);
+    }
+
+    @Test
+    public void test_tab_withinLiteral_isKept() throws RpgleFormatterException {
+
+        String[] literals = { "'\t'", "'a\tb'", "'it''s\t''\t'''", "'http://\tx'", "'(\t'", "x'40\t'", "g'\t'", "t'\t'" };
+        for (String literal : literals) {
+            IToken[] tokens = tokenizer.tokenize("f\tchar(9)\tinz(\t" + literal + "\t)\t;", StatementType.DCL_SUBF);
+            assertEquals(literal, 4, tokens.length);
+            assertEquals(literal, "inz", tokens[2].getValue());
+            assertEquals(literal, 1, tokens[2].getNumChildren());
+            assertEquals(literal, tokens[2].getChild(0).getValue());
+            assertEquals(literal, TokenType.EOL, tokens[3].getType());
+        }
+    }
+
+    @Test
+    public void test_tab_withinComment_isKept() throws RpgleFormatterException {
+
+        IToken[] tokens = tokenizer.tokenize("dcl-s\tx\tind;\t//\tit's\ta 'flag'\t:\tyes", StatementType.DCL_S);
+        assertEquals(5, tokens.length);
+        assertEquals("x", tokens[1].getValue());
+        assertEquals("ind", tokens[2].getValue());
+        assertEquals(TokenType.COMMENT, tokens[4].getType());
+        assertEquals("//\tit's\ta 'flag'\t:\tyes", tokens[4].getValue());
+    }
+
+    private void assertSameTokensWithTabs(String statement, StatementType context) throws RpgleFormatterException {
+
+        IToken[] expected = tokenizer.tokenize(statement, context);
+        assertSameTokens(statement, expected, tokenizer.tokenize(statement.replace(' ', '\t'), context));
+        assertSameTokens(statement, expected, tokenizer.tokenize("\t" + statement.replace(' ', '\t') + "\t", context));
+
+        // Blanks and tabs side by side
+        expected = tokenizer.tokenize(statement.replace(" ", "   "), context);
+        assertSameTokens(statement, expected, tokenizer.tokenize(statement.replace(" ", " \t "), context));
+    }
+
+    private void assertSameTokens(String statement, IToken[] expected, IToken[] actual) {
+
+        assertEquals(statement, expected.length, actual.length);
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(statement, expected[i].getType(), actual[i].getType());
+            assertEquals(statement, expected[i].getValue(), actual[i].getValue());
+            assertEquals(statement, expected[i].getOffset(), actual[i].getOffset());
+            assertEquals(statement, expected[i].getRawLength(), actual[i].getRawLength());
+            assertSameTokens(statement, expected[i].getChildren(), actual[i].getChildren());
+        }
+    }
 }
