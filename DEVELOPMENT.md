@@ -443,6 +443,8 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
   (RNF0637). No blank is needed in front of the asterisk, neither between them nor behind any operation code, whose operand
   may be a special word (`return*on;`, `if*in01;`, `reade*key file;`, `on-error*all;`). `TEST` takes an asterisk directly
   behind the format for a separator and rejects it (RNF5290).
+* As above: no blank is needed between an operation code and `%`, `'` or `+` either (`if%len(c)=1;`, `dsply'abc';`,
+  `if+1=n;`), whereas `if-1=n;` is rejected (RNF5347).
 * As above: `%CHAR`, `%DATE`, `%TIME` and `TEST` accept `0` behind every date and time format, `*JOBRUN` and `*LONGJOBRUN`
   included, and the separators `/ - . , &` behind the formats with a 2-digit or 3-digit year, `*MDYY`, `*DMYY`, `*YYMD` and
   `*LONGJUL`; `*HMS` takes `: . , &`, the others only their own separator. A declaration rejects `0` (RNF0619).

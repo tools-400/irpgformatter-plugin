@@ -50,10 +50,12 @@ public class CalculationCasingRule implements RpgleSourceConstants {
 
     /**
      * First word of the statement, followed by an extender, a blank, the
-     * semicolon or a special word, such as in {@code return*ON;}, but not by
-     * the assignment operators {@code *=} and {@code **=}
+     * semicolon or directly by its operand, such as in {@code return*ON;},
+     * {@code if%eof(f);} or {@code dsply'x';}, but not by the assignment
+     * operators {@code +=}, {@code *=} and {@code **=}
      */
-    private static final Pattern OPERATION_CODE_PATTERN = Pattern.compile("^\\s*([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z]+)?)(?=[\\s(;]|\\*(?!\\*?=)|$)");
+    private static final Pattern OPERATION_CODE_PATTERN = Pattern
+        .compile("^\\s*([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z]+)?)(?=[\\s(;%']|\\+(?!=)|\\*(?!\\*?=)|$)");
 
     /**
      * Operation extender, such as (e) or (he), directly after the operation

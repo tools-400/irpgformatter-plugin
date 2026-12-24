@@ -597,6 +597,24 @@ public class CalculationCasingTest extends AbstractTestCase {
             format("x = *all'*on' + *allx'c1c2' + *allu'00c1' + *allg'oaai';")[0]);
     }
 
+    /** Accepted by the compiler of IBM i 7.5. */
+    @Test
+    public void operationCodeInFrontOfOperandWithoutBlank() throws RpgleFormatterException {
+
+        setStyle(KeywordCasingStyle.UPPERCASE);
+
+        assertEquals("IF%LEN(c)=1;", format("if%len(c)=1;")[0]);
+        assertEquals("WHEN%LEN(c)=1;", format("when%len(c)=1;")[0].trim());
+        assertEquals("EVAL%SUBST(c:1:1)='a';", format("eval%subst(c:1:1)='a';")[0]);
+        assertEquals("SND-MSG%MSG('a':'b');", format("snd-msg%msg('a':'b');")[0]);
+        assertEquals("SND-MSG'if';", format("snd-msg'if';")[0]);
+        assertEquals("IF'a'='b';", format("if'a'='b';")[0]);
+        assertEquals("IF+1=n;", format("if+1=n;")[0]);
+
+        // Assignment operator
+        assertEquals("in+=2;", format("in+=2;")[0]);
+    }
+
     private void setSpecialWordsStyle(KeywordCasingStyle style) {
         formatter.getConfig().setFormatSpecialWordsOfCalculations(true);
         setStyle(style);
