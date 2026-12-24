@@ -35,6 +35,9 @@ public class FormatSpecialWordsRuleTest {
         specialWords.put("*BLANKS", "*Blanks");
         specialWords.put("*ZEROS", "*Zeros");
         specialWords.put("*NULL", "*Null");
+        specialWords.put("*ALL", "*All");
+        specialWords.put("*ISO", "*Iso");
+        specialWords.put("*LONGJUL", "*LongJul");
     }
 
     @Test
@@ -105,5 +108,33 @@ public class FormatSpecialWordsRuleTest {
         assertEquals("*ON", new FormatSpecialWordsRule(specialWords, KeywordCasingStyle.UPPERCASE).format("*on"));
         assertEquals("*On", new FormatSpecialWordsRule(specialWords, KeywordCasingStyle.UPPER_CAMEL).format("*on"));
         assertEquals("*on", new FormatSpecialWordsRule(specialWords, KeywordCasingStyle.LOWERCASE).format("*ON"));
+    }
+
+    @Test
+    public void formatWithSeparator() {
+        FormatSpecialWordsRule rule = new FormatSpecialWordsRule(specialWords, KeywordCasingStyle.UPPER_CAMEL);
+        for (char separator : "0/-.,&".toCharArray()) {
+            assertEquals("*LongJul" + separator, rule.format("*longjul" + separator));
+        }
+        assertEquals("*iso00", rule.format("*iso00"));
+        assertEquals("*iso1", rule.format("*iso1"));
+        assertEquals("*omit0", rule.format("*omit0"));
+        // Not in the word list
+        assertEquals("*dmy.", rule.format("*dmy."));
+    }
+
+    @Test
+    public void figurativeConstantWithLiteral() {
+        FormatSpecialWordsRule rule = new FormatSpecialWordsRule(specialWords, KeywordCasingStyle.UPPERCASE);
+        assertEquals("*ALL'*on it''s\n*iso'", rule.format("*all'*on it''s\n*iso'"));
+        // Not in the word list
+        assertEquals("*allx'c1'", rule.format("*allx'c1'"));
+    }
+
+    /** The user can add a format with its separator to the word list. */
+    @Test
+    public void formatWithSeparatorInWordList() {
+        specialWords.put("*ISO0", "*ISO0");
+        assertEquals("*ISO0", new FormatSpecialWordsRule(specialWords, KeywordCasingStyle.UPPER_CAMEL).format("*iso0"));
     }
 }

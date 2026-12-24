@@ -79,7 +79,7 @@ final class CalculationStatementFormatter {
 
         // The casing of embedded SQL follows the IBM settings.
         if (type != StatementType.EXEC_SQL) {
-            lines = calculationCasingRule.apply(statement, lines);
+            lines = calculationCasingRule.apply(lines);
         }
 
         return indent(statement, lines, indent, endColumn);

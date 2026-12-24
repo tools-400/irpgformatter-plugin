@@ -27,6 +27,7 @@ import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.CalculationFormatter;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.FormattingRules;
+import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatSpecialWordsRule;
 import de.tools400.lpex.irpgformatter.rules.statements.FormatConstKeywordRule;
 import de.tools400.lpex.irpgformatter.rules.statements.FormatEndProcNameRule;
@@ -435,8 +436,8 @@ public class RpgleFormatter implements ILineNumberProvider {
             List<String> stmtOutput = new ArrayList<>();
             // Calculations keep their lines, including the comments between
             // them, whereas declarations are rebuilt from their tokens.
+            int commentIndent = getStatementIndent(statement, indent);
             if (!isCalculation(type)) {
-                int commentIndent = getStatementIndent(statement, indent);
                 for (String comment : statement.getEmbeddedComments()) {
                     stmtOutput.add(indentComment(comment, commentIndent, statement.getStartLineNumber()));
                 }
@@ -444,6 +445,7 @@ public class RpgleFormatter implements ILineNumberProvider {
             List<String> formattedLines = formatLine(statement, type, indent);
             if (isDeclaration(type)) {
                 checkDeclaration(statement, type, formattedLines);
+                formattedLines = moveWrappedCommentToFront(formattedLines, commentIndent, statement.getStartLineNumber());
             }
             stmtOutput.addAll(formattedLines);
             return stmtOutput;
@@ -462,6 +464,27 @@ public class RpgleFormatter implements ILineNumberProvider {
             // comments, too, so they must not be added again.
             return new ArrayList<>(statement.getOriginalStatements());
         }
+    }
+
+    /**
+     * Moves a comment behind the semicolon, that did not fit into the line and
+     * got a line of its own, in front of the declaration, like the comments
+     * between its lines. Behind the declaration, it would be a comment of the
+     * next statement and get its indent, when the source is formatted again.
+     */
+    private List<String> moveWrappedCommentToFront(List<String> formattedLines, int indent, int lineNumber) throws RpgleFormatterException {
+
+        int lastIndex = formattedLines.size() - 1;
+        String lastLine = formattedLines.get(lastIndex);
+        if (!lastLine.trim().startsWith(RpgleSourceConstants.COMMENT)) {
+            return formattedLines;
+        }
+
+        List<String> result = new ArrayList<>(formattedLines.size());
+        result.add(indentComment(lastLine, indent, lineNumber));
+        result.addAll(formattedLines.subList(0, lastIndex));
+
+        return result;
     }
 
     /**

@@ -18,6 +18,7 @@ import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
+import de.tools400.lpex.irpgformatter.rules.casing.FormatSpecialWordsRule;
 import de.tools400.lpex.irpgformatter.utils.StringUtils;
 
 /**
@@ -28,9 +29,9 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * <li>LITERAL - 'my literal', x'C1C2', u'00410042'</li>
  * <li>DATE_TIME_LITERAL - d'2026-11-20', t'12:00:00'</li>
  * <li>GRAPHIC_LITERAL - g'oK1K2i'</li>
- * <li>OTHER - *all'a b', 5, *hms&amp;</li>
+ * <li>OTHER - 5</li>
  * <li>FUNCTION - function(...)</li>
- * <li>SPECIAL_WORD - function(parameter1: parameter2: literal: ...)</li>
+ * <li>SPECIAL_WORD - *omit, *hms&amp;, *all'a b'</li>
  * </ul>
  * Function parameters are stored as children of a function. Example parameters:
  * <ul>
@@ -483,10 +484,11 @@ public class Tokenizer implements RpgleSourceConstants {
             return TokenType.DATE_TIME_LITERAL;
         } else if (checkGraphic(line)) {
             return TokenType.GRAPHIC_LITERAL;
-        } else if (FIGURATIVE_CONSTANT_PATTERN.matcher(line).lookingAt()) {
-            return TokenType.OTHER;
         } else if (checkSpecialWord(line)) {
             return TokenType.SPECIAL_WORD;
+        } else if (FIGURATIVE_CONSTANT_PATTERN.matcher(line).lookingAt()) {
+            // *ALL is not in the word list
+            return TokenType.OTHER;
         }
 
         // At positions where RPGLE syntax requires a name (e.g. the first
@@ -665,12 +667,7 @@ public class Tokenizer implements RpgleSourceConstants {
             }
         }
 
-        Set<String> specialWordKeys = config.getSpecialWords().keySet();
-        if (specialWordKeys.contains(specialWord.toUpperCase(Locale.ROOT))) {
-            return true;
-        }
-
-        return false;
+        return FormatSpecialWordsRule.findSpecialWord(specialWord, config.getSpecialWords()) != null;
     }
 
     private boolean checkFunction(String line) {

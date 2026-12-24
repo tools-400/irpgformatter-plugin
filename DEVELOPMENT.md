@@ -239,10 +239,31 @@ after it, so that the lines suppressed by it are removed in front of a `dcl-pi` 
 
 ### Special words in calculations
 
-`CalculationCasingRule` scans a statement and remembers across its lines, whether the last token was an operand. An asterisk
-after an operand (a name, a number, a literal, a built-in function or `)`) is a multiplication. A special word starts at the
-start of the statement, after an operator or `(`, after the operation code and its extender (only, if the first word is in
-the list of operation codes), after `AND`, `OR`, `NOT`, `TO`, `DOWNTO` and `BY` and after another special word.
+`CalculationCasingRule` scans a statement and remembers its `Position` across the lines:
+
+* An asterisk behind an operand (a name, a number, a literal, a built-in function, a special word or `)`) is a
+  multiplication. A special word starts, where an operand is expected: at the start of the statement, behind an operator or
+  `(`, behind the operation code and its extender (only, if the first word is in the list of operation codes).
+* Behind `CLEAR`, `RESET`, `IN`, `OUT`, `UNLOCK` and `TEST` several special words may follow each other
+  (`WITHIN_OPTIONS`).
+* `AND`, `OR`, `TO`, `DOWNTO`, `BY` and `IN` are operators only behind an operand and `NOT` only, where an operand is
+  expected. Else they are names, and so is the last part of a name, that is continued with `...` (`WITHIN_NAME`).
+* A continued literal is skipped across the lines, as well as the comment lines and blank lines between its parts.
+
+### Special words with an attachment
+
+`FormatSpecialWordsRule.findSpecialWord()` separates a special word from what is attached to it: the separator of a date or
+time format (`*DMY/`, `*ISO0`) or the literal of a figurative constant (`*ALLX'00'`). `Tokenizer` (declarations) and
+`CalculationCasingRule` use it, so that both take the same words for special words. Only the known formats may have a
+separator, so that other names, that end with `0`, do not match. A new date or time format must be added to its pattern as
+well as to the word list.
+
+### Comments behind a declaration
+
+`FormatterUtils` puts a comment behind the semicolon, that does not fit into the line, on a line of its own.
+`RpgleFormatter.moveWrappedCommentToFront()` moves this line in front of the declaration, after `DeclarationComparator` has
+compared the lines. Behind the declaration, it would be a comment line of the following statement for the next format and
+get another indent.
 
 ### Outer parentheses of conditions
 
@@ -252,8 +273,9 @@ parenthesis follows the operation code without a blank: then it is an operation 
 
 ### Casing
 
-The casing rules of the calculations change a line only, if it equals the original line except for the casing and has the
-same literals (`CalculationCasingRule.isSameExceptCasing()`).
+The casing rules of the calculations change a statement only, if it equals the original statement except for the casing and
+has the same literals and comments (`CalculationCasingRule.isSameExceptCasing()`). The lines are compared together, because
+a literal can be continued across them.
 
 ## Preferences
 
@@ -413,6 +435,17 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
 
 ## Verified facts
 
+* IBM i 7.5, TGTRLS `*CURRENT`, 2026-12-24: `*YEAR *SIZE` is a multiplication with the field `SIZE`, also with the blank.
+  Fields can be named `BY`, `TO`, `AND`, `OR`, `DOWNTO` and `IN`, also as a parameter, an index and the index of `FOR`, and
+  within a data structure. `NOT` is always the operator. `FOR-EACH b IN *IN;` is accepted.
+* As above: two special words follow each other in `CLEAR` and `RESET` (`*NOKEY *ALL`, not `*ALL *NOKEY`), in `IN` and `OUT`
+  (`*LOCK *DTAARA`) and in `TEST(DE) *MDY *DATE;`, not behind the message type of `SND-MSG` (RNF0203) and not in `DSPLY`
+  (RNF0637). No blank is needed in front of the asterisk, neither between them nor behind any operation code, whose operand
+  may be a special word (`return*on;`, `if*in01;`, `reade*key file;`, `on-error*all;`). `TEST` takes an asterisk directly
+  behind the format for a separator and rejects it (RNF5290).
+* As above: `%CHAR`, `%DATE`, `%TIME` and `TEST` accept `0` behind every date and time format, `*JOBRUN` and `*LONGJOBRUN`
+  included, and the separators `/ - . , &` behind the formats with a 2-digit or 3-digit year, `*MDYY`, `*DMYY`, `*YYMD` and
+  `*LONGJUL`; `*HMS` takes `: . , &`, the others only their own separator. A declaration rejects `0` (RNF0619).
 * IBM i 7.5 with the RPG PTFs of fall 2026, 2026-12-24: `%INFO` accepts `*JOBDATFMT` and `*JOBDECFMT` and rejects
   `*JOBDATFM` and `*JOBDECFM` (RNF0604), which the table of the ILE RPG Reference 7.6, page 723, seems to name, because it
   breaks the words behind the `M`. The subfield of the PSDS is `*PARMS` (page 193), `*PARM` (page 459) is rejected

@@ -11,11 +11,15 @@ package de.tools400.lpex.irpgformatter.test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import org.junit.Before;
 import org.junit.Test;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
+import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.tokenizer.IToken;
 import de.tools400.lpex.irpgformatter.tokenizer.TokenType;
 import de.tools400.lpex.irpgformatter.tokenizer.Tokenizer;
@@ -440,6 +444,7 @@ public class TokenizerTest extends AbstractTestCase {
             IToken[] tokens = tokenizer.tokenize("dcl-c DASHES " + constant + ";", StatementType.DCL_C);
             assertEquals(constant, 4, tokens.length);
             assertEquals(constant, tokens[2].getValue());
+            assertEquals(constant, TokenType.SPECIAL_WORD, tokens[2].getType());
             assertEquals(TokenType.EOL, tokens[3].getType());
 
             tokens = tokenizer.tokenize("inz(" + constant + ")");
@@ -447,6 +452,34 @@ public class TokenizerTest extends AbstractTestCase {
             assertEquals(constant, 1, tokens[0].getNumChildren());
             assertEquals(constant, tokens[0].getChild(0).getValue());
         }
+    }
+
+    /** Without *ALL in the word list, the constant still is one token. */
+    @Test
+    public void test_figurativeConstant_notInWordList_isOneToken() throws RpgleFormatterException {
+
+        FormatterConfig config = createFormatterConfig();
+        Map<String, String> specialWords = new HashMap<>(config.getSpecialWords());
+        specialWords.remove("*ALL");
+        config.setSpecialWords(specialWords);
+
+        IToken[] tokens = new Tokenizer(config).tokenize("inz(*all'a(b: c;')");
+        assertEquals(1, tokens[0].getNumChildren());
+        assertEquals("*all'a(b: c;'", tokens[0].getChild(0).getValue());
+        assertEquals(TokenType.OTHER, tokens[0].getChild(0).getType());
+    }
+
+    @Test
+    public void test_formatWithSeparator_isSpecialWord() throws RpgleFormatterException {
+
+        for (String format : new String[] { "*dmy.", "*DMY/", "*iso-", "*hms&", "*mdy,", "*iso0" }) {
+            IToken[] tokens = tokenizer.tokenize("datfmt(" + format + ")");
+            assertEquals(format, 1, tokens[0].getNumChildren());
+            assertEquals(format, tokens[0].getChild(0).getValue());
+            assertEquals(format, TokenType.SPECIAL_WORD, tokens[0].getChild(0).getType());
+        }
+
+        assertEquals(TokenType.OTHER, tokenizer.tokenize("inz(*omit0)")[0].getChild(0).getType());
     }
 
     /**

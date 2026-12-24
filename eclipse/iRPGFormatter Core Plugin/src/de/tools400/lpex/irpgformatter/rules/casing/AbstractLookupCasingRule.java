@@ -37,7 +37,7 @@ public abstract class AbstractLookupCasingRule extends AbstractCasingRule implem
      * list, is ignored, so that the word is not changed.
      */
     @Override
-    public final String format(String value) {
+    public String format(String value) {
 
         String canonical = formattingMap.get(value.toUpperCase(Locale.ROOT));
         if (canonical == null || !canonical.equalsIgnoreCase(value)) {

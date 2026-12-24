@@ -332,6 +332,9 @@ Keywords, data types, declaration types and special words are formatted in the k
 | lowerCamelCase   | `dcl-Ds`         | `*noPass`         | `char`         |
 | All Lowercase    | `dcl-ds`         | `*nopass`         | `char`         |
 
+The separator of a date or time format, such as in `*DMY/` or `*ISO0`, and the literal of a figurative constant, such as
+`*ALL'x'`, do not belong to the special word and stay as they are.
+
 Taking the style from RDi keeps formatted code and code, that RDi completes, consistent. Optionally the operation codes,
 built-in functions and special words of the calculations are formatted in the same style, see
 [Casing of Operation Codes and Built-in Functions](#casing-of-operation-codes-and-built-in-functions) and
@@ -388,7 +391,18 @@ end-proc;
 A comment line gets the indentation of the statement that follows it. Blank lines and compiler directives in between are
 skipped. A comment line at the end of the source keeps the indentation of the block that encloses it.
 
-Comments between the lines of a declaration are moved in front of the declaration and get its indentation.
+Comments between the lines of a declaration are moved in front of the declaration and get its indentation. So is a comment
+behind the semicolon of a declaration, if it does not fit into the line up to the end column:
+
+```rpgle
+**FREE
+// Before:
+dcl-s capacityAvailable packed(15: 0) inz(0); // ASP capacity available, in total
+
+// After, with the end column 80:
+// ASP capacity available, in total
+dcl-s capacityAvailable packed(15: 0) inz(0);
+```
 
 If an indented comment line would exceed the end column, it is left unchanged and reported as an error.
 
@@ -690,11 +704,10 @@ contains the special words of the built-in functions and operation codes, such a
 | lowerCamelCase   | `*inLr = *on;`         |
 | All Lowercase    | `*inlr = *on;`         |
 
-- An asterisk directly after an operand is a multiplication. In `price*DAYS` the name `DAYS` stays as it is. Exceptions are a
-  special word followed by a blank or the end of the line, such as `*YEAR *DAYS`, and a field, that is named like the
-  operators `AND`, `OR`, `BY`, `TO` or `DOWNTO`: the name after the asterisk is formatted, if it is spelled like a special
-  word. Without a blank, the second word of `*LOCK*DTAARA` and `*NOKEY*ALL` stays as it is, too.
-- Numbered indicators, such as `*IN03`, and date formats with the separator `0`, such as `*ISO0`, stay as they are.
+- An asterisk after an operand is a multiplication, with or without a blank between them. In `price*DAYS` and `*YEAR *SIZE`
+  the names `DAYS` and `SIZE` stay as they are. Only the special words of `CLEAR`, `RESET`, `IN`, `OUT` and `TEST`
+  follow each other, such as in `CLEAR *NOKEY *ALL rec;`, `IN *LOCK*DTAARA;` or `TEST(DE) *MDY *DATE;`.
+- Numbered indicators, such as `*IN03`, stay as they are.
 - Literals, comments and embedded SQL are not changed.
 
 The rules for the calculations, the outer parentheses and the casing of operation codes, built-in functions and special

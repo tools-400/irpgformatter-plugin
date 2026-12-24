@@ -237,6 +237,174 @@ public class RpgleFormatterTest extends AbstractTestCase {
         assertEquals("dcl-s aField char(10); // This is a char field", result[0]);
     }
 
+    /**
+     * A comment behind the semicolon, that does not fit into the line, goes in
+     * front of the declaration, so that a second format changes nothing.
+     */
+    @Test
+    public void format_commentBehindDeclaration_thatDoesNotFit_goesInFront() throws RpgleFormatterException {
+
+        formatter.setSourceLength(40);
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc myProc; // it's the first procedure",
+            "dcl-ds info qualified; // information about it",
+            "field1 // embedded",
+            "char(10) inz('abc'); // number one: *on",
+            "field2 char(10); // fits",
+            "end-ds; // it is the end of the structure",
+            "return;",
+            "end-proc; // it is the end of the procedure"
+        };
+
+        String[] expected = {
+            "// it's the first procedure",
+            "dcl-proc myProc;",
+            "  // information about it",
+            "  dcl-ds info qualified;",
+            "    // embedded",
+            "    // number one: *on",
+            "    field1 char(10) inz('abc');",
+            "    field2 char(10); // fits",
+            "  // it is the end of the structure",
+            "  end-ds;",
+            "  return;",
+            "// it is the end of the procedure",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+        assertArrayEquals(expected, result);
+        assertEquals(0, formatter.getErrorCount());
+        assertArrayEquals(expected, formatter.format(new TextLinesInput(result), 0).toLines());
+    }
+
+    /**
+     * Whatever the end column is, a second format changes nothing, and the code
+     * is the same as without the comments.
+     */
+    @Test
+    public void format_commentBehindDeclaration_allEndColumns() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "ctl-opt nomain option(*srcstmt: *nodebugio); // the options",
+            "dcl-c TEXT 'a constant // with ''slashes'' in it'; // the constant",
+            "dcl-enum colors qualified; // the colors",
+            "red 1; // the first one",
+            "end-enum; // the end of the colors",
+            "dcl-pr proto extproc('MODULE_proto'); // the prototype",
+            "name varchar(50) const options(*nopass: *omit); // the name",
+            "end-pr; // the end of the prototype",
+            "dcl-proc doIt export; // the procedure",
+            "dcl-pi *n ind; // the interface",
+            "end-pi; // the end of the interface",
+            "/if defined(X)",
+            "dcl-s x ind; // a field in a branch",
+            "/endif",
+            "",
+            "return *on;",
+            "end-proc; // the end of the procedure"
+        };
+        // @formatter:on
+
+        for (int endColumn = 36; endColumn <= 100; endColumn++) {
+            formatter.setSourceLength(endColumn);
+            String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+            assertEquals("End column " + endColumn, 0, formatter.getErrorCount());
+            for (String line : result) {
+                assertTrue(line, line.length() <= endColumn);
+            }
+            assertArrayEquals("End column " + endColumn, result, formatter.format(new TextLinesInput(result), 0).toLines());
+        }
+    }
+
+    /** The comment uses the whole line up to the end column. */
+    @Test
+    public void format_commentBehindDeclaration_endColumn() throws RpgleFormatterException {
+
+        formatter.setSourceLength(30);
+
+        assertArrayEquals(new String[] { "dcl-s x ind; // 45678901234567" },
+            formatter.format(new TextLinesInput("dcl-s x ind; // 45678901234567"), 0).toLines());
+        assertArrayEquals(new String[] { "// 456789012345678901234567890", "dcl-s x ind;" },
+            formatter.format(new TextLinesInput("dcl-s x ind; // 456789012345678901234567890"), 0).toLines());
+
+        // Longer than a line: the statement stays unchanged
+        String source = "dcl-s  x ind; // 4567890123456789012345678901";
+        assertArrayEquals(new String[] { source }, formatter.format(new TextLinesInput(source), 0).toLines());
+        assertEquals(1, formatter.getErrorCount());
+    }
+
+    @Test
+    public void format_commentBehindDeclaration_withEmbeddedDirectives() throws RpgleFormatterException {
+
+        formatter.setSourceLength(38);
+
+        // @formatter:off
+        String[] source = {
+            "dcl-s x",
+            "/if defined(LONG)",
+            "char(20)",
+            "/else",
+            "char(10)",
+            "/endif",
+            "; // the length of the field, in bytes"
+        };
+
+        String[] expected = {
+            "// the length of the field, in bytes",
+            "dcl-s x",
+            "  /if defined(LONG)",
+            "    char(20)",
+            "  /else",
+            "    char(10)",
+            "  /endif",
+            "  ;"
+        };
+        // @formatter:on
+
+        String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+        assertArrayEquals(expected, result);
+        assertArrayEquals(expected, formatter.format(new TextLinesInput(result), 0).toLines());
+    }
+
+    // --- format - special words with an attachment ---
+
+    /**
+     * The separator and the literal stay, only the special word is formatted.
+     */
+    @Test
+    public void format_specialWordsWithSeparatorOrLiteral() throws RpgleFormatterException {
+
+        formatter.getConfig().setKeywordCasingStyle(KeywordCasingStyle.UPPER_CAMEL);
+        formatter.getConfig().setUseConstKeyword(true);
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "ctl-opt datedit(*dmy.) datfmt(*iso-) timfmt(*hms&);",
+            "dcl-s a date(*mdy/) inz(*allx'c1c2');",
+            "dcl-s b char(9) inz(*all'*on: ''a'' (;');",
+            "dcl-s c ucs2(9) inz(*allu'00+",
+            "  41') ccsid(*utf16);",
+            "dcl-c C *all'*on ';",
+            "dcl-s d char(9) inz(*omit0);"
+        ), 0).toLines();
+
+        assertArrayEquals(new String[] {
+            "Ctl-Opt DatEdit(*Dmy.) DatFmt(*Iso-) TimFmt(*Hms&);",
+            "Dcl-S a Date(*Mdy/) Inz(*Allx'c1c2');",
+            "Dcl-S b Char(9) Inz(*All'*on: ''a'' (;');",
+            "Dcl-S c Ucs2(9) Inz(*Allu'0041') Ccsid(*Utf16);",
+            "Dcl-C C Const(*All'*on ');",
+            "Dcl-S d Char(9) Inz(*omit0);"
+        }, result);
+        // @formatter:on
+        assertEquals(0, formatter.getErrorCount());
+    }
+
     // --- format - declaration statements ---
 
     @Test

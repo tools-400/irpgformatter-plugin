@@ -12,6 +12,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.junit.Before;
@@ -159,18 +160,145 @@ public class CalculationCasingTest extends AbstractTestCase {
     }
 
     @Test
-    public void continuedLiteral_leavesStatementUnchanged() throws RpgleFormatterException {
+    public void continuedLiteral_staysUnchanged() throws RpgleFormatterException {
 
-        setStyle(KeywordCasingStyle.UPPERCASE);
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
 
         // @formatter:off
         String[] result = format(
-            "dsply ('abc -",
-            "%trim');"
+            "dsply (%trim(a) + 'abc *on -",
+            "%trim ''*on'' -",
+            " %len +",
+            "   *off') *on;"
         );
-        // @formatter:on
 
-        assertArrayEquals(new String[] { "dsply ('abc -", "%trim');" }, result);
+        assertArrayEquals(new String[] {
+            "DSPLY (%TRIM(a) + 'abc *on -",
+            "%trim ''*on'' -",
+            " %len +",
+            "   *off') *on;"
+        }, result);
+        // @formatter:on
+    }
+
+    @Test
+    public void wordsBehindContinuedLiteral_areFormatted() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        // @formatter:off
+        String[] result = format(
+            "if msg = 'size: *on +",
+            "   %len' + %char(price*size) and b = 'x-",
+            "*on' or *inlr = *on;",
+            "endif;"
+        );
+
+        assertArrayEquals(new String[] {
+            "IF msg = 'size: *on +",
+            "   %len' + %CHAR(price*size) and b = 'x-",
+            "*on' or *INLR = *ON;",
+            "ENDIF;"
+        }, result);
+        // @formatter:on
+    }
+
+    /**
+     * The compiler skips comment lines and blank lines between the parts of a
+     * literal, whatever the comment contains.
+     */
+    @Test
+    public void commentsBetweenPartsOfLiteral_areSkipped() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        // @formatter:off
+        String[] result = format(
+            "x = %trim('abc *on +",
+            "    // it's %trim; *on +",
+            "",
+            "    // 'a' and 'b' -",
+            "    *off -",
+            "    // that's *on",
+            "*off') + *on; // it's *on"
+        );
+
+        assertArrayEquals(new String[] {
+            "x = %TRIM('abc *on +",
+            "    // it's %trim; *on +",
+            "",
+            "    // 'a' and 'b' -",
+            "    *off -",
+            "    // that's *on",
+            "*off') + *ON; // it's *on"
+        }, result);
+        // @formatter:on
+    }
+
+    /** A quote in a comment does not start a literal on the next line. */
+    @Test
+    public void quoteInCommentOfContinuedLine() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        // @formatter:off
+        String[] result = format(
+            "x = *on and // it's *on",
+            "    y = '*on' and",
+            "    // don't",
+            "    z = *off;"
+        );
+
+        assertArrayEquals(new String[] {
+            "x = *ON and // it's *on",
+            "    y = '*on' and",
+            "    // don't",
+            "    z = *OFF;"
+        }, result);
+        // @formatter:on
+    }
+
+    @Test
+    public void longContinuedLiteral() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        String[] source = new String[5000];
+        source[0] = "x = 'it''s *on +";
+        for (int i = 1; i < source.length - 1; i++) {
+            source[i] = "    it''s *on +";
+        }
+        source[source.length - 1] = "    end' + %trim(*blanks);";
+
+        String[] expected = source.clone();
+        expected[source.length - 1] = "    end' + %TRIM(*BLANKS);";
+
+        assertArrayEquals(expected, format(source));
+    }
+
+    @Test
+    public void operationCodeInFrontOfAsterisk() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        // Accepted by the compiler of IBM i 7.5
+        String[] statements = { "return*on;", "if*in01;", "elseif*inlr;", "when*in01;", "when-is*on;", "dow*in01;", "dou*in01;", "eval*inlr=*on;",
+            "clear*in;", "clear*nokey*all rec;", "reset*nokey*all rec;", "in*lock*dtaara;", "out*lock*dtaara;", "unlock*dtaara;",
+            "test(de)*mdy *date;", "test(de)*cymd0 x;", "setll*start file;", "setgt*hival file;", "chain*loval file;", "reade*key file;",
+            "reade(n)*key file;", "readpe*key file;", "delete*loval file;", "on-error*program:*file;", "on-exit*in01;", "dsply*date;",
+            "snd-msg*info 'x';", "data-gen*start %data(doc) %gen(p);", "assert-t*on;" };
+        for (String statement : statements) {
+            String expected = statement.toUpperCase(Locale.ROOT).replace(" REC", " rec").replace(" FILE;", " file;").replace(" X;", " x;")
+                .replace("(DE)", "(de)").replace("*IN01", "*in01").replace("(N)", "(n)").replace("'X'", "'x'").replace("(DOC)", "(doc)")
+                .replace("(P)", "(p)");
+            assertEquals(expected, format(statement)[0].trim());
+        }
+
+        assertEquals("RETURN*YEAR*size;", format("return*year*size;")[0]);
+
+        // Assignment operators
+        assertEquals("in*=2;", format("in*=2;")[0]);
+        assertEquals("in**=2;", format("in**=2;")[0]);
     }
 
     @Test
@@ -240,7 +368,7 @@ public class CalculationCasingTest extends AbstractTestCase {
         formatter.getConfig().setFormatOperationCodesAndBuiltInFunctions(false);
 
         assertEquals("RETURN *on;", format("RETURN *ON;")[0]);
-        assertEquals("TEST(DE) *iso date;", format("TEST(DE) *ISO date;")[0]);
+        assertEquals("TEST(de) *iso date;", format("TEST(de) *ISO date;")[0]);
     }
 
     @Test
@@ -298,9 +426,8 @@ public class CalculationCasingTest extends AbstractTestCase {
     }
 
     /**
-     * An asterisk directly behind a special word is a multiplication, too. With
-     * a blank in front of it, it starts the next special word, such as in CLEAR
-     * *NOKEY *ALL.
+     * A special word is an operand, therefore the asterisk behind it is a
+     * multiplication, with and without a blank in front of it.
      */
     @Test
     public void multiplicationBehindSpecialWord_staysUnchanged() throws RpgleFormatterException {
@@ -308,9 +435,75 @@ public class CalculationCasingTest extends AbstractTestCase {
         setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
 
         assertEquals("total = *year*SIZE*KEY;", format("total = *YEAR*SIZE*KEY;")[0]);
+        assertEquals("total = *year *SIZE *KEY;", format("total = *YEAR *SIZE *KEY;")[0]);
         assertEquals("total = *year**SIZE;", format("total = *YEAR**SIZE;")[0]);
+        assertEquals("return *year *SIZE;", format("RETURN *YEAR *SIZE;")[0]);
+        assertArrayEquals(new String[] { "total = *year", "        *SIZE;" }, format("total = *YEAR", "        *SIZE;"));
         assertEquals("x = *on and*inlr;", format("x = *ON and*INLR;")[0]);
-        assertEquals("clear *nokey *all rec;", format("CLEAR *NOKEY *ALL rec;")[0]);
+    }
+
+    @Test
+    public void optionsOfOperationCodes() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        for (String blank : new String[] { "", " " }) {
+            assertEquals("clear *nokey" + blank + "*all rec;", format("CLEAR *NOKEY" + blank + "*ALL rec;")[0]);
+            assertEquals("reset(e) *nokey" + blank + "*all rec;", format("RESET(e) *NOKEY" + blank + "*ALL rec;")[0]);
+            assertEquals("in *lock" + blank + "*dtaara;", format("IN *LOCK" + blank + "*DTAARA;")[0]);
+            assertEquals("out *lock" + blank + "*dtaara;", format("OUT *LOCK" + blank + "*DTAARA;")[0]);
+        }
+        assertEquals("unlock *dtaara;", format("UNLOCK *DTAARA;")[0]);
+        assertEquals("test(de) *mdy *date;", format("TEST(de) *MDY *DATE;")[0]);
+        assertArrayEquals(new String[] { "test(de) *mdy", "         *date;" }, format("TEST(de) *MDY", "         *DATE;"));
+        assertArrayEquals(new String[] { "clear *nokey", "      *all rec;" }, format("CLEAR *NOKEY", "      *ALL rec;"));
+
+        // A field, that is named like an operation code
+        assertEquals("in = *year *SIZE;", format("in = *YEAR *SIZE;")[0]);
+    }
+
+    /**
+     * AND, OR, BY, TO and DOWNTO are operators only behind an operand. Else
+     * they are names, such as the field BY in {@code by*KEY}.
+     */
+    @Test
+    public void fieldsNamedLikeOperators_areOperands() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        for (String name : new String[] { "and", "or", "by", "to", "downto", "in", "BY" }) {
+            assertEquals("x = " + name + "*KEY;", format("x = " + name + "*KEY;")[0]);
+            assertEquals("x = a + (" + name + " *KEY);", format("x = a + (" + name + " *KEY);")[0]);
+            assertEquals("x = *on and " + name + "*KEY = 1;", format("x = *ON and " + name + "*KEY = 1;")[0]);
+        }
+        assertEquals("for by = by*KEY to to*KEY by by*KEY;", format("FOR by = by*KEY to to*KEY by by*KEY;", "ENDFOR;")[0]);
+    }
+
+    @Test
+    public void operators_areFollowedBySpecialWords() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        assertEquals("for i = 1 to *year by *month;", format("FOR i = 1 to *YEAR by *MONTH;", "ENDFOR;")[0]);
+        assertEquals("for i = *year downto *month;", format("FOR i = *YEAR downto *MONTH;", "ENDFOR;")[0]);
+        assertEquals("if *IN01 and *IN03 = *on;", format("IF *IN01 and *IN03 = *ON;", "ENDIF;")[0]);
+        assertEquals("if not *inlr or not *on;", format("IF not *INLR or not *ON;", "ENDIF;")[0]);
+        assertEquals("for-each b in *in;", format("FOR-EACH b in *IN;", "ENDFOR;")[0]);
+        assertEquals("for-each b in*in;", format("FOR-EACH b in*IN;", "ENDFOR;")[0]);
+        assertEquals("for-each in in arr;", format("FOR-EACH in in arr;", "ENDFOR;")[0]);
+    }
+
+    /** The parts of a name, that is continued with ..., are one name. */
+    @Test
+    public void continuedName_isOneOperand() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        assertArrayEquals(new String[] { "x = VERYLONG...", "    BY*KEY;" }, format("x = VERYLONG...", "    BY*KEY;"));
+        assertArrayEquals(new String[] { "x = VERYLONG... // *ON", "", "    NOT*KEY + *on;" },
+            format("x = VERYLONG... // *ON", "", "    NOT*KEY + *ON;"));
+        assertArrayEquals(new String[] { "x = VERY...", "    LONG...", "    AND and *on;" },
+            format("x = VERY...", "    LONG...", "    AND and *ON;"));
     }
 
     /**
@@ -356,6 +549,52 @@ public class CalculationCasingTest extends AbstractTestCase {
         setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
 
         assertEquals("msg = '*ON' + *on; // *ON", format("msg = '*ON' + *ON; // *ON")[0]);
+    }
+
+    /** The separator of a format is not part of the special word. */
+    @Test
+    public void dateAndTimeFormatsWithSeparator() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPER_CAMEL);
+
+        for (String separator : new String[] { "0", "/", "-", ".", ",", "&", "" }) {
+            assertEquals("d = %Date(x: *Cymd" + separator + ");", format("d = %date(x: *cymd" + separator + ");")[0]);
+            assertEquals("Test(de) *JobRun" + separator + " x;", format("test(de) *jobrun" + separator + " x;")[0]);
+        }
+        assertEquals("x = %Char(t: *Iso0) + %Char(d: *LongJul0);", format("x = %char(t: *iso0) + %char(d: *longjul0);")[0]);
+
+        // Not a format or more than one separator
+        assertEquals("x = f(*all0: *iso00: *omit0: *iso1);", format("x = f(*all0: *iso00: *omit0: *iso1);")[0]);
+
+        // A multiplication
+        assertEquals("x = price*iso0;", format("x = price*iso0;")[0]);
+    }
+
+    /** All formats with all of their separators. */
+    @Test
+    public void allDateAndTimeFormats() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        String[] formats = { "*MDY", "*DMY", "*YMD", "*JUL", "*MDYY", "*DMYY", "*YYMD", "*LONGJUL", "*CMDY", "*CDMY", "*CYMD", "*ISO", "*USA", "*EUR",
+            "*JIS", "*HMS", "*JOBRUN", "*LONGJOBRUN" };
+        for (String format : formats) {
+            for (String separator : new String[] { "", "0", "/", "-", ".", ",", "&", ":" }) {
+                String word = format + separator;
+                String expected = "x = %char(d: " + word.toLowerCase(Locale.ROOT) + ") + %char(*year *SIZE);";
+                assertEquals(expected, format("x = %char(d: " + word + ") + %char(*YEAR *SIZE);")[0]);
+                assertEquals("test(de) " + word.toLowerCase(Locale.ROOT) + " x;", format("TEST(de) " + word + " x;")[0]);
+            }
+        }
+    }
+
+    @Test
+    public void figurativeConstantsWithLiteral() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        assertEquals("x = *ALL'*on' + *ALLX'c1c2' + *ALLU'00c1' + *ALLG'oaai';",
+            format("x = *all'*on' + *allx'c1c2' + *allu'00c1' + *allg'oaai';")[0]);
     }
 
     private void setSpecialWordsStyle(KeywordCasingStyle style) {
