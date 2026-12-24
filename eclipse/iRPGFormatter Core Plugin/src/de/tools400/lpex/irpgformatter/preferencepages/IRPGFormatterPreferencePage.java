@@ -21,6 +21,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -130,6 +131,27 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
     @Override
     public void setVisible(boolean visible) {
         super.setVisible(visible);
+
+        if (visible) {
+            resetMinimumSize();
+        }
+    }
+
+    /**
+     * Sets the minimum size of the page back to the size, that its controls
+     * need. The dialog also takes the height of {@link #doComputeSize()} as the
+     * minimum height, so that the whole page would scroll in a smaller dialog.
+     */
+    private void resetMinimumSize() {
+
+        Composite parent = getControl().getParent();
+        while (parent != null && !(parent instanceof ScrolledComposite)) {
+            parent = parent.getParent();
+        }
+
+        if (parent != null) {
+            ((ScrolledComposite)parent).setMinSize(super.doComputeSize());
+        }
     }
 
     @Override
@@ -168,6 +190,27 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         previewPanel.setFocus();
 
         return container;
+    }
+
+    /**
+     * Asks for two thirds of the height of the screen, so that the dialog, with
+     * its title and its buttons, opens with about three quarters of it. The
+     * dialog limits its size to the screen and keeps a size, that the user has
+     * set, while it is open. Only RDi 9.9 remembers the size of the dialog and
+     * opens this page with it, also if it is smaller. A smaller dialog grows,
+     * when the user changes to this page from another one, and RDi 9.9
+     * remembers the new size.
+     */
+    @Override
+    protected Point doComputeSize() {
+
+        Point size = super.doComputeSize();
+
+        // The dialog may not have its position yet, when it is opened.
+        Composite window = getShell().getParent() != null ? getShell().getParent() : getShell();
+        size.y = Math.max(size.y, window.getMonitor().getClientArea().height * 2 / 3);
+
+        return size;
     }
 
     /**
