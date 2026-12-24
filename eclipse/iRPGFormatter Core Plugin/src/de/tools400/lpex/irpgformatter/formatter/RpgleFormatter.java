@@ -441,13 +441,17 @@ public class RpgleFormatter implements ILineNumberProvider {
                     stmtOutput.add(indentComment(comment, commentIndent, statement.getStartLineNumber()));
                 }
             }
-            stmtOutput.addAll(formatLine(statement, type, indent));
+            List<String> formattedLines = formatLine(statement, type, indent);
+            if (isDeclaration(type)) {
+                checkDeclaration(statement, type, formattedLines);
+            }
+            stmtOutput.addAll(formattedLines);
             return stmtOutput;
         } catch (Exception e) {
             Throwable unexpectedCause = null;
             if (e instanceof LineOverflowException) {
                 ((LineOverflowException)e).setLineNumbers(statement.getStartLineNumber(), statement.getEndLineNumber());
-            } else {
+            } else if (!(e instanceof DeclarationChangedException)) {
                 unexpectedCause = e;
             }
             errors.add(
@@ -457,6 +461,33 @@ public class RpgleFormatter implements ILineNumberProvider {
             // via getErrors(). The original lines contain the embedded
             // comments, too, so they must not be added again.
             return new ArrayList<>(statement.getOriginalStatements());
+        }
+    }
+
+    /**
+     * Compares the formatted lines of a declaration with the original
+     * statement. A declaration is rebuilt from its tokens, therefore a part,
+     * that the tokenizer does not understand, could change its meaning.
+     *
+     * @throws DeclarationChangedException if the content would change
+     */
+    private static void checkDeclaration(CollectedStatement statement, StatementType type, List<String> formattedLines)
+        throws RpgleFormatterException {
+
+        CollectedStatement formattedStatement = new CollectedStatement();
+        StringBuilder commentBehind = new StringBuilder();
+        for (String line : formattedLines) {
+            if (!formattedStatement.isComplete()) {
+                formattedStatement.add(line);
+            } else {
+                // A comment behind the semicolon, that did not fit into the
+                // line
+                commentBehind.append(' ').append(line.trim());
+            }
+        }
+
+        if (!DeclarationComparator.isSameDeclaration(type, statement.getStatement(), formattedStatement.getStatement() + commentBehind)) {
+            throw new DeclarationChangedException(statement.getStartLineNumber());
         }
     }
 
@@ -718,6 +749,34 @@ public class RpgleFormatter implements ILineNumberProvider {
     }
 
     /**
+     * Returns <code>true</code> for a declaration, that is rebuilt from its
+     * tokens.
+     */
+    private static boolean isDeclaration(StatementType type) {
+
+        switch (type) {
+        case CTL_OPT:
+        case DCL_C:
+        case DCL_DS:
+        case DCL_PR:
+        case DCL_PI:
+        case DCL_ENUM:
+        case DCL_PROC:
+        case DCL_F:
+        case DCL_S:
+        case DCL_SUBF:
+        case END_DS:
+        case END_PR:
+        case END_PI:
+        case END_ENUM:
+        case END_PROC:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    /**
      * Formats the **free directive: without indent, but in the casing of the
      * special words.
      */
@@ -967,24 +1026,7 @@ public class RpgleFormatter implements ILineNumberProvider {
      */
     private List<String> formatWithEmbeddedDirectives(CollectedStatement statement, StatementType type, int indent) throws RpgleFormatterException {
 
-        switch (type) {
-        case CTL_OPT:
-        case DCL_C:
-        case DCL_DS:
-        case DCL_PR:
-        case DCL_PI:
-        case DCL_ENUM:
-        case DCL_PROC:
-        case DCL_F:
-        case DCL_S:
-        case DCL_SUBF:
-        case END_DS:
-        case END_PR:
-        case END_PI:
-        case END_ENUM:
-        case END_PROC:
-            break;
-        default:
+        if (!isDeclaration(type)) {
             return formatKeepOriginal(statement);
         }
 

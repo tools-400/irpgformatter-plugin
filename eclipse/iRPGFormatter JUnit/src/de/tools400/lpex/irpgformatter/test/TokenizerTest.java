@@ -426,6 +426,76 @@ public class TokenizerTest extends AbstractTestCase {
         assertEquals("//\tit's\ta 'flag'\t:\tyes", tokens[4].getValue());
     }
 
+    /**
+     * A figurative constant *ALL'...' is one token, whatever its literal
+     * contains.
+     */
+    @Test
+    public void test_figurativeConstant_isOneToken() throws RpgleFormatterException {
+
+        String[] constants = { "*all'ab cd'", "*ALL'- '", "*all'a:b'", "*all'a;b'", "*all'a(b'", "*all')'", "*all'it''s me'", "*allx'C1C2'",
+            "*ALLU'00410042'", "*allg'oK1K2i'" };
+
+        for (String constant : constants) {
+            IToken[] tokens = tokenizer.tokenize("dcl-c DASHES " + constant + ";", StatementType.DCL_C);
+            assertEquals(constant, 4, tokens.length);
+            assertEquals(constant, tokens[2].getValue());
+            assertEquals(TokenType.EOL, tokens[3].getType());
+
+            tokens = tokenizer.tokenize("inz(" + constant + ")");
+            assertEquals(constant, 1, tokens.length);
+            assertEquals(constant, 1, tokens[0].getNumChildren());
+            assertEquals(constant, tokens[0].getChild(0).getValue());
+        }
+    }
+
+    /**
+     * A parameter is never a keyword or a data type, but a name can be spelled
+     * like one.
+     */
+    @Test
+    public void test_parameter_spelledLikeKeywordOrDataType_isName() throws RpgleFormatterException {
+
+        for (String parameters : new String[] { "(value:date:text)", "(value : date : text)", "( value: date: text )" }) {
+            IToken[] tokens = tokenizer.tokenize("overload" + parameters);
+            assertEquals(parameters, TokenType.KEYWORD, tokens[0].getType());
+            assertEquals(parameters, 3, tokens[0].getNumChildren());
+            for (IToken child : tokens[0].getChildren()) {
+                assertEquals(parameters, TokenType.NAME, child.getType());
+            }
+        }
+    }
+
+    @Test
+    public void test_indexedParameter_spelledLikeKeywordOrDataType_isFunction() throws RpgleFormatterException {
+
+        for (String name : new String[] { "value", "date", "arr" }) {
+            IToken[] tokens = tokenizer.tokenize("inz(%addr(" + name + "(3)))");
+            IToken element = tokens[0].getChild(0).getChild(0);
+            assertEquals(name, TokenType.FUNCTION, element.getType());
+            assertEquals(name, element.getValue());
+            assertEquals("3", element.getChild(0).getValue());
+        }
+    }
+
+    @Test
+    public void test_nameOfEndStatement_matchesKeyword() throws RpgleFormatterException {
+
+        StatementType[] types = { StatementType.END_DS, StatementType.END_PR, StatementType.END_PI, StatementType.END_ENUM, StatementType.END_PROC };
+        for (StatementType type : types) {
+            for (String name : new String[] { "main", "date" }) {
+                IToken[] tokens = tokenizer.tokenize(type.name().replace('_', '-') + " " + name + ";", type);
+                assertEquals(TokenType.DCL, tokens[0].getType());
+                assertEquals(type + " " + name, TokenType.NAME, tokens[1].getType());
+                assertEquals(TokenType.EOL, tokens[2].getType());
+            }
+        }
+
+        IToken[] tokens = tokenizer.tokenize("dcl-ds text extname('F') end-ds text;", StatementType.DCL_DS);
+        assertEquals(TokenType.DCL, tokens[3].getType());
+        assertEquals(TokenType.NAME, tokens[4].getType());
+    }
+
     private void assertSameTokensWithTabs(String statement, StatementType context) throws RpgleFormatterException {
 
         IToken[] expected = tokenizer.tokenize(statement, context);

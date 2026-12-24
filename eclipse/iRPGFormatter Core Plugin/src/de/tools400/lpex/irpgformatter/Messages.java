@@ -182,6 +182,7 @@ public class Messages extends NLS {
     public static String Error_Error_on_line_A_Token_of_type_B_not_found;
     public static String Error_Error_on_line_A_Unexpected_token_of_type_B;
     public static String Error_Error_on_line_A_Unexpected_statement_of_type_B;
+    public static String Error_Error_on_line_A_Formatting_would_change_the_statement;
     public static String Error_Error_on_line_A_B_is_not_closed_before_C_of_line_D;
     public static String Error_Error_on_line_A_B_is_not_closed_by_C;
     public static String ColumnLabel_Message;

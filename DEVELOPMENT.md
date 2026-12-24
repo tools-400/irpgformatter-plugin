@@ -98,7 +98,11 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
    which line it keeps the indent. **Format declarations** and **Format calculations** decide, which statements are formatted; a
    comment line follows the statement after it.
    * Declarations are tokenized and rebuilt by `FormatterUtils` with the rules. A declaration with `/IF` ... `/ENDIF`
-     between its lines is formatted section by section.
+     between its lines is formatted section by section. A parameter of a keyword is never a keyword or a data type for
+     `Tokenizer`, but a name can be spelled like one, such as `text` in `like(text)`.
+   * `DeclarationComparator` compares each formatted declaration with the original one, without the tokenizer. If they differ
+     in more than the casing, the blanks and the changes of the rules, the declaration keeps its original lines
+     (`DeclarationChangedException`). A new rule, that changes more, must be added to `DeclarationComparator`.
    * Calculations are formatted by `CalculationStatementFormatter`: embedded SQL, outer parentheses, casing, indentation.
    * If a statement cannot be formatted (`LineOverflowException`, `RpgleFormatterException`), it keeps its original lines
      and becomes a `FormatError`. Unexpected exceptions are logged with their stack trace.
@@ -407,6 +411,10 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-24: the compiler rejects an expression as the parameter of a keyword
+  and as the value of a constant, such as `dim(MAX_A + 1)`, `inz('a' + 'b')`, `const(5 + 3)` and `dcl-c X 5 * 3` (RNF0312,
+  RNF3312 etc.). The tokenizer does not know them either; `DeclarationComparator` keeps such a declaration as it is. The
+  index of an array in `inz(%addr(arr(3)))` and a figurative constant like `*all'a: b'` are accepted.
 * IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, stream file and source member, 2026-12-24: the RPG compiler accepts a
   tab between the words of a statement, in front of a sub-field, parameter or calculation, in a literal and at the end of a
   line. It rejects a tab in front of a `DCL-xx` or `END-xx`, that starts a statement. `Tokenizer.replaceTabs()` therefore

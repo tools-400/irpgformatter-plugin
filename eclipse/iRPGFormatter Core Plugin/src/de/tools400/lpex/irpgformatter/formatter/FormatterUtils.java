@@ -281,11 +281,7 @@ public class FormatterUtils implements RpgleSourceConstants {
             throw new UnexpectedTokenException(token, getLineNumber());
         }
 
-        if (token.haveChildren()) {
-            return formatWithParameters(line, token, maxLineLength, new NullFormattingRule());
-        } else {
-            return formatOther(line, token, maxLineLength, new NullFormattingRule());
-        }
+        return formatWithParameters(line, token, maxLineLength, new NullFormattingRule());
     }
 
     public String[] formatKeywordWithParameters(String line, IToken token, int maxLineLength) throws RpgleFormatterException {
@@ -316,10 +312,21 @@ public class FormatterUtils implements RpgleSourceConstants {
 
     public String[] formatWithParameters(String line, IToken token, int maxLineLength, IFormattingRule... formattingRule)
         throws RpgleFormatterException {
+        return formatWithParameters(line, token, maxLineLength, "", "", formattingRule);
+    }
+
+    /**
+     * Formats a token with its parameters. If the token is a parameter itself,
+     * the prefix and the suffix are the delimiters around it. They stay with
+     * the token, when it is broken.
+     */
+    private String[] formatWithParameters(String line, IToken token, int maxLineLength, String prefix, String suffix,
+        IFormattingRule... formattingRule) throws RpgleFormatterException {
 
         String startKeyword = FormattingRules.applyFormattingRule(token.getValue(), formattingRule) + OPEN_BRACKET;
+        String endKeyword = CLOSE_BRACKET + suffix;
         IToken[] children = token.getChildren();
-        String completeFunction = startKeyword + buildParameters(children) + CLOSE_BRACKET;
+        String completeFunction = prefix + startKeyword + buildParameters(children) + endKeyword;
 
         // Try the complete line.
         if (line.length() + completeFunction.length() <= maxLineLength) {
@@ -330,16 +337,17 @@ public class FormatterUtils implements RpgleSourceConstants {
 
         String currentLine;
         if (config.isBreakBeforeKeyword()) {
-            currentLine = startOnNewLine(result, line, startKeyword, maxLineLength);
+            currentLine = startOnNewLine(result, line, StringUtils.trimL(prefix) + startKeyword, maxLineLength);
         } else {
-            currentLine = startOnSameLine(result, line, startKeyword, completeFunction, maxLineLength);
+            int lengthOfParameters = completeFunction.length() - endKeyword.length();
+            currentLine = startOnSameLine(result, line, prefix, startKeyword, lengthOfParameters, maxLineLength);
         }
 
         for (String parameterLine : formatParameters(currentLine, children, maxLineLength)) {
             result.add(StringUtils.trimR(parameterLine));
         }
 
-        closeBracket(result, maxLineLength);
+        closeBracket(result, endKeyword, maxLineLength);
 
         return result.toArray(new String[0]);
     }
@@ -373,22 +381,25 @@ public class FormatterUtils implements RpgleSourceConstants {
      * line, so that the bracket does not stand alone on the next line.
      *
      * @param result the complete lines; gets the ended lines
+     * @param prefix the delimiter in front of the keyword
+     * @param lengthOfParameters the length of the prefix, the keyword and the
+     *        parameters without the closing bracket
      * @return the line, to which the parameters are added
      */
-    private String startOnSameLine(List<String> result, String line, String startKeyword, String completeFunction, int maxLineLength) {
+    private String startOnSameLine(List<String> result, String line, String prefix, String startKeyword, int lengthOfParameters, int maxLineLength) {
 
         String subIndent = formattingRules.createIndent(1);
 
         String currentLine;
-        if (line.length() + startKeyword.length() < maxLineLength) {
-            currentLine = line + startKeyword;
+        if (line.length() + prefix.length() + startKeyword.length() < maxLineLength) {
+            currentLine = line + prefix + startKeyword;
         } else {
             // Line overflow. Trim line.
             result.add(StringUtils.trimR(line));
-            currentLine = subIndent + startKeyword;
+            currentLine = subIndent + StringUtils.trimL(prefix) + startKeyword;
         }
 
-        if (line.length() + completeFunction.length() - CLOSE_BRACKET.length() == maxLineLength) {
+        if (line.length() + lengthOfParameters <= maxLineLength) {
             // Line overflow. Trim line.
             result.add(StringUtils.trimR(currentLine));
             currentLine = subIndent;
@@ -398,17 +409,17 @@ public class FormatterUtils implements RpgleSourceConstants {
     }
 
     /**
-     * Adds the closing bracket to the last line or, if it does not fit, on a
-     * continuation line.
+     * Adds the closing bracket and the delimiter behind it to the last line or,
+     * if they do not fit, on a continuation line.
      */
-    private void closeBracket(List<String> result, int maxLineLength) {
+    private void closeBracket(List<String> result, String endKeyword, int maxLineLength) {
 
         int lastIndex = result.size() - 1;
         String lastLine = result.get(lastIndex);
-        if (lastLine.length() + CLOSE_BRACKET.length() <= maxLineLength) {
-            result.set(lastIndex, lastLine + CLOSE_BRACKET);
+        if (lastLine.length() + endKeyword.length() <= maxLineLength) {
+            result.set(lastIndex, lastLine + endKeyword);
         } else {
-            result.add(formattingRules.createIndent(1) + CLOSE_BRACKET);
+            result.add(formattingRules.createIndent(1) + endKeyword);
         }
     }
 
@@ -426,6 +437,10 @@ public class FormatterUtils implements RpgleSourceConstants {
     }
 
     private String[] formatParameters(String line, IToken[] tokens, int maxLineLength) throws RpgleFormatterException {
+
+        if (tokens.length == 0) {
+            return new String[] { line };
+        }
 
         String currentLine = line;
 
@@ -469,15 +484,15 @@ public class FormatterUtils implements RpgleSourceConstants {
             parameterParts = notBreakableWithRules(currentLine, token, maxLineLength, prefix, suffix,
                 new FormatSpecialWordsRule(config.getSpecialWords(), config.getKeywordCasingStyle()));
         } else if (token.getType() == TokenType.DATA_TYPE && !token.haveChildren()) {
-            // A name, that is a data type for the tokenizer, such as the
-            // sub-field date in overlay(date): formatted like on one line, see
+            // The value of a constant, that is a data type for the tokenizer
+            // and that is wrapped in const(): formatted like on one line, see
             // formatParameter().
             parameterParts = notBreakableWithRules(currentLine, token, maxLineLength, prefix, suffix,
                 new FormatDataTypeRule(config.getDataTypes(), config.getKeywordCasingStyle()));
         } else if (token.getType() == TokenType.OTHER || isLiteralAsAWhole(token)) {
             parameterParts = notBreakableWithRules(currentLine, token, maxLineLength, prefix, suffix, new NullFormattingRule());
         } else if (token.getType() == TokenType.FUNCTION) {
-            parameterParts = formatFunctionWithParameters(currentLine, token, maxLineLength);
+            parameterParts = formatWithParameters(currentLine, token, maxLineLength, prefix, suffix, new NullFormattingRule());
         } else if (token.getType() == TokenType.KEYWORD) {
             parameterParts = formatKeywordWithParameters(currentLine, token, maxLineLength);
         } else {

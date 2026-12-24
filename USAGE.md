@@ -720,7 +720,9 @@ line of the first one, and the view is shown without taking the focus, with the 
 can also open it with **Window > Show View > Other... > iRPGFormatter**.
 
 - **Errors**: A statement, that cannot be formatted, e.g. because a line would exceed the end column, stays unchanged. All
-  other statements are formatted.
+  other statements are formatted. A declaration also stays unchanged, if more than its blanks and its casing would change,
+  because the formatter does not understand a part of it, such as the expression in `DIM(MAX + 1)`, which the compiler
+  rejects, too.
 - **Warnings**: The source is formatted, but the indentation after the reported line may be wrong.
 - **Source not formatted**: Each declaration block, that is not closed, is an error, e.g.
   `Error on line #196: DCL-DS SYNCIFSWRF is not closed before END-PROC of line #374.` The source stays unchanged.

@@ -12,6 +12,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
@@ -27,6 +28,7 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * <li>LITERAL - 'my literal', x'C1C2', u'00410042'</li>
  * <li>DATE_TIME_LITERAL - d'2026-11-20', t'12:00:00'</li>
  * <li>GRAPHIC_LITERAL - g'oK1K2i'</li>
+ * <li>OTHER - *all'a b', 5, *hms&amp;</li>
  * <li>FUNCTION - function(...)</li>
  * <li>SPECIAL_WORD - function(parameter1: parameter2: literal: ...)</li>
  * </ul>
@@ -36,11 +38,21 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * <li>Literals: COPYRIGHT('Copyright 2026, My Company')</li>
  * <li>Names: EXTPROC(pProcPointer)</li>
  * </ul>
+ * A parameter is never a keyword or a data type. A name, that is spelled like
+ * one, is a NAME, such as <code>text</code> in <code>like(text)</code>, or a
+ * FUNCTION, if it has an index, such as <code>value(3)</code>.
  */
 public class Tokenizer implements RpgleSourceConstants {
 
     private static final char TAB = '\t';
     private static final char BLANK = ' ';
+
+    /**
+     * Start of a figurative constant with a literal: <code>*ALL'x..'</code>,
+     * <code>*ALLG'oK1K2i'</code>, <code>*ALLU'XxxxYyyy'</code> or
+     * <code>*ALLX'x1..'</code>, see ILE RPG Reference 7.3, page 204
+     */
+    private static final Pattern FIGURATIVE_CONSTANT_PATTERN = Pattern.compile("\\*ALL[GUX]?'", Pattern.CASE_INSENSITIVE);
 
     private final FormatterConfig config;
 
@@ -72,12 +84,20 @@ public class Tokenizer implements RpgleSourceConstants {
      *        forced-name handling
      */
     public IToken[] tokenize(String value, StatementType context) throws RpgleFormatterException {
+        return tokenize(value, context, false);
+    }
+
+    /**
+     * Tokenizes a statement or the parameters of a keyword, function or data
+     * type.
+     */
+    private IToken[] tokenize(String value, StatementType context, boolean isParameters) throws RpgleFormatterException {
 
         List<IToken> tokens = new LinkedList<>();
 
         String remaining = replaceTabs(value).trim();
 
-        TokenType tokenType = classifyToken(remaining, context, tokens);
+        TokenType tokenType = classifyToken(remaining, context, tokens, isParameters);
         IToken token = null;
         int offset = 0;
 
@@ -122,7 +142,7 @@ public class Tokenizer implements RpgleSourceConstants {
                 }
 
                 token = null;
-                tokenType = classifyToken(remaining, context, tokens);
+                tokenType = classifyToken(remaining, context, tokens, isParameters);
             } else {
                 throw new RpgleFormatterException("No token found!");
             }
@@ -221,6 +241,11 @@ public class Tokenizer implements RpgleSourceConstants {
         return token;
     }
 
+    /**
+     * Returns the index behind the token, that starts the line. The literal of
+     * a figurative constant, such as <code>*all'a: b'</code>, belongs to the
+     * token with its blanks, colons, brackets and semicolons.
+     */
     private int findEndOfToken(String line) {
 
         String currentChar;
@@ -232,6 +257,8 @@ public class Tokenizer implements RpgleSourceConstants {
                 break;
             } else if (COLON.equals(currentChar) || OPEN_BRACKET.equals(currentChar) || SEMICOLON.equals(currentChar)) {
                 break;
+            } else if (SINGLE_QUOTE.equals(currentChar)) {
+                i = findEndOfLiteral(line, i) - 1;
             }
         }
         return i;
@@ -328,7 +355,7 @@ public class Tokenizer implements RpgleSourceConstants {
         IToken token = createToken(type, name, rawValue, offset);
 
         if (parameters.length() > 0) {
-            IToken[] argTokens = tokenize(parameters);
+            IToken[] argTokens = tokenize(parameters, null, true);
             for (IToken argToken : argTokens) {
                 token.addChild(argToken);
             }
@@ -432,17 +459,21 @@ public class Tokenizer implements RpgleSourceConstants {
         return line.length();
     }
 
-    private TokenType classifyToken(String line, StatementType context, List<IToken> previousTokens) {
+    private TokenType classifyToken(String line, StatementType context, List<IToken> previousTokens, boolean isParameter) {
 
         if (StringUtils.isNullOrEmpty(line)) {
             return null;
         }
 
-        if (line.toUpperCase(Locale.ROOT).startsWith("CTL-OPT")) {
-            return TokenType.CTL;
-        } else if (line.toUpperCase(Locale.ROOT).startsWith("DCL-") || line.toUpperCase(Locale.ROOT).startsWith("END-")) {
-            return TokenType.DCL;
-        } else if (line.startsWith(COMMENT)) {
+        if (!isParameter) {
+            if (line.toUpperCase(Locale.ROOT).startsWith("CTL-OPT")) {
+                return TokenType.CTL;
+            } else if (line.toUpperCase(Locale.ROOT).startsWith("DCL-") || line.toUpperCase(Locale.ROOT).startsWith("END-")) {
+                return TokenType.DCL;
+            }
+        }
+
+        if (line.startsWith(COMMENT)) {
             return TokenType.COMMENT;
         } else if (checkEndOfLine(line)) {
             return TokenType.EOL;
@@ -452,6 +483,8 @@ public class Tokenizer implements RpgleSourceConstants {
             return TokenType.DATE_TIME_LITERAL;
         } else if (checkGraphic(line)) {
             return TokenType.GRAPHIC_LITERAL;
+        } else if (FIGURATIVE_CONSTANT_PATTERN.matcher(line).lookingAt()) {
+            return TokenType.OTHER;
         } else if (checkSpecialWord(line)) {
             return TokenType.SPECIAL_WORD;
         }
@@ -465,11 +498,17 @@ public class Tokenizer implements RpgleSourceConstants {
             return TokenType.NAME;
         }
 
-        if (checkKeyword(line)) {
-            return TokenType.KEYWORD;
-        } else if (checkDataType(line)) {
-            return TokenType.DATA_TYPE;
-        } else if (checkFunction(line)) {
+        // A parameter is never a keyword or a data type, but a name can be
+        // spelled like one.
+        if (!isParameter) {
+            if (checkKeyword(line)) {
+                return TokenType.KEYWORD;
+            } else if (checkDataType(line)) {
+                return TokenType.DATA_TYPE;
+            }
+        }
+
+        if (checkFunction(line)) {
             return TokenType.FUNCTION;
         } else if (checkNameToken(line)) {
             return TokenType.NAME;
@@ -494,20 +533,12 @@ public class Tokenizer implements RpgleSourceConstants {
             return false;
         }
 
-        int tokenIndex = previousTokens.size();
-
         switch (context) {
         case DCL_SUBF:
             // Sub-fields start with the field name. An optional leading
             // DCL-* token (e.g. `DCL-SUBF`) shifts the name to the next
             // position.
-            if (tokenIndex == 0) {
-                return true;
-            }
-            if (tokenIndex == 1 && previousTokens.get(0).getType() == TokenType.DCL) {
-                return true;
-            }
-            return false;
+            return previousTokens.isEmpty() || isBehindDeclarationType(previousTokens);
         case DCL_S:
         case DCL_F:
         case DCL_C:
@@ -516,11 +547,22 @@ public class Tokenizer implements RpgleSourceConstants {
         case DCL_PI:
         case DCL_PROC:
         case DCL_ENUM:
-            // dcl-<kind> <name> ... — the name is the second token.
-            return tokenIndex == 1;
+        case END_DS:
+        case END_PR:
+        case END_PI:
+        case END_PROC:
+        case END_ENUM:
+            // dcl-<kind> <name> ... — the name is the second token. It also
+            // follows an end-<kind>, that may end the block in the same
+            // statement, e.g. `dcl-ds <name> extname('F') end-ds <name>`.
+            return isBehindDeclarationType(previousTokens);
         default:
             return false;
         }
+    }
+
+    private static boolean isBehindDeclarationType(List<IToken> previousTokens) {
+        return !previousTokens.isEmpty() && previousTokens.get(previousTokens.size() - 1).getType() == TokenType.DCL;
     }
 
     /**
@@ -633,8 +675,6 @@ public class Tokenizer implements RpgleSourceConstants {
 
     private boolean checkFunction(String line) {
 
-        String function = line;
-
         String currentChar;
         for (int i = 0; i < line.length(); i++) {
             currentChar = line.substring(i, i + 1);
@@ -649,12 +689,7 @@ public class Tokenizer implements RpgleSourceConstants {
                 // function must have parameters
                 return false;
             } else if (OPEN_BRACKET.equals(currentChar)) {
-                function = line.substring(0, i).trim();
-                Set<String> keywordKeys = config.getKeywords().keySet();
-                if (!keywordKeys.contains(function.toUpperCase(Locale.ROOT))) {
-                    return true;
-                }
-                break;
+                return true;
             }
         }
 

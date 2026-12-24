@@ -30,6 +30,8 @@ import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.input.TextLinesInput;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
+import de.tools400.lpex.irpgformatter.preferences.KeywordCasingStyle;
+import de.tools400.lpex.irpgformatter.preferences.ParameterSpacingStyle;
 import de.tools400.lpex.irpgformatter.statement.CollectedStatement;
 
 /**
@@ -2109,6 +2111,178 @@ public class RpgleFormatterTest extends AbstractTestCase {
 
         assertArrayEquals(expected, result);
         assertEquals(0, formatter.getErrorCount());
+    }
+
+    // --- names and literals, that were changed ---
+
+    @Test
+    public void format_figurativeConstant_keepsItsLiteral() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "dcl-s a char(10) inz(*all'ab cd');",
+            "dcl-s b char(10) inz( *all'a:b' );",
+            "dcl-s c char(10) inz(*all'a;b');",
+            "dcl-s d char(10) inz(*all'a(b');",
+            "dcl-c E *all'-  ';"
+        ), 0).toLines();
+
+        String[] expected = {
+            "dcl-s a char(10) inz(*all'ab cd');",
+            "dcl-s b char(10) inz(*all'a:b');",
+            "dcl-s c char(10) inz(*all'a;b');",
+            "dcl-s d char(10) inz(*all'a(b');",
+            "dcl-c E *all'-  ';"
+        };
+        // @formatter:on
+
+        assertArrayEquals(expected, result);
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    /**
+     * A field can be spelled like a keyword or a data type. Without the index,
+     * %ADDR returns the address of the first element.
+     */
+    @Test
+    public void format_indexOfFieldSpelledLikeKeyword_isKept() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-s p1 pointer inz(%addr(value(3)));",
+            "dcl-s p2 pointer inz(%addr(date(4)));"
+        };
+        // @formatter:on
+
+        assertArrayEquals(source, formatter.format(new TextLinesInput(source), 0).toLines());
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    @Test
+    public void format_parameterSpelledLikeKeyword_keepsItsCasing() throws RpgleFormatterException {
+
+        formatter.getConfig().setKeywordCasingStyle(KeywordCasingStyle.UPPERCASE);
+
+        // @formatter:off
+        String[] result = formatter.format(new TextLinesInput(
+            "ctl-opt main(main);",
+            "dcl-pr doIt overload(value:date : text);",
+            "dcl-s line like(text);"
+        ), 0).toLines();
+
+        String[] expected = {
+            "CTL-OPT MAIN(main);",
+            "DCL-PR doIt OVERLOAD(value: date: text);",
+            "DCL-S line LIKE(text);"
+        };
+        // @formatter:on
+
+        assertArrayEquals(expected, result);
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    @Test
+    public void format_endProcNameSpelledLikeKeyword() throws RpgleFormatterException {
+
+        for (String name : new String[] { "main", "date" }) {
+            String[] source = { "dcl-proc " + name + ";", "end-proc " + name + ";" };
+
+            formatter.getConfig().setRemoveEndProcName(false);
+            assertArrayEquals(source, formatter.format(new TextLinesInput(source), 0).toLines());
+
+            formatter.getConfig().setRemoveEndProcName(true);
+            assertArrayEquals(new String[] { "dcl-proc " + name + ";", "end-proc;" }, formatter.format(new TextLinesInput(source), 0).toLines());
+        }
+    }
+
+    /**
+     * The colon between two parameters must not get lost, if the line is
+     * broken.
+     */
+    @Test
+    public void format_brokenParameters_keepTheirDelimiter() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-f display workstn sfile(controlRecord1:recno) sfile(text : recordNumber2) usropn;",
+            "dcl-ds ds1;",
+            "  field1 char(10) overlay(myData: %size(field1));",
+            "  field2 char(10) overlay(myDataStructure: %size(field2: *all));",
+            "end-ds;"
+        };
+        // @formatter:on
+
+        for (boolean isDelimiterBefore : new boolean[] { false, true }) {
+            for (boolean isBreakBeforeKeyword : new boolean[] { false, true }) {
+                for (ParameterSpacingStyle spacing : ParameterSpacingStyle.values()) {
+                    formatter.getConfig().setDelimiterBeforeParameter(isDelimiterBefore);
+                    formatter.getConfig().setBreakBeforeKeyword(isBreakBeforeKeyword);
+                    formatter.getConfig().setParameterSpacingStyle(spacing);
+                    for (int length = 34; length <= 90; length++) {
+                        formatter.setSourceLength(length);
+                        String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+                        assertEquals(joinLines(source), joinLines(result));
+                        assertEquals(0, formatter.getErrorCount());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    public void format_brokenFunctionParameter() throws RpgleFormatterException {
+
+        String source = "dcl-s myField char(10) overlay(myDataStructure: %size(field2: *all));";
+
+        formatter.setSourceLength(55);
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "dcl-s myField char(10) overlay(myDataStructure: %size(",
+            "  field2: *all));"
+        }, formatter.format(new TextLinesInput(source), 0).toLines());
+
+        formatter.getConfig().setDelimiterBeforeParameter(true);
+        formatter.getConfig().setBreakBeforeKeyword(true);
+        formatter.setSourceLength(40);
+        assertArrayEquals(new String[] {
+            "dcl-s myField char(10)",
+            "  overlay(myDataStructure",
+            "  : %size(field2: *all));"
+        }, formatter.format(new TextLinesInput(source), 0).toLines());
+        // @formatter:on
+    }
+
+    // --- comparison of the declaration before and after formatting ---
+
+    /**
+     * The compiler rejects an expression as the parameter of a keyword. The
+     * formatter does not know it either and must not change it.
+     */
+    @Test
+    public void format_declarationThatWouldBeChanged_isKeptAndReported() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-s a   char(10) dim(MAX_A + 1);",
+            "dcl-s b   char(10);"
+        };
+        // @formatter:on
+
+        String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+
+        assertArrayEquals(new String[] { "dcl-s a   char(10) dim(MAX_A + 1);", "dcl-s b char(10);" }, result);
+        assertEquals(1, formatter.getErrorCount());
+        assertEquals(1, formatter.getErrors().get(0).getStartLineNumber());
+        assertEquals("Error on line #1: The statement was not formatted, because its content would change. Check its syntax.",
+            formatter.getErrorMessages()[0]);
+        assertNull(formatter.getErrors().get(0).getCause());
+    }
+
+    /**
+     * Joins the lines without blanks and continued names.
+     */
+    private static String joinLines(String[] lines) {
+        return String.join("", lines).replace(" ", "").replace("...", "");
     }
 
     private String buildStatement(String[] result) throws RpgleFormatterException {
