@@ -47,8 +47,9 @@ public class RpgleInputFactory {
      * Creates an {@link IRpgleInput} from an LPEX view for the selected range.
      * If no selection exists, returns an input for the entire view.
      * <p>
-     * If the selection starts or ends inside a block (DCL-DS, DCL-PR, DCL-PI),
-     * the selection is automatically expanded to include the complete block(s).
+     * If the selection starts or ends inside a block (DCL-DS, DCL-PROC, DCL-PR,
+     * DCL-PI, DCL-ENUM), the selection is automatically expanded to include the
+     * complete block(s).
      * </p>
      *
      * @param view the LPEX view

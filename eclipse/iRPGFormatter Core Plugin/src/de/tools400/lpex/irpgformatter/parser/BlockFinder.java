@@ -22,7 +22,7 @@ import de.tools400.lpex.irpgformatter.utils.LpexViewUtils;
 
 /**
  * Utility class for finding declaration block boundaries (DCL-DS/END-DS,
- * DCL-PR/END-PR, DCL-PI/END-PI).
+ * DCL-PROC/END-PROC, DCL-PR/END-PR, DCL-PI/END-PI, DCL-ENUM/END-ENUM).
  */
 public final class BlockFinder {
 
@@ -262,7 +262,8 @@ public final class BlockFinder {
     }
 
     /**
-     * Checks if a line is a block start statement (DCL-DS, DCL-PR, DCL-PI).
+     * Checks if a line is a block start statement (DCL-DS, DCL-PROC, DCL-PR,
+     * DCL-PI, DCL-ENUM).
      */
     private static boolean isBlockStart(String line) {
 
@@ -280,7 +281,8 @@ public final class BlockFinder {
     }
 
     /**
-     * Checks if a line is a block end statement (END-DS, END-PR, END-PI).
+     * Checks if a line is a block end statement (END-DS, END-PROC, END-PR,
+     * END-PI, END-ENUM).
      */
     private static boolean isBlockEnd(String line) {
         if (line == null) {

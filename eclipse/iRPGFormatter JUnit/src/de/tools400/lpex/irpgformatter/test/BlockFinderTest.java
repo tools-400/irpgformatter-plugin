@@ -157,7 +157,7 @@ public class BlockFinderTest extends AbstractTestCase {
         assertFalse(BlockFinder.isInsideBlock(lines, 0));
     }
 
-    // --- Selection expansion tests (simulated without LpexView) ---
+    // --- Selection expansion tests (without LpexView) ---
 
     @Test
     public void expandSelection_selectionStartsInsideBlock() throws RpgleFormatterException {
@@ -165,24 +165,9 @@ public class BlockFinderTest extends AbstractTestCase {
         // Selection should expand to include dcl-ds
         String[] lines = { "dcl-ds myDs;", "  field1 char(10);", "  field2 int;", "end-ds;" };
 
-        // Selection starts at field1 (line 1), ends at end-ds (line 3)
-        // Should expand to include dcl-ds (line 0)
-        int startIdx = 1;
-        int endIdx = 3;
-
-        int expandedStart = startIdx;
-        int expandedEnd = endIdx;
-
-        if (BlockFinder.isInsideBlock(lines, startIdx)) {
-            BlockRange block = BlockFinder.findEnclosingBlock(lines, startIdx);
-            if (block != null) {
-                expandedStart = block.getStartLine();
-                expandedEnd = Math.max(expandedEnd, block.getEndLine());
-            }
-        }
-
-        assertEquals(0, expandedStart);
-        assertEquals(3, expandedEnd);
+        // Selection starts at field1 (line 2), ends at end-ds (line 4)
+        // Should expand to include dcl-ds (line 1)
+        assertArrayEquals(new int[] { 1, 4 }, BlockFinder.expandSelection(lines, 2, 4));
     }
 
     @Test
@@ -191,24 +176,9 @@ public class BlockFinderTest extends AbstractTestCase {
         // Selection should expand to include end-ds
         String[] lines = { "dcl-ds myDs;", "  field1 char(10);", "  field2 int;", "end-ds;" };
 
-        // Selection starts at dcl-ds (line 0), ends at field1 (line 1)
-        // Should expand to include end-ds (line 3)
-        int startIdx = 0;
-        int endIdx = 1;
-
-        int expandedStart = startIdx;
-        int expandedEnd = endIdx;
-
-        if (BlockFinder.isInsideBlock(lines, endIdx)) {
-            BlockRange block = BlockFinder.findEnclosingBlock(lines, endIdx);
-            if (block != null) {
-                expandedStart = Math.min(expandedStart, block.getStartLine());
-                expandedEnd = block.getEndLine();
-            }
-        }
-
-        assertEquals(0, expandedStart);
-        assertEquals(3, expandedEnd);
+        // Selection starts at dcl-ds (line 1), ends at field1 (line 2)
+        // Should expand to include end-ds (line 4)
+        assertArrayEquals(new int[] { 1, 4 }, BlockFinder.expandSelection(lines, 1, 2));
     }
 
     /**
@@ -329,32 +299,9 @@ public class BlockFinderTest extends AbstractTestCase {
     public void expandSelection_selectionSpansMultipleBlocks() throws RpgleFormatterException {
         String[] lines = { "dcl-ds ds1;", "  field1 char(10);", "end-ds;", "dcl-ds ds2;", "  field2 int;", "end-ds;" };
 
-        // Selection from field1 (line 1) to field2 (line 4)
-        // Should expand to include both complete blocks (lines 0-5)
-        int startIdx = 1;
-        int endIdx = 4;
-
-        int expandedStart = startIdx;
-        int expandedEnd = endIdx;
-
-        // Check start
-        if (BlockFinder.isInsideBlock(lines, startIdx)) {
-            BlockRange block = BlockFinder.findEnclosingBlock(lines, startIdx);
-            if (block != null) {
-                expandedStart = block.getStartLine();
-            }
-        }
-
-        // Check end
-        if (BlockFinder.isInsideBlock(lines, endIdx)) {
-            BlockRange block = BlockFinder.findEnclosingBlock(lines, endIdx);
-            if (block != null) {
-                expandedEnd = block.getEndLine();
-            }
-        }
-
-        assertEquals(0, expandedStart);
-        assertEquals(5, expandedEnd);
+        // Selection from field1 (line 2) to field2 (line 5)
+        // Should expand to include both complete blocks (lines 1-6)
+        assertArrayEquals(new int[] { 1, 6 }, BlockFinder.expandSelection(lines, 2, 5));
     }
 
     @Test
@@ -362,11 +309,8 @@ public class BlockFinderTest extends AbstractTestCase {
         String[] lines = { "dcl-s var1 char(10);", "dcl-s var2 int;", "dcl-s var3 packed(5:2);" };
 
         // Selection of standalone statements - no expansion needed
-        int startIdx = 0;
-        int endIdx = 2;
-
-        assertFalse(BlockFinder.isInsideBlock(lines, startIdx));
-        assertFalse(BlockFinder.isInsideBlock(lines, endIdx));
+        assertArrayEquals(new int[] { 1, 3 }, BlockFinder.expandSelection(lines, 1, 3));
+        assertArrayEquals(new int[] { 2, 2 }, BlockFinder.expandSelection(lines, 2, 2));
     }
 
     // --- DCL-PR subfield range tests ---
@@ -424,5 +368,163 @@ public class BlockFinderTest extends AbstractTestCase {
     public void isInsideBlock_start_on_Sub_F() throws RpgleFormatterException {
         String[] lines = createDclPrTestSource();
         assertTrue(BlockFinder.isInsideBlock(lines, 4));
+    }
+
+    // --- return value of DCL-PR and DCL-PI tests ---
+
+    /**
+     * LIKEDS and LIKEREC define the return value of a prototype or a procedure
+     * interface. Only a DCL-DS is closed by them (ILE RPG Reference 7.3, page
+     * 391).
+     */
+    @Test
+    public void findEnclosingBlock_returnValueLikeDs_isBlock() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[][] declarations = {
+            { "dcl-pi *n likeds(a);", "  p char(1);", "end-pi;" },
+            { "dcl-pi *n likerec(b);", "  p char(1);", "end-pi;" },
+            { "dcl-pi *n", "  likeds(a);", "  p char(1);", "end-pi;" },
+            { "dcl-pr q likeds(a);", "  p char(1);", "end-pr;" },
+            { "dcl-pr q likerec(b);", "  p char(1);", "end-pr q;" },
+            { "dcl-pr q", "  likeds(a);", "  p char(1);", "end-pr;" }
+        };
+        // @formatter:on
+
+        for (String[] declaration : declarations) {
+
+            BlockType blockType = declaration[0].startsWith("dcl-pi") ? BlockType.DCL_PI : BlockType.DCL_PR;
+            int lastLine = declaration.length - 1;
+
+            for (int i = 0; i <= lastLine; i++) {
+                assertEquals(declaration[i], new BlockRange(0, lastLine, blockType), BlockFinder.findEnclosingBlock(declaration, i));
+            }
+            assertTrue(declaration[0], BlockFinder.isInsideBlock(declaration, lastLine - 1));
+            assertArrayEquals(declaration[0], new int[] { 1, declaration.length }, BlockFinder.expandSelection(declaration, lastLine, lastLine));
+        }
+    }
+
+    @Test
+    public void findEnclosingBlock_returnValueLikeDsAndEndInSameStatement_isClosed() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[][] declarations = {
+            { "  dcl-pi *n likeds(a) end-pi;" },
+            { "  dcl-pi *n likerec(b) end-pi;" },
+            { "  dcl-pi *n likeds(a)", "  end-pi;" },
+            { "  dcl-pr q likeds(a) end-pr;" },
+            { "  dcl-pr q likerec(b) end-pr;" },
+            { "  dcl-pr q likeds(a)", "  end-pr;" }
+        };
+        // @formatter:on
+
+        for (String[] declaration : declarations) {
+
+            List<String> source = new ArrayList<>();
+            source.add("dcl-proc myProc;");
+            source.addAll(Arrays.asList(declaration));
+            source.add("  x = 'a';");
+            source.add("end-proc;");
+            String[] lines = source.toArray(new String[source.size()]);
+
+            BlockType blockType = declaration[0].contains("dcl-pi") ? BlockType.DCL_PI : BlockType.DCL_PR;
+            assertEquals(declaration[0], new BlockRange(1, declaration.length, blockType), BlockFinder.findEnclosingBlock(lines, 1));
+
+            int lineBehind = declaration.length + 1;
+            assertEquals(declaration[0], new BlockRange(0, lines.length - 1, BlockType.DCL_PROC), BlockFinder.findEnclosingBlock(lines, lineBehind));
+        }
+    }
+
+    // --- DCL-ENUM tests ---
+
+    /**
+     * A constant needs DCL-C, if its name is an operation code (ILE RPG
+     * Reference 7.6, page 264). It does not end the enumeration.
+     */
+    @Test
+    public void findEnclosingBlock_dclEnum() throws RpgleFormatterException {
+
+        for (String endOfBlock : new String[] { "end-enum;", "end-enum actions;" }) {
+
+            // @formatter:off
+            String[] lines = {
+                "dcl-enum actions qualified;",
+                "  enter 'EN';",
+                "  dcl-c leave 'LV';",
+                "  cancel 'CN';",
+                endOfBlock,
+                "dcl-s x char(1);"
+            };
+            // @formatter:on
+
+            for (int i = 0; i <= 4; i++) {
+                assertEquals(lines[i], new BlockRange(0, 4, BlockType.DCL_ENUM), BlockFinder.findEnclosingBlock(lines, i));
+                assertArrayEquals(lines[i], new int[] { 1, 5 }, BlockFinder.expandSelection(lines, i + 1, i + 1));
+            }
+            assertNull(BlockFinder.findEnclosingBlock(lines, 5));
+            assertArrayEquals(new int[] { 6, 6 }, BlockFinder.expandSelection(lines, 6, 6));
+        }
+    }
+
+    // --- nested data structure tests ---
+
+    /**
+     * An inner data structure does not end the outer one: the lines behind it
+     * belong to the outer data structure.
+     */
+    @Test
+    public void findEnclosingBlock_behindInnerDataStructure_isOuterDataStructure() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] lines = {
+            "dcl-ds outer qualified;",
+            "  dcl-ds i likeds(a);",
+            "  b char(1);",
+            "  dcl-ds j len(5) end-ds;",
+            "  c char(1);",
+            "  dcl-ds k;",
+            "    d char(1);",
+            "  end-ds k;",
+            "  e char(1);",
+            "end-ds outer;"
+        };
+        // @formatter:on
+
+        BlockRange outer = new BlockRange(0, 9, BlockType.DCL_DS);
+        for (int i : new int[] { 0, 2, 4, 8, 9 }) {
+            assertEquals(lines[i], outer, BlockFinder.findEnclosingBlock(lines, i));
+            assertArrayEquals(lines[i], new int[] { 1, 10 }, BlockFinder.expandSelection(lines, i + 1, i + 1));
+        }
+
+        assertEquals(new BlockRange(1, 1, BlockType.DCL_DS), BlockFinder.findEnclosingBlock(lines, 1));
+        assertEquals(new BlockRange(3, 3, BlockType.DCL_DS), BlockFinder.findEnclosingBlock(lines, 3));
+        assertEquals(new BlockRange(5, 7, BlockType.DCL_DS), BlockFinder.findEnclosingBlock(lines, 6));
+    }
+
+    // --- subfield and parameter tests ---
+
+    /**
+     * Neither LIKEDS nor a name, that is spelled like an operation code, make a
+     * block of a subfield or a parameter.
+     */
+    @Test
+    public void findEnclosingBlock_subfieldsAndParameters_areNoBlocks() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[][] declarations = {
+            { "dcl-ds d qualified;", "  b likeds(a);", "  dcl-subf select char(1);", "  c char(1);", "end-ds;" },
+            { "dcl-pr p;", "  b likeds(a);", "  dcl-parm select char(1);", "  c char(1);", "end-pr;" },
+            { "dcl-pi *n;", "  b likeds(a);", "  dcl-parm select char(1);", "  c char(1);", "end-pi;" }
+        };
+        // @formatter:on
+        BlockType[] blockTypes = { BlockType.DCL_DS, BlockType.DCL_PR, BlockType.DCL_PI };
+
+        for (int d = 0; d < declarations.length; d++) {
+            String[] lines = declarations[d];
+            for (int i = 0; i < lines.length; i++) {
+                assertEquals(lines[0] + lines[i], new BlockRange(0, 4, blockTypes[d]), BlockFinder.findEnclosingBlock(lines, i));
+                assertArrayEquals(lines[0] + lines[i], new int[] { 1, 5 }, BlockFinder.expandSelection(lines, i + 1, i + 1));
+            }
+        }
     }
 }
