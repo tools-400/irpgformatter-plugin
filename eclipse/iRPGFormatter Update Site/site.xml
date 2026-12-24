@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <site>
-   <feature url="features/de.tools400.lpex.irpgformatter.core.feature_2.3.0.r.jar" id="de.tools400.lpex.irpgformatter.core.feature" version="2.3.0.r">
+   <feature url="features/de.tools400.lpex.irpgformatter.core.feature_2.3.1.r.jar" id="de.tools400.lpex.irpgformatter.core.feature" version="2.3.1.r">
       <category name="de.tools400.irpgformatter"/>
    </feature>
-   <feature url="features/de.tools400.lpex.irpgformatter.iagentbridge.feature_2.3.0.r.jar" id="de.tools400.lpex.irpgformatter.iagentbridge.feature" version="2.3.0.r">
+   <feature url="features/de.tools400.lpex.irpgformatter.iagentbridge.feature_2.3.1.r.jar" id="de.tools400.lpex.irpgformatter.iagentbridge.feature" version="2.3.1.r">
       <category name="de.tools400.irpgformatter.iagentbridge"/>
    </feature>
    <category-def name="de.tools400.irpgformatter" label="iRPGFormatter">
