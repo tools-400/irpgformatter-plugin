@@ -74,6 +74,14 @@ public class KeywordUtilsTest {
         assertFalse(KeywordUtils.getDefaultKeywords().isEmpty());
     }
 
+    /** Each part of a compound word starts with an upper case letter. */
+    @Test
+    public void getDefaultKeywords_spellingOfCompoundWords() {
+        Map<String, String> keywords = KeywordUtils.getDefaultKeywords();
+        assertEquals("ExprOpts", keywords.get("EXPROPTS"));
+        assertEquals("NoMain", keywords.get("NOMAIN"));
+    }
+
     // --- getDefaultSpecialWords ---
 
     @Test
@@ -90,6 +98,15 @@ public class KeywordUtilsTest {
     public void getDefaultSpecialWords_containsNopass() {
         Map<String, String> specialWords = KeywordUtils.getDefaultSpecialWords();
         assertTrue(specialWords.containsKey("*NOPASS"));
+    }
+
+    /** The same spelling as %HiVal and %LoVal in the built-in functions. */
+    @Test
+    public void getDefaultSpecialWords_spellingOfCompoundWords() {
+        Map<String, String> specialWords = KeywordUtils.getDefaultSpecialWords();
+        assertEquals("*HiVal", specialWords.get("*HIVAL"));
+        assertEquals("*LoVal", specialWords.get("*LOVAL"));
+        assertEquals("*VarSize", specialWords.get("*VARSIZE"));
     }
 
     // --- all default word lists ---
