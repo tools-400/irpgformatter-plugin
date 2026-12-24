@@ -8,12 +8,13 @@
 
 package de.tools400.lpex.irpgformatter.utils;
 
+import java.util.Arrays;
+
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 
 public class StringUtils implements RpgleSourceConstants {
 
     private static final String SPACE = " ";
-    private static final StringBuilder SPACES = new StringBuilder();
 
     private StringUtils() {
         // Utility class
@@ -61,27 +62,16 @@ public class StringUtils implements RpgleSourceConstants {
         return false;
     }
 
+    /**
+     * Returns a string of blanks. It has no shared buffer, because sources are
+     * formatted in several threads.
+     */
     public static String spaces(int count) {
 
-        // Produces a static empty string up to 200 characters
-        while (SPACES.length() < Math.max(count, 200)) {
-            SPACES.append(SPACE);
-        }
+        char[] spaces = new char[count];
+        Arrays.fill(spaces, ' ');
 
-        // Extend the return value, if it has to be longer than 200 characters
-        if (SPACES.length() < count) {
-            StringBuilder spaces = new StringBuilder(SPACES);
-            while (spaces.length() < count) {
-                if (spaces.length() + SPACES.length() < count) {
-                    spaces.append(SPACES);
-                } else {
-                    spaces.append(SPACES.substring(0, count - spaces.length()));
-                }
-                return spaces.toString();
-            }
-        }
-
-        return SPACES.substring(0, count);
+        return new String(spaces);
     }
 
     public static String trimL(String aString) {

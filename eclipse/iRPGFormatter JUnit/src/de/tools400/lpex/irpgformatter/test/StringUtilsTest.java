@@ -12,6 +12,16 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
 import org.junit.Test;
 
 import de.tools400.lpex.irpgformatter.utils.StringUtils;
@@ -109,6 +119,53 @@ public class StringUtilsTest {
     @Test
     public void spaces_correctLength() {
         assertEquals(100, StringUtils.spaces(100).length());
+    }
+
+    @Test
+    public void spaces_longerThan200() {
+
+        String spaces = StringUtils.spaces(1000);
+
+        assertEquals(1000, spaces.length());
+        assertEquals("", spaces.replace(" ", ""));
+    }
+
+    /**
+     * A format job and the editor can indent lines at the same time. Each round
+     * loads the class again, because a shared buffer would be filled by the
+     * first calls only.
+     */
+    @Test
+    public void spaces_firstCallsInSeveralThreads_areBlanks() throws Exception {
+
+        int numThreads = 8;
+        URL classes = StringUtils.class.getProtectionDomain().getCodeSource().getLocation();
+        String expected = StringUtils.spaces(150);
+
+        ExecutorService threads = Executors.newFixedThreadPool(numThreads);
+        try {
+            for (int round = 0; round < 200; round++) {
+                try (URLClassLoader classLoader = new URLClassLoader(new URL[] { classes }, null)) {
+
+                    Method spaces = classLoader.loadClass(StringUtils.class.getName()).getMethod("spaces", int.class);
+                    CyclicBarrier start = new CyclicBarrier(numThreads);
+
+                    List<Future<Object>> results = new ArrayList<>();
+                    for (int i = 0; i < numThreads; i++) {
+                        results.add(threads.submit(() -> {
+                            start.await();
+                            return spaces.invoke(null, 150);
+                        }));
+                    }
+
+                    for (Future<Object> result : results) {
+                        assertEquals("Round " + round, expected, result.get());
+                    }
+                }
+            }
+        } finally {
+            threads.shutdownNow();
+        }
     }
 
     // --- trimL ---
