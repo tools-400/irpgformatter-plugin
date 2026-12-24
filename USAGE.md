@@ -11,10 +11,11 @@ Right-click in the LPEX editor and select **Source > iFormat**.
 
 - Without a selection, the whole source is formatted.
 - With selected lines, only these lines are formatted. A partly selected block (DCL-DS, DCL-PR, DCL-PI, DCL-PROC, DCL-ENUM)
-  is expanded to the whole block and a partly selected statement to the whole statement. The selected lines are indented like
-  in the whole source. But if the first line of a block or statement is not selected, this block stays, where it is, and its
-  other lines are indented to match it, e.g. the sub-fields of a data structure in a source, that is formatted by hand. This
-  does not apply to a block, that is indented with tabs.
+  is expanded to the whole block and a partly selected statement to the whole statement. The selected lines are indented
+  like in the whole source. But if the first line of a block or statement is not selected, this block stays, where it is,
+  and its other lines are indented to match it, e.g. the sub-fields of a data structure in a source, that is formatted by
+  hand. This does not apply to a block, that is indented with tabs. A block with alternative headers or ends in the branches
+  of an `/IF` group is expanded to all of them, see [Conditional Compilation](#conditional-compilation).
 
 ### Formatting Several Sources
 
@@ -115,7 +116,7 @@ information message. Source members and stream files in the IFS of the IBM i can
 Open **Window > Preferences > iRPGFormatter**. This page leads to the preference page of iRPGFormatter at
 **Remote Systems > Remote Systems LPEX Editor > IBM i Parsers > ILE RPG > iRPGFormatter**, next to the IBM formatter settings.
 
-The preview at the bottom of the page shows the effect of the settings immediately. Its colors follow the RDi theme.
+The preview on the right side of the page shows the effect of the settings immediately. Its colors follow the RDi theme.
 
 ### IBM Settings
 
@@ -540,9 +541,9 @@ the enclosing block.
 
 #### Conditional Compilation
 
-Each branch of an `/IF` group starts with the blocks that are open at `/IF`, like in the compiler. After `/ENDIF` the
-formatter continues with the blocks that are open at the end of the first branch. Therefore alternative headers of a block
-are formatted correctly:
+Each branch of an `/IF` group starts with the blocks that are open at `/IF`, like in the compiler. If all branches end with
+the same blocks, the formatter continues with them after `/ENDIF`. Therefore alternative headers of a block are formatted
+correctly:
 
 ```rpgle
 **FREE
@@ -556,8 +557,14 @@ dcl-pr SrvPgmLayout_new ind extproc('SrvPgmLayout_new');
 end-pr;
 ```
 
-- If the branches end with different blocks, the formatter shows a warning, because the indentation of the following lines
-  may be wrong.
+- If the branches end with different blocks, the formatter follows each of them. Groups, that test the same condition name
+  with `DEFINED` or `NOT DEFINED`, belong together: a block can start in one group and end in another one, such as `DCL-PR`
+  or `DCL-PI` in the first group and `END-PR` or `END-PI` in the second one, or have its alternative headers in the groups
+  `/IF DEFINED(A)` and `/IF NOT DEFINED(A)`. A line, that all branches share, is indented like after the first branch.
+- If the source cannot be compiled with each of the branches, e.g. because a block ends in one of them only, the formatter
+  shows a warning, because the indentation of the following lines may be wrong. It does not warn, if all branches of an
+  `/IF` group with `/ELSEIF`, but without `/ELSE`, end with the same blocks.
+- After a branch with an `/EOF` directive, the formatter continues with the other branches.
 - `/IF`, `/ELSEIF`, `/ELSE` and `/ENDIF` may appear between the lines of a control option, file or data declaration or
   procedure. They split the declaration into sections, which are formatted on lines of their own. The directives are indented
   like continued lines, the sections within a branch one level deeper. If a directive is enclosed by the parameters of a
@@ -695,8 +702,11 @@ iRPGFormatter recognizes the statements and the blocks of a source, but it does 
 
 - `/COPY` and `/INCLUDE` members are not read. If a block starts or ends in such a member, the indentation may be wrong or the
   source cannot be formatted.
-- If the branches of an `/IF` group end with different blocks, the indentation of the following lines may be wrong. The
-  formatter shows a warning.
+- The conditions of `/IF` groups are not evaluated. If the source cannot be compiled with each of the branches of a group,
+  the indentation of the following lines may be wrong. The formatter shows a warning.
+- If blocks of the same type, such as two `IF`, start in `/IF` groups with different condition names and overlap, the
+  formatter may confuse them. Then it shows this warning, although the source can be compiled, and in rare cases a line is
+  indented one level too much or too little.
 - A source with structural errors, such as a missing `ENDIF`, is indented by the blocks as they are written. A block, that
   is not closed, ends with the block that encloses it, e.g. at `END-PROC`.
 - A source, whose declaration blocks, such as `DCL-DS` or `DCL-PROC`, are not closed, is not formatted, because the

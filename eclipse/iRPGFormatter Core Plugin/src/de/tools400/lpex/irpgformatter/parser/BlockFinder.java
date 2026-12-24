@@ -342,6 +342,161 @@ public final class BlockFinder {
     }
 
     /**
+     * Returns the block of the line together with its alternative headers and
+     * ends in the other branches of the conditional groups. If the lines
+     * between them contained a part of an outer block, only the nearest start
+     * of the block belongs to it.
+     *
+     * @return the block, or null if the line does not belong to a block
+     */
+    private static BlockRange findBlockAround(ConditionalBranches branches, int lineIndex) throws RpgleFormatterException {
+
+        ConditionalBranches.Selection selection = branches.select(lineIndex);
+        BlockRange block = findEnclosingBlock(selection.getLines(), lineIndex);
+        if (block == null || lineIndex < block.getStartLine() || lineIndex > block.getEndLine()) {
+            return null;
+        }
+
+        BlockRange wholeBlock = block;
+        BlockRange nearestBlock = block;
+        boolean hasOuterBlock = false;
+
+        // An alternative can have alternatives of its own in nested groups
+        List<BlockRange> blocks = new ArrayList<>();
+        List<ConditionalBranches.Selection> selections = new ArrayList<>();
+        blocks.add(block);
+        selections.add(selection);
+        for (int i = 0; i < blocks.size(); i++) {
+            BlockRange currentBlock = blocks.get(i);
+            String[] currentLines = selections.get(i).getLines();
+            int startLine = currentBlock.getStartLine();
+            int endLine = currentBlock.getEndLine();
+            int[] commonLines = { branches.getLastCommonLine(startLine, endLine), branches.getFirstCommonLine(startLine, endLine) };
+            for (ConditionalBranches.Selection otherSelection : branches.selectAlternatives(selections.get(i), startLine, endLine)) {
+                String[] otherLines = otherSelection.getLines();
+                BlockRange alternative = findAlternative(currentLines, currentBlock, otherLines, commonLines);
+                if (alternative == null || !hasNewStartOrEnd(blocks, alternative)) {
+                    continue;
+                }
+                blocks.add(alternative);
+                selections.add(otherSelection);
+                if (hasOuterBlockBetween(currentLines, currentBlock, alternative) || hasOuterBlockBetween(otherLines, alternative, currentBlock)) {
+                    hasOuterBlock = true;
+                    if (alternative.getStartLine() > nearestBlock.getStartLine() && alternative.getStartLine() <= lineIndex) {
+                        nearestBlock = alternative;
+                    }
+                } else {
+                    wholeBlock = new BlockRange(Math.min(wholeBlock.getStartLine(), alternative.getStartLine()),
+                        Math.max(wholeBlock.getEndLine(), alternative.getEndLine()), block.getBlockType());
+                }
+            }
+        }
+
+        return hasOuterBlock ? nearestBlock : wholeBlock;
+    }
+
+    /**
+     * Returns the block in other branches, that is an alternative of the block.
+     *
+     * @param lines the lines, that the compiler reads together with the block
+     * @param otherLines the lines, that the compiler reads with the other
+     *        branches
+     * @param commonLines the lines, of which one is within the alternative
+     * @return the alternative, or null if there is none
+     */
+    private static BlockRange findAlternative(String[] lines, BlockRange block, String[] otherLines, int[] commonLines)
+        throws RpgleFormatterException {
+
+        for (int commonLine : commonLines) {
+            BlockRange alternative = findEnclosingBlock(otherLines, commonLine);
+            if (alternative != null && hasMatchingEnd(otherLines, alternative) && !isOuterBlock(lines, block, alternative)
+                && !isInnerBlock(otherLines, block, alternative)) {
+                return alternative;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns <code>false</code>, if the block ends with the end of another
+     * type, because its own end is not read in these lines.
+     */
+    private static boolean hasMatchingEnd(String[] lines, BlockRange block) {
+        return block.getBlockType().getEndPattern().matcher(lines[block.getEndLine()]).find();
+    }
+
+    private static boolean hasNewStartOrEnd(List<BlockRange> blocks, BlockRange block) {
+        return blocks.stream().noneMatch(otherBlock -> otherBlock.getStartLine() == block.getStartLine())
+            || blocks.stream().noneMatch(otherBlock -> otherBlock.getEndLine() == block.getEndLine());
+    }
+
+    /**
+     * Returns <code>true</code>, if the compiler reads the start of the other
+     * block together with the block. Then it is no alternative, but encloses
+     * the block, such as the procedure around a prototype.
+     *
+     * @param lines the lines, that the compiler reads together with the block
+     */
+    private static boolean isOuterBlock(String[] lines, BlockRange block, BlockRange otherBlock) {
+        return otherBlock.getStartLine() != block.getStartLine() && isBlockStart(lines[otherBlock.getStartLine()]);
+    }
+
+    /**
+     * Returns <code>true</code>, if the compiler reads the start of the block
+     * together with the other block, that starts in front of it. Then the other
+     * block encloses it, too, e.g. one of the alternative headers of the
+     * procedure around it.
+     *
+     * @param otherLines the lines, that the compiler reads together with the
+     *        other block
+     */
+    private static boolean isInnerBlock(String[] otherLines, BlockRange block, BlockRange otherBlock) {
+        return otherBlock.getStartLine() < block.getStartLine() && isBlockStart(otherLines[block.getStartLine()]);
+    }
+
+    /**
+     * Returns the last line of the block, that starts in the line, with its
+     * ends in all branches of the conditional groups.
+     *
+     * @param lines the source lines (0-based array)
+     * @param startLine the line index of the block start (0-based)
+     * @return the line index of the end, or -1 if there is none
+     * @throws RpgleFormatterException
+     */
+    public static int findEndOfBlock(String[] lines, int startLine) throws RpgleFormatterException {
+
+        BlockRange block = findBlockAround(new ConditionalBranches(lines), startLine);
+
+        return block == null ? -1 : block.getEndLine();
+    }
+
+    /**
+     * Returns <code>true</code>, if a block around the given one starts or ends
+     * between it and its alternative, such as the <code>DCL-PROC</code> in
+     * front of the <code>DCL-PI</code> of the same branch. Then the lines from
+     * the one to the other would contain only a part of the outer block.
+     *
+     * @param lines the lines, that the compiler reads together with the block
+     */
+    private static boolean hasOuterBlockBetween(String[] lines, BlockRange block, BlockRange alternative) throws RpgleFormatterException {
+
+        for (int i = alternative.getStartLine(); i < block.getStartLine(); i++) {
+            if (isBlockStart(lines[i]) && findBlockEnd(lines, i) > block.getEndLine()) {
+                return true;
+            }
+        }
+
+        for (int i = block.getEndLine() + 1; i <= alternative.getEndLine(); i++) {
+            if (isBlockEnd(lines[i]) && findBlockStart(lines, i) < block.getStartLine()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Expands a selection to include complete blocks if the selection is inside
      * a block. Parses the source from the beginning to find all blocks.
      * <p>
@@ -349,6 +504,11 @@ public final class BlockFinder {
      * or end, the selection is expanded to include the entire block. If the
      * selection starts or ends inside a statement, it is expanded to the entire
      * statement. Otherwise the original selection is returned unchanged.
+     * </p>
+     * <p>
+     * The blocks are searched in the lines, that the compiler reads together,
+     * see {@link ConditionalBranches}. If a block has alternative headers or
+     * ends in the branches of a conditional group, all of them belong to it.
      * </p>
      *
      * @param view the LPEX view containing the source
@@ -379,19 +539,21 @@ public final class BlockFinder {
         int startIdx = selectionStart - 1;
         int endIdx = selectionEnd - 1;
 
+        ConditionalBranches branches = new ConditionalBranches(lines);
+
         // Parse from beginning to find blocks
         int expandedStart = startIdx;
         int expandedEnd = endIdx;
 
         // Check if start line is inside a block
-        BlockRange blockOfStart = findBlockAround(lines, startIdx);
+        BlockRange blockOfStart = findBlockAround(branches, startIdx);
         if (blockOfStart != null) {
             expandedStart = blockOfStart.getStartLine();
             expandedEnd = Math.max(expandedEnd, blockOfStart.getEndLine());
         }
 
         // Check if end line is inside a block
-        BlockRange blockOfEnd = findBlockAround(lines, endIdx);
+        BlockRange blockOfEnd = findBlockAround(branches, endIdx);
         if (blockOfEnd != null) {
             expandedStart = Math.min(expandedStart, blockOfEnd.getStartLine());
             expandedEnd = Math.max(expandedEnd, blockOfEnd.getEndLine());
@@ -401,7 +563,12 @@ public final class BlockFinder {
         // inside)
         for (int i = startIdx; i <= endIdx; i++) {
             if (isBlockStart(lines[i])) {
-                expandedEnd = Math.max(expandedEnd, findBlockEnd(lines, i));
+                BlockRange block = findBlockAround(branches, i);
+                if (block != null) {
+                    expandedEnd = Math.max(expandedEnd, block.getEndLine());
+                    // The blocks within it do not reach behind it
+                    i = Math.max(i, block.getEndLine());
+                }
             }
         }
 
@@ -409,9 +576,12 @@ public final class BlockFinder {
         // of it
         for (int i = expandedEnd; i >= expandedStart; i--) {
             if (isBlockEnd(lines[i])) {
-                int blockStart = findBlockStart(lines, i);
-                if (blockStart >= 0) {
-                    expandedStart = Math.min(expandedStart, blockStart);
+                BlockRange block = findBlockAround(branches, i);
+                if (block != null) {
+                    expandedStart = Math.min(expandedStart, block.getStartLine());
+                    // It can have alternative ends behind this one
+                    expandedEnd = Math.max(expandedEnd, block.getEndLine());
+                    i = Math.min(i, block.getStartLine());
                 }
             }
         }

@@ -464,4 +464,116 @@ public class SelectionFormatTest extends AbstractTestCase {
 
         return formatter.formatSelection(input, 0, precedingLines, followingLines, currentIndent, isKeepIndent);
     }
+
+    /**
+     * The alternative headers of a block keep their indent together.
+     */
+    @Test
+    public void formatSelection_withinBlockWithAlternativeHeaders_keepsIndentOfBothHeaders() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "    dcl-pr p extpgm( 'P' );",
+            "/else",
+            "    dcl-pr p extpgm( p_name );",
+            "/endif",
+            "a char(10);",
+            "  bcd   char(10);",
+            "    end-pr;"
+        };
+        String[] expected = {
+            "/if defined(A)",
+            "    dcl-pr p extpgm('P');",
+            "/else",
+            "    dcl-pr p extpgm(p_name);",
+            "/endif",
+            "      a   char(10);",
+            "      bcd char(10);",
+            "    end-pr;"
+        };
+        // @formatter:on
+
+        assertArrayEquals(expected, formatInEditor(source, 6, 6));
+        assertArrayEquals(expected, formatInEditor(source, 7, 7));
+    }
+
+    /**
+     * Each block starts in column 5. If one line within it is selected, all
+     * headers and ends stay, where they are.
+     */
+    @Test
+    public void formatSelection_withinBlockWithSeveralHeadersOrEnds_keepsIndentOfAll() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[][] sources = {
+            {
+                "/if defined(A)",
+                "    dcl-pr p extproc('X');",
+                "/endif",
+                "/if not defined(A)",
+                "    dcl-pr p;",
+                "/endif",
+                "      a char(10);",
+                "    end-pr;"
+            }, {
+                "/if defined(A)",
+                "/if defined(B)",
+                "    dcl-pr p extproc('AB');",
+                "/else",
+                "    dcl-pr p extproc('A');",
+                "/endif",
+                "/else",
+                "/if defined(C)",
+                "    dcl-pr p extproc('C');",
+                "/else",
+                "    dcl-pr p;",
+                "/endif",
+                "/endif",
+                "      a char(10);",
+                "    end-pr;"
+            }, {
+                "/if defined(PROTOTYPE)",
+                "    dcl-pr main extpgm('X');",
+                "/else",
+                "    dcl-pi main;",
+                "/endif",
+                "      a char(10);",
+                "/if defined(PROTOTYPE)",
+                "    end-pr;",
+                "/else",
+                "    end-pi;",
+                "/endif"
+            }, {
+                "    dcl-pr p;",
+                "      a char(10);",
+                "/if defined(A)",
+                "      b char(10);",
+                "    end-pr;",
+                "/else",
+                "    end-pr;",
+                "/endif"
+            }, {
+                "/if not defined(A)",
+                "/define A",
+                "    dcl-pr p;",
+                "/endif",
+                "/if defined(A)",
+                "      a char(10);",
+                "    end-pr;",
+                "/endif"
+            }
+        };
+        // @formatter:on
+
+        for (String[] source : sources) {
+            for (int line = 1; line <= source.length; line++) {
+                if (source[line - 1].contains(" char(10);")) {
+                    String[] notFormatted = source.clone();
+                    notFormatted[line - 1] = source[line - 1].trim();
+                    assertArrayEquals(source[line - 1], source, formatInEditor(notFormatted, line, line));
+                }
+            }
+        }
+    }
 }

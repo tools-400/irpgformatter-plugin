@@ -49,7 +49,7 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
 | `api`                      | Exported API for other plug-ins: `FileFormatter` formats a file like **Source > iFormat**, see [iAgentBridge](#iagentbridge) |
 | `handlers`, `handlers/jobs`, `handlers/resolvers` | **Source > iFormat** in the Remote Systems view and in the Project Explorer: the resolvers expand the selection to sources, a job formats them in the background |
 | `input`                    | Reading and writing a source: LPEX view (whole or selected lines), source member, stream file, local file |
-| `parser`                   | `StatementType`, `StatementIdentifier`, `DirectiveType`, `BlockFinder` (expands a selection to whole blocks) |
+| `parser`                   | `StatementType`, `StatementIdentifier`, `DirectiveType`, `BlockFinder` (expands a selection to whole blocks), `ConditionalBranches` and `DefinedNames` (conditional compilation) |
 | `statement`                | Collecting the lines into statements and nesting them into blocks                                      |
 | `tokenizer`                | Tokens of a declaration                                                                                |
 | `formatter`                | `RpgleFormatter` and the formatters of the parts of a source                                           |
@@ -65,9 +65,19 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
    whether a literal is continued. In an `EXEC SQL` statement, SQL comments and delimited identifiers are respected.
    `StatementIdentifier` classifies a statement by `StatementType`, which also tells blocks, their end and branches.
 2. **Nesting.** A stack of open blocks gives each statement its indent level and the number of enclosing `SELECT` groups.
-   * `ConditionalGroup` handles `/IF` groups: each branch starts with the blocks that are open at `/IF`, after `/ENDIF` the
-     blocks of the end of the first branch are open. If the branches end with different blocks, the `/ENDIF` refers to its
-     `/IF` and `RpgleFormatter` reports a warning.
+   * `CompilePaths` follows the ways of the compiler through the `/IF` groups. A `CompilePath` has the stack of open blocks
+     and the condition names, that are known on this way (`DefinedNames`). `ConditionalGroup` splits the ways at `/IF`: each
+     branch starts with the blocks that are open there, and a known name selects the branch. At `/ENDIF`, the ways with the
+     same open blocks are one way again, so that there is only one, as long as the branches agree. The others stay, until a
+     later group closes the difference. The first way decides the indent and the errors, the others only see the statements
+     (`nestStatement()`). It stays the first one behind a group, whatever branch it takes.
+   * A `/COPY` or `/INCLUDE` member can define names, therefore the names of `/DEFINE` and `/UNDEFINE` directives are not known
+     behind it. But a name, with which a condition was tested, stays known, so that groups in front of and behind the member
+     belong together.
+   * A branch, that the compiler never reads, because the conditions contradict each other or because of `/EOF`, gets a way of
+     its own, that ends at the `/ENDIF`.
+   * A way, on which a statement ends a block, that is not open, or on which a declaration block stays open, is dropped.
+     Then the `/ENDIF`, behind which the ways differ, refers to its `/IF` and `RpgleFormatter` reports a warning.
    * Lines after an `/EOF` outside of an `/IF` group are marked and not formatted.
    * Calculation blocks, that are still open at the end of the block that encloses them (e.g. `IF` without `ENDIF` at
      `END-PROC`) or at the end of the source, are closed.
@@ -77,13 +87,16 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
      block is ignored, because a selection may start within the block. All errors are thrown together as
      `BlockStructureException`, ordered by line number, and the source is not formatted.
    * A comment line gets the level of the statement that follows it.
-3. **Formatting.** `RpgleFormatter.format()` goes over the statements. The lines around a selection only tell the
-   nesting (`formatSelection()`): those behind it close the blocks, that enclose it. If the source has an error behind the
+3. **Formatting.** `RpgleFormatter.format()` goes over the statements. The lines around a selection only tell the nesting
+   (`formatSelection()`): those behind it close the blocks, that enclose it. If the source has an error behind the
    selection, the lines in front of it must do, otherwise the selection keeps the indent of its first line. The first block
    or statement of the selection also keeps its indent, if its first line was not selected, but added by
    `BlockFinder.expandSelection()`. The editor leaves this line unselected afterwards, so that a second format does not move
-   the block. **Format declarations** and **Format calculations** decide, which statements are formatted; a comment line
-   follows the statement after it.
+   the block. `BlockFinder` searches the blocks in the lines, that the compiler reads together (`ConditionalBranches`): the
+   lines of the other branches are blank. The range of a block with alternative headers starts at the first header, not at
+   the `/IF`, because the block keeps the indent of the first line of the range. `BlockFinder.findEndOfBlock()` tells, up to
+   which line it keeps the indent. **Format declarations** and **Format calculations** decide, which statements are formatted; a
+   comment line follows the statement after it.
    * Declarations are tokenized and rebuilt by `FormatterUtils` with the rules. A declaration with `/IF` ... `/ENDIF`
      between its lines is formatted section by section.
    * Calculations are formatted by `CalculationStatementFormatter`: embedded SQL, outer parentheses, casing, indentation.

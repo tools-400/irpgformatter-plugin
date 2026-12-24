@@ -527,4 +527,575 @@ public class BlockFinderTest extends AbstractTestCase {
             }
         }
     }
+
+    // ----------------------------------------------------------------------
+    // Conditional groups: the compiler reads one branch of each group
+    // ----------------------------------------------------------------------
+
+    @Test
+    public void expandSelection_alternativeHeaders_belongToTheBlock() throws RpgleFormatterException {
+
+        // Taken from PEXIT05 of Peek/400
+        // @formatter:off
+        String[] source = {
+            "dcl-s before int(10);",
+            "/if defined(internal_prototype)",
+            "dcl-pr exit05 extpgm('EXIT05');",
+            "/else",
+            "dcl-pr exit05 extpgm(exit05_name);",
+            "/endif",
+            "  gi_file   char(10) const;",
+            "  gio_value char(10);",
+            "end-pr;",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        for (int line = 3; line <= 9; line++) {
+            assertRange(source, line, 3, 9);
+        }
+        assertRange(source, 1, 1, 1);
+        assertRange(source, 2, 2, 2);
+        assertRange(source, 10, 10, 10);
+    }
+
+    @Test
+    public void expandSelection_behindAlternativeHeadersInProcedure_isExpandedToProcedure() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc one;",
+            "/if defined(A)",
+            "  dcl-pr p extproc('X');",
+            "/else",
+            "  dcl-pr p;",
+            "/endif",
+            "    a char(10);",
+            "  end-pr;",
+            "  x = 1;",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        assertRange(source, 9, 1, 10);
+        assertRange(source, 7, 3, 8);
+    }
+
+    @Test
+    public void expandSelection_blocksInBranches_areNotAlternatives() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc one;",
+            "/if defined(A)",
+            "  dcl-ds d;",
+            "    a char(10);",
+            "  end-ds;",
+            "/else",
+            "  dcl-ds d;",
+            "    b char(10);",
+            "  end-ds;",
+            "/endif",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        assertRange(source, 4, 3, 5);
+        assertRange(source, 8, 7, 9);
+    }
+
+    @Test
+    public void expandSelection_prototypeOrInterface_containsHeadersAndEnds() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(PROTOTYPE)",
+            "dcl-pr main extpgm('X');",
+            "/else",
+            "dcl-pi main;",
+            "/endif",
+            "  a char(10);",
+            "/if defined(PROTOTYPE)",
+            "end-pr;",
+            "/else",
+            "end-pi;",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line = 2; line <= 8; line++) {
+            assertRange(source, line, 2, 10);
+        }
+        assertRange(source, 10, 2, 10);
+        // The /ELSE behind the END-PR belongs to no block
+        assertRange(source, 9, 9, 9);
+    }
+
+    @Test
+    public void expandSelection_headersInComplementaryGroups_containsBoth() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-pr p extproc('X');",
+            "/endif",
+            "/if not defined(A)",
+            "dcl-pr p;",
+            "/endif",
+            "  a char(10);",
+            "end-pr;"
+        };
+        // @formatter:on
+
+        for (int line = 2; line <= 8; line++) {
+            assertRange(source, line, 2, 8);
+        }
+    }
+
+    @Test
+    public void expandSelection_alternativeEnds_belongToTheBlock() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-pr p;",
+            "  a char(10);",
+            "/if defined(A)",
+            "  b char(10);",
+            "end-pr;",
+            "/else",
+            "end-pr;",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line = 1; line <= 5; line++) {
+            assertRange(source, line, 1, 7);
+        }
+        assertRange(source, 7, 1, 7);
+    }
+
+    @Test
+    public void expandSelection_nestedGroups_containsAllHeadersAndEnds() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "/if defined(B)",
+            "dcl-pr p extproc('AB');",
+            "/else",
+            "dcl-pr p extproc('A');",
+            "/endif",
+            "/else",
+            "/if defined(C)",
+            "dcl-pr p extproc('C');",
+            "/else",
+            "dcl-pr p;",
+            "/endif",
+            "/endif",
+            "  a char(10);",
+            "/if defined(D)",
+            "end-pr;",
+            "/else",
+            "/if defined(E)",
+            "  e char(10);",
+            "end-pr;",
+            "/else",
+            "/if defined(F)",
+            "end-pr;",
+            "/else",
+            "  f char(10);",
+            "end-pr;",
+            "/endif",
+            "/endif",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 3, 5, 9, 11, 14, 16, 19, 20, 23, 25, 26 }) {
+            assertRange(source, line, 3, 26);
+        }
+        assertRange(source, 30, 30, 30);
+    }
+
+    @Test
+    public void expandSelection_includeGuardWithEof_isIgnored() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(COPIED)",
+            "/eof",
+            "/endif",
+            "/define COPIED",
+            "dcl-pr p;",
+            "  a char(10);",
+            "end-pr;"
+        };
+        // @formatter:on
+
+        assertRange(source, 6, 5, 7);
+        assertRange(source, 2, 2, 2);
+    }
+
+    @Test
+    public void expandSelection_alternativeHeadersInProcedure_doNotCutTheProcedure() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc p;",
+            "/if defined(A)",
+            "  dcl-pr q extproc('A');",
+            "/else",
+            "  dcl-pr q extproc('B');",
+            "/endif",
+            "    a char(1);",
+            "  end-pr;",
+            "  dcl-s x char(1);",
+            "  x = 'a';",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        assertRange(source, 1, 1, 11);
+        assertRange(source, 7, 3, 8);
+        assertRange(source, 9, 1, 11);
+        assertRange(source, 10, 1, 11);
+        assertRange(source, 11, 1, 11);
+    }
+
+    @Test
+    public void expandSelection_alternativeEndsInProcedure_doNotCutTheProcedure() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc p;",
+            "  dcl-ds d;",
+            "    a char(1);",
+            "/if defined(A)",
+            "    b char(1);",
+            "  end-ds;",
+            "/else",
+            "  end-ds;",
+            "/endif",
+            "  x = 'a';",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        assertRange(source, 1, 1, 11);
+        assertRange(source, 3, 2, 8);
+        assertRange(source, 5, 2, 8);
+        assertRange(source, 10, 1, 11);
+    }
+
+    @Test
+    public void expandSelection_behindGroupWithoutElseInBlock_isExpandedToProcedure() throws RpgleFormatterException {
+
+        // Taken from BASICS1R7 of BASICS1
+        // @formatter:off
+        String[] source = {
+            "dcl-proc p;",
+            "  dcl-ds *n static;",
+            "    a char(4);",
+            "/if not defined(C_COMPILER)",
+            "    b char(1);",
+            "/endif",
+            "  end-ds;",
+            "  dcl-s x int(10);",
+            "/if not defined(C_COMPILER)",
+            "  dcl-s y int(10);",
+            "/endif",
+            "  x = 1;",
+            "end-proc;",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 1, 8, 10, 12, 13 }) {
+            assertRange(source, line, 1, 13);
+        }
+        for (int line : new int[] { 2, 3, 5, 7 }) {
+            assertRange(source, line, 2, 7);
+        }
+        assertRange(source, 14, 14, 14);
+    }
+
+    @Test
+    public void expandSelection_endsNestedInComplementaryGroup_containsAllEnds() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-pr p;",
+            "  a char(10);",
+            "/if defined(C)",
+            "end-pr;",
+            "/endif",
+            "/if not defined(C)",
+            "/if defined(B)",
+            "end-pr;",
+            "/else",
+            "end-pr;",
+            "/endif",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 1, 2, 4, 8, 10 }) {
+            assertRange(source, line, 1, 10);
+        }
+    }
+
+    @Test
+    public void expandSelection_endsInComplementaryGroupsInProcedure_containsBothEnds() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc p;",
+            "  dcl-pr q;",
+            "    a char(10);",
+            "/if defined(A)",
+            "  end-pr;",
+            "/endif",
+            "/if not defined(A)",
+            "  end-pr;",
+            "/endif",
+            "  x = 1;",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 2, 3, 5, 8 }) {
+            assertRange(source, line, 2, 8);
+        }
+        for (int line : new int[] { 1, 10, 11 }) {
+            assertRange(source, line, 1, 11);
+        }
+    }
+
+    @Test
+    public void expandSelection_sameConditionInNestedGroup_containsAllEnds() throws RpgleFormatterException {
+
+        // The inner group cannot be skipped. If it was, the block had no end.
+        // @formatter:off
+        String[] source = {
+            "dcl-proc p;",
+            "  dcl-ds d;",
+            "    a char(10);",
+            "/if defined(B)",
+            "/if defined(B)",
+            "  end-ds;",
+            "/endif",
+            "/else",
+            "  end-ds;",
+            "/endif",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 2, 3, 6, 9 }) {
+            assertRange(source, line, 2, 9);
+        }
+        assertRange(source, 11, 1, 11);
+    }
+
+    @Test
+    public void expandSelection_nameDefinedInBranch_isNotKnownBeforeIt() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if not defined(A)",
+            "/define A",
+            "dcl-pr p;",
+            "/endif",
+            "/if defined(A)",
+            "  a char(10);",
+            "  bcd char(10);",
+            "end-pr;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertRange(source, 7, 3, 8);
+        assertRange(source, 3, 3, 8);
+    }
+
+    @Test
+    public void expandSelection_nameDefinedInOtherBranch_isIgnored() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(D)",
+            "/undefine C",
+            "/else",
+            "dcl-pr p;",
+            "  a char(10);",
+            "/if defined(C)",
+            "end-pr;",
+            "/else",
+            "end-pr;",
+            "/endif",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 4, 5, 7, 9 }) {
+            assertRange(source, line, 4, 9);
+        }
+    }
+
+    @Test
+    public void expandSelection_copyMemberBetweenGroupsOfDefinedName_groupsBelongTogether() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/undefine PROTOTYPE",
+            "/if defined(PROTOTYPE)",
+            "dcl-pr main extpgm('X');",
+            "/else",
+            "dcl-pi main;",
+            "/endif",
+            "  a char(10);",
+            "/copy qcopy,parameters",
+            "/if defined(PROTOTYPE)",
+            "end-pr;",
+            "/else",
+            "end-pi;",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 3, 5, 7, 10, 12 }) {
+            assertRange(source, line, 3, 12);
+        }
+    }
+
+    @Test
+    public void expandSelection_alternativeHeadersAndEndsInComplementaryGroups_containsAll() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-s x int(10);",
+            "/endif",
+            "/if not defined(A)",
+            "dcl-ds d;",
+            "/else",
+            "dcl-ds d qualified;",
+            "/endif",
+            "  a char(10);",
+            "/if defined(C)",
+            "end-ds;",
+            "/endif",
+            "/if not defined(C)",
+            "end-ds;",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 5, 7, 9, 11, 14 }) {
+            assertRange(source, line, 5, 14);
+        }
+    }
+
+    @Test
+    public void expandSelection_headersAndEndsOfSameConditionInComplementaryGroups_containsAll() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-ds d;",
+            "/endif",
+            "/if not defined(A)",
+            "dcl-ds d qualified;",
+            "/endif",
+            "  a char(10);",
+            "/if defined(A)",
+            "end-ds;",
+            "/endif",
+            "/if not defined(A)",
+            "end-ds;",
+            "/endif"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 2, 5, 7, 9, 12 }) {
+            assertRange(source, line, 2, 12);
+        }
+    }
+
+    @Test
+    public void expandSelection_alternativeHeadersOfProcedureAroundBlock_containsAllEndsOfBlock() throws RpgleFormatterException {
+
+        // The procedure and the ends of the interface depend on the same name.
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-proc p export;",
+            "/else",
+            "dcl-proc p;",
+            "/endif",
+            "dcl-pi *n;",
+            "a char(10);",
+            "/if defined(A)",
+            "end-pi;",
+            "/endif",
+            "/if not defined(A)",
+            "end-pi;",
+            "/endif",
+            "x = 1;",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        for (int line : new int[] { 6, 7, 9, 12 }) {
+            assertRange(source, line, 6, 12);
+        }
+        for (int line : new int[] { 2, 4, 14, 15 }) {
+            assertRange(source, line, 2, 15);
+        }
+    }
+
+    @Test
+    public void expandSelection_severalLinesUpToAlternativeEnd_containsAllEnds() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-proc p;",
+            "dcl-pi *n end-pi;",
+            "x = 1;",
+            "/if defined(A)",
+            "end-proc;",
+            "/else",
+            "end-proc;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertArrayEquals(new int[] { 1, 7 }, BlockFinder.expandSelection(source, 2, 6));
+        assertArrayEquals(new int[] { 1, 7 }, BlockFinder.expandSelection(source, 2, 5));
+    }
+
+    @Test
+    public void expandSelection_nameThatCopyMemberCanDefine_isNotKnown() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/undefine AS_PROC",
+            "/copy qcopy,settings",
+            "/if defined(AS_PROC)",
+            "dcl-proc p;",
+            "/endif",
+            "  dcl-s x int(10);",
+            "/if defined(AS_PROC)",
+            "end-proc;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertRange(source, 6, 4, 8);
+    }
+
+    private static void assertRange(String[] source, int line, int startLine, int endLine) throws RpgleFormatterException {
+        assertArrayEquals("Line " + line, new int[] { startLine, endLine }, BlockFinder.expandSelection(source, line, line));
+    }
 }

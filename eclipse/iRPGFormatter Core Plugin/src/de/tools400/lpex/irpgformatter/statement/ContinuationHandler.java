@@ -86,16 +86,13 @@ public final class ContinuationHandler {
      */
     public static CollectedStatement[] collectStatements(String[] sourceLines, int startLineNumber) throws RpgleFormatterException {
 
-        Stack<CollectedStatement> parents = new Stack<>();
-        parents.push(null);
+        CompilePaths paths = new CompilePaths();
 
         List<StructureError> structureErrors = new ArrayList<>();
 
         List<CollectedStatement> statements = new LinkedList<>();
         CollectedStatement currentStatement = new CollectedStatement();
         currentStatement.setStartLineNumber(startLineNumber);
-
-        Stack<ConditionalGroup> conditionalGroups = new Stack<>();
 
         boolean haveOnlySingleLineStatements = false;
         boolean isAfterEof = false;
@@ -116,15 +113,19 @@ public final class ContinuationHandler {
                 if (isAfterEof) {
                     currentStatement.setAfterEof();
                 } else if (!isCompileTimeData) {
-                    nestStatement(parents, currentStatement, structureErrors);
+                    paths.dropUnfittingPaths(currentStatement.getType());
+                    for (Stack<CollectedStatement> otherParents : paths.getOtherParents()) {
+                        nestStatement(otherParents, currentStatement, new ArrayList<>());
+                    }
+                    nestStatement(paths.getParents(), currentStatement, structureErrors);
 
                     if (currentStatement.getType() == StatementType.COMPILER_DIRECTIVE) {
                         DirectiveType directiveType = DirectiveType.of(currentStatement.getStatement());
-                        nestConditionalGroup(conditionalGroups, parents, currentStatement, directiveType);
+                        paths.nestDirective(currentStatement, directiveType);
 
                         // the compiler ignores all lines following an /EOF
                         // directive outside of a conditional group
-                        if (directiveType == DirectiveType.EOF && conditionalGroups.isEmpty()) {
+                        if (directiveType == DirectiveType.EOF && !paths.isInsideGroup()) {
                             isAfterEof = true;
                             haveOnlySingleLineStatements = true;
                         }
@@ -139,7 +140,7 @@ public final class ContinuationHandler {
                 }
 
                 // start a new statement
-                CollectedStatement parent = parents.peek();
+                CollectedStatement parent = paths.getParents().peek();
                 currentStatement = new CollectedStatement(parent);
                 currentStatement.setStartLineNumber(startLineNumber + i + 1);
             }
@@ -149,6 +150,9 @@ public final class ContinuationHandler {
         if (!currentStatement.isEmpty()) {
             statements.add(currentStatement);
         }
+
+        paths.end();
+        Stack<CollectedStatement> parents = paths.getParents();
 
         // Calculation blocks that are still open, e.g. because the selected
         // lines end in front of the ENDIF, only affect the indentation.
@@ -398,56 +402,6 @@ public final class ContinuationHandler {
             }
         }
         statement.setSelectDepth(selectDepth);
-    }
-
-    /**
-     * Starts each branch of a conditional group with the blocks that are open
-     * at its <code>/IF</code> directive and continues after the
-     * <code>/ENDIF</code> directive with the blocks that are open at the end of
-     * the first branch. All directives of a group get the indent level of the
-     * <code>/IF</code> directive. Directives without a matching
-     * <code>/IF</code> directive are ignored.
-     * <p>
-     * If the branches end with different blocks, the <code>/ENDIF</code>
-     * directive refers to the <code>/IF</code> directive of the group, see
-     * {@link CollectedStatement#getUnbalancedIfDirective()}.
-     * </p>
-     *
-     * @param conditionalGroups the conditional groups that enclose the
-     *        directive
-     * @param parents the blocks that enclose the directive
-     * @param directive the compiler directive
-     * @param directiveType the type of the compiler directive
-     */
-    private static void nestConditionalGroup(Stack<ConditionalGroup> conditionalGroups, Stack<CollectedStatement> parents,
-        CollectedStatement directive, DirectiveType directiveType) throws RpgleFormatterException {
-
-        switch (directiveType) {
-        case IF:
-            conditionalGroups.push(new ConditionalGroup(directive, parents));
-            break;
-        case ELSEIF:
-        case ELSE:
-            if (!conditionalGroups.isEmpty()) {
-                ConditionalGroup group = conditionalGroups.peek();
-                group.startNextBranch(parents, directiveType == DirectiveType.ELSE);
-                directive.setIndentLevel(group.getIndentLevel());
-                directive.setSelectDepth(group.getIfDirective().getSelectDepth());
-            }
-            break;
-        case ENDIF:
-            if (!conditionalGroups.isEmpty()) {
-                ConditionalGroup group = conditionalGroups.pop();
-                if (!group.end(parents)) {
-                    directive.setUnbalancedIfDirective(group.getIfDirective());
-                }
-                directive.setIndentLevel(group.getIndentLevel());
-                directive.setSelectDepth(group.getIfDirective().getSelectDepth());
-            }
-            break;
-        default:
-            break;
-        }
     }
 
     /**

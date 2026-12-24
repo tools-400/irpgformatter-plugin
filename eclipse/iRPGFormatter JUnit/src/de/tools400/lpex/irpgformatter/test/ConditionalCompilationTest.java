@@ -858,4 +858,394 @@ public class ConditionalCompilationTest extends AbstractTestCase {
 
         return directives;
     }
+
+    // ----------------------------------------------------------------------
+    // Groups, that belong together
+    //
+    // Behind branches with different blocks, the formatter follows each way of
+    // the compiler. Groups with the same condition name select the matching
+    // branches.
+    // ----------------------------------------------------------------------
+
+    @Test
+    public void format_headersInComplementaryGroups_indentsLikeOneHeader() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-pr p extproc('X');",
+            "/endif",
+            "/if not defined(A)",
+            "dcl-pr p;",
+            "/endif",
+            "  a char(10);",
+            "end-pr;",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_prototypeOrInterfaceOfSameParameters_indentsBoth() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(PROTOTYPE)",
+            "dcl-pr main extpgm('X');",
+            "/else",
+            "dcl-pi main;",
+            "/endif",
+            "  a char(10);",
+            "/if defined(PROTOTYPE)",
+            "end-pr;",
+            "/else",
+            "end-pi;",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_blockStartsAndEndsInGroupsOfSameCondition_doesNotWarn() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(AS_PROC)",
+            "dcl-proc p export;",
+            "/endif",
+            "  dcl-s x int(10);",
+            "  x = 1;",
+            "  return;",
+            "/if defined(AS_PROC)",
+            "end-proc;",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_headersInAllBranchesOfElseIfWithoutElse_doesNotWarn() throws RpgleFormatterException {
+
+        // Taken from FDINFDS of iRPGUnit: without one of the names, the source
+        // cannot be compiled.
+        // @formatter:off
+        String[] source = {
+            "/if defined(fileInfDS_DB)",
+            "dcl-ds infDS_DB_t qualified template;",
+            "/elseif defined(fileInfDS_PRTF)",
+            "dcl-ds infDS_prtF_t qualified template;",
+            "/endif",
+            "  isOpen char(1) pos(9);",
+            "end-ds;"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_firstBranchEndsWithEof_continuesWithOtherBranch() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(SHORT)",
+            "dcl-pr p;",
+            "  a char(10);",
+            "end-pr;",
+            "/eof",
+            "/else",
+            "dcl-pr p;",
+            "/endif",
+            "  b char(10);",
+            "end-pr;"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_blockEndsInOneBranchOnly_warns() throws RpgleFormatterException {
+
+        // Without SDS_EXTENDED, the data structure is not closed.
+        // @formatter:off
+        String[] source = {
+            "dcl-ds sds psds;",
+            "  a char(10);",
+            "/if defined(SDS_EXTENDED)",
+            "  b char(10);",
+            "end-ds;",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertArrayEquals(source, format(source));
+        assertEquals(1, formatter.getWarningCount());
+        assertEquals(6, formatter.getWarnings().get(0).getStartLineNumber());
+    }
+
+    @Test
+    public void format_headersAndEndsInNestedGroups_indentsLikeOneBlock() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "/if defined(B)",
+            "dcl-pr p extproc('AB');",
+            "/else",
+            "dcl-pr p extproc('A');",
+            "/endif",
+            "/else",
+            "dcl-pr p;",
+            "/endif",
+            "  a char(10);",
+            "/if defined(C)",
+            "end-pr;",
+            "/else",
+            "/if defined(D)",
+            "  d char(10);",
+            "end-pr;",
+            "/else",
+            "/if defined(E)",
+            "end-pr;",
+            "/else",
+            "  e char(10);",
+            "end-pr;",
+            "/endif",
+            "/endif",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_branchThatIsNeverRead_isFormatted() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "/if not defined(A)",
+            "dcl-pr p;",
+            "  a char(10);",
+            "end-pr;",
+            "/endif",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_groupWithOppositeConditionInBlock_keepsIndentOfBlock() throws RpgleFormatterException {
+
+        // The first way skips the second group. It must stay the first one.
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-proc p;",
+            "/endif",
+            "  dcl-s x int(10);",
+            "/if not defined(A)",
+            "dcl-s y int(10);",
+            "/endif",
+            "  x = 1;",
+            "/if defined(A)",
+            "end-proc;",
+            "/endif",
+            "dcl-s after int(10);"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_elseIfWithoutElseInBranchThatIsNeverRead_indentsLikeOneHeader() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/define NEW_API",
+            "/if defined(NEW_API)",
+            "dcl-s a int(10);",
+            "/else",
+            "/if defined(B)",
+            "dcl-pr p extproc('B');",
+            "/elseif defined(C)",
+            "dcl-pr p extproc('C');",
+            "/endif",
+            "  a char(10);",
+            "end-pr;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_elseIfWithoutElseBehindEofInAllBranches_indentsLikeOneHeader() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "/eof",
+            "/else",
+            "/eof",
+            "/endif",
+            "/if defined(B)",
+            "dcl-pr p extproc('B');",
+            "/elseif defined(C)",
+            "dcl-pr p extproc('C');",
+            "/endif",
+            "  a char(10);",
+            "end-pr;"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_nameThatCopyMemberCanDefine_isNotKnown() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/undefine AS_PROC",
+            "/copy qcopy,settings",
+            "/if defined(AS_PROC)",
+            "dcl-proc p;",
+            "/endif",
+            "  dcl-s x int(10);",
+            "/if defined(AS_PROC)",
+            "end-proc;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_copyMemberBetweenGroupsOfSameCondition_groupsBelongTogether() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(PROTOTYPE)",
+            "dcl-pr main extpgm('X');",
+            "/else",
+            "dcl-pi main;",
+            "/endif",
+            "  a char(10);",
+            "/copy qcopy,parameters",
+            "/if defined(PROTOTYPE)",
+            "end-pr;",
+            "/else",
+            "end-pi;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_headersInComplementaryGroupsInBranchThatIsNeverRead_indentsLikeOneHeader() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "/if not defined(A)",
+            "/if defined(B)",
+            "dcl-pr p extproc('X');",
+            "/endif",
+            "/if not defined(B)",
+            "dcl-pr p;",
+            "/endif",
+            "  a char(10);",
+            "end-pr;",
+            "/endif",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_copyMemberBetweenGroupsOfDefinedName_groupsBelongTogether() throws RpgleFormatterException {
+
+        // Without the first group, the member could define the name.
+        // @formatter:off
+        String[] source = {
+            "/undefine PROTOTYPE",
+            "/if defined(PROTOTYPE)",
+            "dcl-pr main extpgm('X');",
+            "/else",
+            "dcl-pi main;",
+            "/endif",
+            "  a char(10);",
+            "/copy qcopy,parameters",
+            "/if defined(PROTOTYPE)",
+            "end-pr;",
+            "/else",
+            "end-pi;",
+            "/endif"
+        };
+        // @formatter:on
+
+        // The compiler never reads the branches with DCL-PR and END-PR.
+        String[] result = format(source);
+
+        assertEquals("dcl-pi main;", result[4]);
+        assertEquals("  a char(10);", result[6]);
+        assertEquals("end-pi;", result[11]);
+        assertEquals(0, formatter.getErrorCount());
+        assertEquals(0, formatter.getWarningCount());
+    }
+
+    @Test
+    public void format_nameDefinedInBranchThatTestsIt_isKnownBehindCopyMember() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "dcl-pr p;",
+            "  a char(10);",
+            "/if not defined(X)",
+            "/define X",
+            "/endif",
+            "/copy qcopy,member",
+            "/if defined(X)",
+            "end-pr;",
+            "/endif"
+        };
+        // @formatter:on
+
+        assertFormattedWithoutWarning(source);
+    }
+
+    private void assertFormattedWithoutWarning(String[] formattedSource) throws RpgleFormatterException {
+
+        String[] source = new String[formattedSource.length];
+        for (int i = 0; i < source.length; i++) {
+            source[i] = formattedSource[i].trim();
+        }
+
+        assertArrayEquals(formattedSource, format(source));
+        assertEquals(0, formatter.getErrorCount());
+        assertEquals(0, formatter.getWarningCount());
+    }
 }

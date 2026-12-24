@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import de.tools400.lpex.irpgformatter.IRpgleFormatterPlugin;
 import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.input.IRpgleInput;
+import de.tools400.lpex.irpgformatter.parser.BlockFinder;
 import de.tools400.lpex.irpgformatter.parser.DirectiveType;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.CalculationFormatter;
@@ -242,7 +243,7 @@ public class RpgleFormatter implements ILineNumberProvider {
             CollectedStatement firstStatement = getStatementOfLine(statements, startLineNumber);
             // Negative, if the blocks around the statement are not indented
             keptIndent = currentIndent - getNestingIndent(firstStatement);
-            keptEndLineNumber = getEndLineNumberOfBlock(statements, firstStatement);
+            keptEndLineNumber = getEndLineNumberOfBlock(statements, firstStatement, sourceLines);
         }
 
         // Step 2: Pre-compute which comment lines should be suppressed (output
@@ -289,7 +290,8 @@ public class RpgleFormatter implements ILineNumberProvider {
             boolean isPreceding = currentStatement.getStartLineNumber() < startLineNumber;
 
             // Warn, if the branches of a conditional group end with different
-            // blocks, because then the indentation may be wrong
+            // blocks and the source cannot be compiled with each of them,
+            // because then the indentation may be wrong
             CollectedStatement unbalancedIfDirective = currentStatement.getUnbalancedIfDirective();
             if (unbalancedIfDirective != null && !isPreceding) {
                 warnings.add(new FormatError(currentStatement.getStartLineNumber(), currentStatement.getEndLineNumber(), type,
@@ -356,9 +358,19 @@ public class RpgleFormatter implements ILineNumberProvider {
      * to it: those, that are nested in it, and the branches and the end of the
      * block, that it starts.
      */
-    private static int getEndLineNumberOfBlock(CollectedStatement[] statements, CollectedStatement firstStatement) throws RpgleFormatterException {
+    private static int getEndLineNumberOfBlock(CollectedStatement[] statements, CollectedStatement firstStatement, String[] sourceLines)
+        throws RpgleFormatterException {
 
         boolean isBlock = firstStatement.getType().isStartOfBLock();
+        if (isBlock && !firstStatement.getType().isCalculation()) {
+            // A declaration block can have several headers and ends
+            int firstLineNumber = statements[0].getStartLineNumber();
+            int endLine = BlockFinder.findEndOfBlock(sourceLines, firstStatement.getStartLineNumber() - firstLineNumber);
+            if (endLine >= 0) {
+                return firstLineNumber + endLine;
+            }
+        }
+
         int endLineNumber = firstStatement.getEndLineNumber();
 
         for (CollectedStatement statement : statements) {

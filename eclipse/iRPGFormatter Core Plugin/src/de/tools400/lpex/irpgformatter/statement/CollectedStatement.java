@@ -212,8 +212,9 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
     /**
      * For an <code>/ENDIF</code> directive, returns the <code>/IF</code>
      * directive of the conditional group, if the branches of the group end with
-     * different blocks. Then the indentation of the following lines may be
-     * wrong. Returns <code>null</code> otherwise.
+     * different blocks and the source cannot be compiled with each of them.
+     * Then the indentation of the following lines may be wrong. Returns
+     * <code>null</code> otherwise.
      */
     public CollectedStatement getUnbalancedIfDirective() {
         return unbalancedIfDirective;
@@ -239,7 +240,10 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         if (child.getType() != StatementType.DCL_SUBF) {
             throw new UnexpectedStatementTypeException(child.getType(), getStartLineNumber(), child.getStatement());
         }
-        children.add(child);
+        // On several ways of the compiler, the parent can be the same.
+        if (children.isEmpty() || children.get(children.size() - 1) != child) {
+            children.add(child);
+        }
     }
 
     public List<CollectedStatement> getChildren() {
