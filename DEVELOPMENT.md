@@ -368,7 +368,9 @@ Java 8, 11 and 21, the versions of RDi 9.6, 9.8 and 9.9.
 
 The defaults are in `resources`: `data_types`, `declaration_types`, `keywords`, `special_words`, `operation_codes` and
 `built_in_functions.properties`. The key is the word in upper case, the value its spelling in UpperCamelCase. The lists
-correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
+correspond to the ILE RPG Reference for IBM i 7.6 (SC09-2508-13) as of 2026-12-24, including the enhancements by PTF up
+to the second half of 2026, which belong to IBM i 7.6 TR3 and 7.5 TR9 (available since 2026-12-04). The chapter "What's
+New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) name the enhancements of a later refresh.
 
 * The list of special words is used for the declarations and for the calculations. A word added for the calculations is
   formatted in the declarations, too.
@@ -411,6 +413,16 @@ correspond to the ILE RPG Reference for IBM i 7.6 as of 2026-10-28.
 
 ## Verified facts
 
+* IBM i 7.5 with the RPG PTFs of fall 2026, 2026-12-24: `%INFO` accepts `*JOBDATFMT` and `*JOBDECFMT` and rejects
+  `*JOBDATFM` and `*JOBDECFM` (RNF0604), which the table of the ILE RPG Reference 7.6, page 723, seems to name, because it
+  breaks the words behind the `M`. The subfield of the PSDS is `*PARMS` (page 193), `*PARM` (page 459) is rejected
+  (RNF3308). The events `*XML_START_PREFIX_MAPPING` and `*XML_END_PREFIX_MAPPING` (page 106, not in the table on page 1051)
+  are accepted.
+* IBM i 7.5, 2026-12-24: in a statement, outside of literals, the compiler rejects the return points of `ENDSR` (`*CANCL`,
+  `*DETC`, `*DETL`, `*GETIN`, `*OFL`, `*TOTC`, `*TOTL`), the cycle steps `*INIT` and `*TERM`, and `*LIBL` and `*CURLIB`
+  (RNF5024, RNF0604, RNF0633 etc.). `endsr '*OFL'` and `bnddir('*LIBL/QC2LE')` are accepted, and so are `*LIBL` and
+  `*CURLIB` in `/COPY`. The formatter changes neither literals nor the names of a directive, therefore these words are not
+  in the list of special words.
 * IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-24: the compiler rejects an expression as the parameter of a keyword
   and as the value of a constant, such as `dim(MAX_A + 1)`, `inz('a' + 'b')`, `const(5 + 3)` and `dcl-c X 5 * 3` (RNF0312,
   RNF3312 etc.). The tokenizer does not know them either; `DeclarationComparator` keeps such a declaration as it is. The

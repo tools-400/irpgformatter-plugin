@@ -2279,6 +2279,74 @@ public class RpgleFormatterTest extends AbstractTestCase {
     }
 
     /**
+     * Keywords and special words of the ILE RPG Reference for IBM i 7.6 with
+     * the enhancements by PTF up to the second half of 2026.
+     */
+    @Test
+    public void format_keywordsAndSpecialWordsOf2026() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = new String[] {
+            "CTL-OPT ALWUPD(*NO) ASSERT(*EXCP) DATEYY(*NOALLOW);",
+            "CTL-OPT CCSIDCVT(*EXCP : *LIST) CHARCOUNT(*NATURAL) DCLOPT(*NOCHGDSLEN);",
+            "DCL-F file USAGE(*INPUT : *UPDATE : *DELETE : *OUTPUT) DATA(*CVT) INFSR(sr);",
+            "DCL-S sizes INT(10) DIM(*INZ) INZ(*LIST : 5 : 10);",
+            "DCL-S salary LIKE(*EXT : 'SALARY' : 'EMP');",
+            "DCL-DS psds PSDS QUALIFIED;",
+            "PARMS *PARMS;",
+            "END-DS;",
+        };
+        // @formatter:on
+
+        formatter.getConfig().setKeywordCasingStyle(KeywordCasingStyle.LOWERCASE);
+        String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "ctl-opt alwupd(*no) assert(*excp) dateyy(*noallow);",
+            "ctl-opt ccsidcvt(*excp: *list) charcount(*natural) dclopt(*nochgdslen);",
+            "dcl-f file usage(*input: *update: *delete: *output) data(*cvt) infsr(sr);",
+            "dcl-s sizes int(10) dim(*inz) inz(*list: 5: 10);",
+            "dcl-s salary like(*ext: 'SALARY': 'EMP');",
+            "dcl-ds psds psds qualified;",
+            "  PARMS *parms;",
+            "end-ds;",
+        }, result);
+        // @formatter:on
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    /**
+     * A name, that is spelled like one of the keywords, stays a name.
+     */
+    @Test
+    public void format_namesSpelledLikeKeywordsOf2026_keepTheirCasing() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = new String[] {
+            "DCL-DS Data QUALIFIED;",
+            "  Data CHAR(10);",
+            "  Assert LIKE(Data);",
+            "  CharCount INT(10) INZ(DateYY);",
+            "END-DS;",
+        };
+        // @formatter:on
+
+        formatter.getConfig().setKeywordCasingStyle(KeywordCasingStyle.LOWERCASE);
+        String[] result = formatter.format(new TextLinesInput(source), 0).toLines();
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "dcl-ds Data qualified;",
+            "  Data      char(10);",
+            "  Assert    like(Data);",
+            "  CharCount int(10) inz(DateYY);",
+            "end-ds;",
+        }, result);
+        // @formatter:on
+    }
+
+    /**
      * Joins the lines without blanks and continued names.
      */
     private static String joinLines(String[] lines) {

@@ -13,8 +13,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.junit.Test;
@@ -88,6 +90,26 @@ public class KeywordUtilsTest {
     public void getDefaultSpecialWords_containsNopass() {
         Map<String, String> specialWords = KeywordUtils.getDefaultSpecialWords();
         assertTrue(specialWords.containsKey("*NOPASS"));
+    }
+
+    // --- all default word lists ---
+
+    /**
+     * The formatter ignores an entry, whose value is not the key in another
+     * casing.
+     */
+    @Test
+    public void defaultWordLists_valueIsKeyInAnotherCasing() {
+
+        List<Map<String, String>> wordLists = Arrays.asList(KeywordUtils.getDefaultDataTypes(), KeywordUtils.getDefaultDeclarationTypes(),
+            KeywordUtils.getDefaultKeywords(), KeywordUtils.getDefaultSpecialWords(), KeywordUtils.getDefaultOperationCodes(),
+            KeywordUtils.getDefaultBuiltInFunctions());
+
+        for (Map<String, String> wordList : wordLists) {
+            for (Map.Entry<String, String> entry : wordList.entrySet()) {
+                assertEquals(entry.getKey(), entry.getValue().toUpperCase(Locale.ROOT));
+            }
+        }
     }
 
     // --- keywordsToString / stringToKeywords (round-trip) ---

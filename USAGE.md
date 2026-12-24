@@ -219,7 +219,8 @@ The tabs next to **Settings** contain the spelling of the words, that are format
 | **Operation Codes**    | Operation codes, such as `SETLL` or `EVAL-CORR`                                               |
 | **Built-in Functions** | Built-in functions, such as `%SUBDT`                                                          |
 
-- The lists correspond to the ILE RPG Reference for IBM i 7.6. Words, that are not in a list, keep their spelling.
+- The lists correspond to the ILE RPG Reference for IBM i 7.6, including the enhancements by PTF up to the second half
+  of 2026 (IBM i 7.6 TR3 and 7.5 TR9). Words, that are not in a list, keep their spelling.
 - The list **Special Words** is used for the declarations and, if enabled, for the calculations. A special word, that is added
   to it, is formatted in the declarations, too.
 - IBM writes operation codes and built-in functions in upper case only. Their UpperCamelCase spelling, such as `SetLL` or
@@ -678,7 +679,8 @@ Literals, comments, operation extenders and embedded SQL are not changed.
 With **Apply keyword casing to special words of the calculations**, the special words of the calculations are formatted in the
 keyword casing style, using the list **Special Words**. Besides the figurative constants, such as `*ON` or `*ZEROS`, the list
 contains the special words of the built-in functions and operation codes, such as `*DAYS` in `%DIFF(d1 : d2 : *DAYS)`,
-`*START` in `SETLL *START file` or `*ESCAPE` in `SND-MSG *ESCAPE`.
+`*START` in `SETLL *START file` or `*ESCAPE` in `SND-MSG *ESCAPE`, and the events of `XML-SAX`, such as
+`*XML_START_ELEMENT`.
 
 | Style            | Example `*INLR = *ON;` |
 | ---------------- | ---------------------- |
@@ -688,7 +690,10 @@ contains the special words of the built-in functions and operation codes, such a
 | lowerCamelCase   | `*inLr = *on;`         |
 | All Lowercase    | `*inlr = *on;`         |
 
-- An asterisk directly after an operand is a multiplication. In `price*DAYS` the name `DAYS` stays as it is.
+- An asterisk directly after an operand is a multiplication. In `price*DAYS` the name `DAYS` stays as it is. Exceptions are a
+  special word followed by a blank or the end of the line, such as `*YEAR *DAYS`, and a field, that is named like the
+  operators `AND`, `OR`, `BY`, `TO` or `DOWNTO`: the name after the asterisk is formatted, if it is spelled like a special
+  word. Without a blank, the second word of `*LOCK*DTAARA` and `*NOKEY*ALL` stays as it is, too.
 - Numbered indicators, such as `*IN03`, and date formats with the separator `0`, such as `*ISO0`, stay as they are.
 - Literals, comments and embedded SQL are not changed.
 

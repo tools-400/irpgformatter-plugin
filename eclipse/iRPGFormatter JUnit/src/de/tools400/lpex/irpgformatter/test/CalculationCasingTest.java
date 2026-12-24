@@ -265,13 +265,52 @@ public class CalculationCasingTest extends AbstractTestCase {
         assertEquals("setll *start file;", format("SETLL *START file;")[0]);
     }
 
+    /** The events of XML-SAX are the only special words with an underscore. */
+    @Test
+    public void specialWordsWithUnderscore() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+        assertEquals("if event = *xml_start_element or event = *xml_attr_ucs2_ref;",
+            format("IF event = *XML_START_ELEMENT or event = *XML_ATTR_UCS2_REF;", "ENDIF;")[0]);
+        assertEquals("x = price*XML_CHARS + *XML_UNKNOWN;", format("x = price*XML_CHARS + *XML_UNKNOWN;")[0]);
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPER_CAMEL);
+        assertEquals("x = *Xml_Start_Element;", format("x = *XML_START_ELEMENT;")[0]);
+    }
+
+    @Test
+    public void newBuiltInFunctionsOf2026() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPER_CAMEL);
+
+        assertEquals("i = %LookupNE('A': types);", format("i = %lookupne('A': types);")[0]);
+        assertEquals("found = %TLookupNE('A': tabA: tabB);", format("found = %tlookupne('A': tabA: tabB);")[0]);
+        assertEquals("x = %Info(*JobDatFmt: *Current);", format("x = %info(*jobdatfmt: *current);")[0]);
+    }
+
     @Test
     public void multiplication_staysUnchanged() throws RpgleFormatterException {
 
         setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
 
-        assertEquals("total = price*VALUE + (a)*STATUS;", format("total = price*VALUE + (a)*STATUS;")[0]);
-        assertEquals("x = a**VALUE * *zeros;", format("x = a**VALUE * *ZEROS;")[0]);
+        assertEquals("total = price*DATA + (a)*STATUS;", format("total = price*DATA + (a)*STATUS;")[0]);
+        assertEquals("x = a**DATA * *zeros;", format("x = a**DATA * *ZEROS;")[0]);
+    }
+
+    /**
+     * An asterisk directly behind a special word is a multiplication, too. With
+     * a blank in front of it, it starts the next special word, such as in CLEAR
+     * *NOKEY *ALL.
+     */
+    @Test
+    public void multiplicationBehindSpecialWord_staysUnchanged() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        assertEquals("total = *year*SIZE*KEY;", format("total = *YEAR*SIZE*KEY;")[0]);
+        assertEquals("total = *year**SIZE;", format("total = *YEAR**SIZE;")[0]);
+        assertEquals("x = *on and*inlr;", format("x = *ON and*INLR;")[0]);
+        assertEquals("clear *nokey *all rec;", format("CLEAR *NOKEY *ALL rec;")[0]);
     }
 
     /**
@@ -284,7 +323,7 @@ public class CalculationCasingTest extends AbstractTestCase {
         setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
 
         for (char ch : "$#@§£¥ÄÅÆÐÑÖØàİŞ".toCharArray()) {
-            String statement = "total = price" + ch + "*VALUE;";
+            String statement = "total = price" + ch + "*DATA;";
             assertEquals(statement, format(statement)[0]);
         }
     }
@@ -298,7 +337,7 @@ public class CalculationCasingTest extends AbstractTestCase {
         String[] result = format(
             "DCL-PROC p;",
             "total = price",
-            "        *VALUE;",
+            "        *DATA;",
             "if a = *ON and",
             "   *INLR;",
             "endif;",
@@ -306,7 +345,7 @@ public class CalculationCasingTest extends AbstractTestCase {
         );
         // @formatter:on
 
-        assertEquals("          *VALUE;", result[2]);
+        assertEquals("          *DATA;", result[2]);
         assertEquals("  if a = *on and", result[3]);
         assertEquals("     *inlr;", result[4]);
     }

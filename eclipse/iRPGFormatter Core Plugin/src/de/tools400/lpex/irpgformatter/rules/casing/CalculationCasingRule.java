@@ -63,7 +63,8 @@ public class CalculationCasingRule implements RpgleSourceConstants {
 
     private static final Pattern BUILT_IN_FUNCTION_PATTERN = Pattern.compile("%[A-Za-z][A-Za-z0-9]*");
 
-    private static final Pattern SPECIAL_WORD_PATTERN = Pattern.compile("\\*[A-Za-z][A-Za-z0-9]*");
+    /** Special word, such as *INLR or *XML_START_ELEMENT */
+    private static final Pattern SPECIAL_WORD_PATTERN = Pattern.compile("\\*[A-Za-z][A-Za-z0-9_]*");
 
     /** Name, qualified name or number */
     private static final Pattern OPERAND_PATTERN = Pattern.compile("[\\p{L}\\p{Nd}_." + NAME_SYMBOLS + "]+");
@@ -143,7 +144,8 @@ public class CalculationCasingRule implements RpgleSourceConstants {
                     isAfterOperand = true;
                 } else if (!isAfterOperand && matches(SPECIAL_WORD_PATTERN, line, i)) {
                     i = format(line, i, SPECIAL_WORD_PATTERN, buffer, config.isFormatSpecialWordsOfCalculations(), config.getSpecialWords());
-                    isAfterOperand = false;
+                    // Multiplication in *YEAR*SIZE, not in *NOKEY *ALL
+                    isAfterOperand = line.startsWith(ASTERISK, i);
                 } else if (line.startsWith(ASTERISK, i)) {
                     i += line.startsWith(EXPONENTIATION, i) ? EXPONENTIATION.length() : 1;
                     isAfterOperand = false;
