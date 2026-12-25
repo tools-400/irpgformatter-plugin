@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,9 +35,8 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * <p>
  * The methods throw a {@link SqlNotFormattedException} and the caller only
  * indents the statement, if the SQL formatter is not available or reports a
- * syntax error, if it changed more than the blanks and the casing outside of
- * the literals, if a literal is continued on the next line or if a line would
- * exceed the end column.
+ * syntax error, if a literal is continued on the next line or if a line would
+ * exceed the end column. What the SQL formatter returns, is not checked.
  * </p>
  * <p>
  * A comment behind the semicolon does not belong to the SQL statement. It is
@@ -57,9 +55,6 @@ public class EmbeddedSqlFormatter implements RpgleSourceConstants {
 
     /** COMMIT and ROLLBACK */
     private static final Pattern SINGLE_WORD_PATTERN = Pattern.compile("([A-Za-z]+)(\\s*;)");
-
-    private static final Pattern LITERAL_PATTERN = Pattern.compile("'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"");
-    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
 
     private static final String NEW_LINE = "\n";
 
@@ -185,23 +180,6 @@ public class EmbeddedSqlFormatter implements RpgleSourceConstants {
     }
 
     /**
-     * Returns <code>true</code>, if the formatted SQL statement differs from
-     * the original statement only in the blanks and in the casing outside of
-     * the literals and the delimited identifiers.
-     *
-     * @param original - the original SQL statement
-     * @param formatted - the formatted SQL statement
-     */
-    public static boolean isSameStatement(String original, String formatted) {
-
-        if (!getLiterals(original).equals(getLiterals(formatted))) {
-            return false;
-        }
-
-        return normalize(original).equals(normalize(formatted));
-    }
-
-    /**
      * Splits an <code>EXEC SQL</code> statement into its parts.
      *
      * @throws SqlNotFormattedException if the statement must not be formatted
@@ -243,9 +221,8 @@ public class EmbeddedSqlFormatter implements RpgleSourceConstants {
 
     private String formatSql(String sql, int initialIndent, int lineLength, boolean adjustCaseOnly) throws SqlNotFormattedException {
 
-        String formatted;
         try {
-            formatted = AcsSqlFormatter.format(sql, config, initialIndent, lineLength, adjustCaseOnly);
+            return AcsSqlFormatter.format(sql, config, initialIndent, lineLength, adjustCaseOnly);
         } catch (LinkageError e) {
             // Neither bundle of the SQL formatter is installed.
             isAvailable = false;
@@ -256,34 +233,10 @@ public class EmbeddedSqlFormatter implements RpgleSourceConstants {
             IRpgleFormatterPlugin.logError("Unexpected error formatting SQL statement: " + sql, e); //$NON-NLS-1$
             throw new SqlNotFormattedException(Reason.NOT_UNDERSTOOD);
         }
-
-        if (!isSameStatement(sql, formatted)) {
-            throw new SqlNotFormattedException(Reason.NOT_UNDERSTOOD);
-        }
-
-        return formatted;
     }
 
     private String applyKeywordCasing(String keyword) {
         return config.getSqlKeywordCasingStyle().apply(keyword);
-    }
-
-    private static List<String> getLiterals(String text) {
-
-        List<String> literals = new ArrayList<>();
-        Matcher matcher = LITERAL_PATTERN.matcher(text);
-        while (matcher.find()) {
-            literals.add(matcher.group());
-        }
-
-        return literals;
-    }
-
-    private static String normalize(String text) {
-
-        String withoutLiterals = LITERAL_PATTERN.matcher(text).replaceAll(SINGLE_QUOTE);
-
-        return WHITESPACE_PATTERN.matcher(withoutLiterals).replaceAll("").toUpperCase(Locale.ROOT);
     }
 
     /**

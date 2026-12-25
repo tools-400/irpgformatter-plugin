@@ -449,9 +449,9 @@ exec sql
     where id = :id;
 ```
 
-Only the blanks, the line breaks and the casing outside of literals and delimited identifiers are changed. If the SQL formatter
-cannot format a statement safely, for example because of a syntax error, a literal continued on the next line or too little
-room up to the end column, the statement is only indented. An [information message](#problems) tells the reason.
+iRPGFormatter takes the statement, as the SQL formatter returns it. If the SQL formatter cannot format a statement, for example
+because of a syntax error or too little room up to the end column, or if a literal is continued on the next line, the
+statement is only indented. An [information message](#problems) tells the reason.
 
 A comment behind the semicolon stays behind the last line. If it does not fit there, a comment with `//` is put in front of
 `EXEC SQL` and a comment with `--` or `/* */` in front of the first word of the SQL statement.

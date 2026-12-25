@@ -10,7 +10,6 @@ package de.tools400.lpex.irpgformatter.test;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -24,7 +23,6 @@ import java.util.concurrent.Future;
 import org.junit.Before;
 import org.junit.Test;
 
-import de.tools400.lpex.irpgformatter.formatter.EmbeddedSqlFormatter;
 import de.tools400.lpex.irpgformatter.formatter.FormatError;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
@@ -664,31 +662,6 @@ public class EmbeddedSqlTest extends AbstractTestCase {
         } finally {
             executor.shutdownNow();
         }
-    }
-
-    // ----------------------------------------------------------------------
-    // Safety check
-    // ----------------------------------------------------------------------
-
-    @Test
-    public void isSameStatement_blanksAndCasing() {
-        assertTrue(EmbeddedSqlFormatter.isSameStatement("select a  from t where b = 'x'", "SELECT A\n  FROM T\n  WHERE B = 'x'"));
-    }
-
-    @Test
-    public void isSameStatement_changedLiteral() {
-        assertFalse(EmbeddedSqlFormatter.isSameStatement("select a from t where b = 'a  b'", "select a from t where b = 'a b'"));
-        assertFalse(EmbeddedSqlFormatter.isSameStatement("select a from t where b = 'x'", "select a from t where b = 'X'"));
-    }
-
-    @Test
-    public void isSameStatement_changedDelimitedIdentifier() {
-        assertFalse(EmbeddedSqlFormatter.isSameStatement("select \"MyCol\" from t", "select \"MYCOL\" from t"));
-    }
-
-    @Test
-    public void isSameStatement_changedToken() {
-        assertFalse(EmbeddedSqlFormatter.isSameStatement("select a, b from t", "select a b from t"));
     }
 
     // ----------------------------------------------------------------------

@@ -170,9 +170,8 @@ keep the order. If neither bundle is installed, the `LinkageError` is caught and
 The formatter of RDi 9.6 prints its parser statistics and the syntax tree to `System.out`. In RDi this output is not
 visible, in the JUnit output it is.
 
-The formatted statement is used only, if it has the same literals and delimited identifiers and differs otherwise only in
-blanks and casing (`isSameStatement()`). Otherwise, and if the SQL formatter reports a syntax error, a literal is continued
-or a line exceeds the end column, the statement is only indented. `SqlNotFormattedException` has the reason, which
+What the SQL formatter returns, is taken without a check. If it reports a syntax error, if a literal is continued or if a line
+exceeds the end column, the statement is only indented. `SqlNotFormattedException` has the reason, which
 `CalculationStatementFormatter` reports as an information message.
 
 A comment behind the semicolon is split off, because it would become a part of the SQL statement. `addComment()` puts it

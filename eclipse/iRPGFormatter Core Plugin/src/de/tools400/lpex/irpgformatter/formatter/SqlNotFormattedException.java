@@ -24,10 +24,7 @@ final class SqlNotFormattedException extends Exception {
         /** A line would exceed the end column */
         LINE_TOO_SHORT,
 
-        /**
-         * The SQL formatter reports a syntax error, fails or changes more than
-         * the blanks and the casing
-         */
+        /** The SQL formatter reports a syntax error or fails */
         NOT_UNDERSTOOD,
 
         /** Neither bundle of the SQL formatter is installed */
