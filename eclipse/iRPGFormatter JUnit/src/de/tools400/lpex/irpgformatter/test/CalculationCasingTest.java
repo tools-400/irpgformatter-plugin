@@ -610,6 +610,8 @@ public class CalculationCasingTest extends AbstractTestCase {
         assertEquals("SND-MSG'if';", format("snd-msg'if';")[0]);
         assertEquals("IF'a'='b';", format("if'a'='b';")[0]);
         assertEquals("IF+1=n;", format("if+1=n;")[0]);
+        assertEquals("IF.5=n;", format("if.5=n;")[0]);
+        assertEquals("IF,5=n;", format("if,5=n;")[0]);
 
         // Assignment operator
         assertEquals("in+=2;", format("in+=2;")[0]);

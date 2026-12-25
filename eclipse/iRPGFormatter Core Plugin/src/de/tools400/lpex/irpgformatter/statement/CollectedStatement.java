@@ -18,7 +18,8 @@ import de.tools400.lpex.irpgformatter.formatter.CannotAddLineSegmentException;
 import de.tools400.lpex.irpgformatter.formatter.IncompleteStatementException;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.formatter.UnexpectedStatementTypeException;
-import de.tools400.lpex.irpgformatter.parser.DirectiveType;
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.parser.StatementIdentifier;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
@@ -40,9 +41,9 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
     private CollectedStatement unbalancedIfDirective;
     private LineComment commentBehind;
 
-    private boolean insideLiteral;
-    private boolean insideSqlBlockComment;
-    private boolean insideDelimitedIdentifier;
+    private final RpgLexer lexer = new RpgLexer();
+    private final List<List<RpgToken>> tokens = new ArrayList<>();
+    private boolean isInsideLiteral;
     private boolean hasContinuedLiteral;
     private StringBuilder statement;
 
@@ -164,19 +165,21 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         }
 
         if (isSingleLineStatement(line)) {
+            tokens.add(new ArrayList<>());
             appendLineSegment(line);
             setStatementComplete();
-        } else if (isSkippedInLiteral(line)) {
-            collectComment(line, 0);
-        } else if (!insideLiteral && !insideSqlBlockComment && isConditionalDirective(line)) {
+            return;
+        }
+
+        List<RpgToken> lineTokens = lexer.addLine(line);
+        tokens.add(lineTokens);
+        if (!lineTokens.isEmpty() && lineTokens.get(0).is(RpgToken.Type.DIRECTIVE)) {
             // /IF, /ELSEIF, /ELSE and /ENDIF may appear within a free-form
             // declaration. The directive must keep its line, therefore it is
             // not added to the statement.
             embeddedDirectives.add(new EmbeddedDirective(line, statement.length()));
-        } else {
-            if (!StringUtils.isNullOrEmpty(line)) {
-                buildStatement(line);
-            }
+        } else if (!StringUtils.isNullOrEmpty(line) && !(isInsideLiteral && isBlankLine(line))) {
+            buildStatement(line, lineTokens);
         }
     }
 
@@ -207,6 +210,7 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         }
 
         collectedLines.add(line);
+        tokens.add(lexer.addLine(line));
         leadingBlanksSignificant.add(false);
 
         return true;
@@ -235,7 +239,7 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
      * Returns the comments behind the code of the lines.
      */
     public LineComments getLineComments() {
-        return new LineComments(collectedLines, statementType == StatementType.EXEC_SQL);
+        return new LineComments(collectedLines, tokens, statementType == StatementType.EXEC_SQL);
     }
 
     /**
@@ -347,30 +351,6 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         return StatementType.COMPILER_DIRECTIVE.pattern().matcher(line).find();
     }
 
-    /**
-     * Returns <code>true</code> for a directive of a conditional group, that
-     * appears between the lines of a statement: <code>/IF</code>,
-     * <code>/ELSEIF</code>, <code>/ELSE</code> or <code>/ENDIF</code>. Any
-     * other line, that starts with a slash, continues the statement, such as an
-     * SQL comment or a division like <code>/count;</code>, which the compiler
-     * accepts as well.
-     */
-    private boolean isConditionalDirective(String line) {
-
-        return DirectiveType.of(line).isConditional();
-    }
-
-    /**
-     * Returns <code>true</code> for a comment line or a blank line between the
-     * parts of a literal, that is continued. The compiler skips it, whatever
-     * the comment contains, also behind a hyphen. In an embedded SQL statement
-     * a line, that starts with two slashes, continues the literal instead (both
-     * tested on IBM i 7.5, see DEVELOPMENT.md).
-     */
-    private boolean isSkippedInLiteral(String line) {
-        return insideLiteral && !isEmbeddedSql(line) && (isLineComment(line) || isBlankLine(line));
-    }
-
     private boolean isCompileTimeArray(String line) {
 
         if (line.startsWith(COMPILE_TIME_ARRAY)) {
@@ -389,101 +369,47 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
     }
 
     /**
-     * Adds a line to the statement. Outside a literal a semicolon ends the
-     * statement and three dots continue a name on the next line; inside a
-     * literal a plus or hyphen at the end of the line continues the literal.
-     * <p>
-     * In an embedded SQL statement a semicolon, a single quote or a comment
-     * does not count within an SQL comment or a delimited identifier.
-     * </p>
+     * Adds a line to the statement. A semicolon ends the statement, three dots
+     * continue a name on the next line and a plus or hyphen at the end of the
+     * line continues a literal. {@link RpgLexer} tells, what belongs to a
+     * literal, a comment or a delimited identifier.
+     *
+     * @param line - the line
+     * @param lineTokens - the tokens of the line
      */
-    private void buildStatement(String line) throws RpgleFormatterException {
+    private void buildStatement(String line, List<RpgToken> lineTokens) throws RpgleFormatterException {
 
-        String lineTrimmed;
-        if (!leftTrimNextLine) {
-            lineTrimmed = line;
-        } else {
-            lineTrimmed = StringUtils.trimL(line);
-        }
+        int start = leftTrimNextLine ? line.length() - StringUtils.trimL(line).length() : 0;
 
-        boolean isEmbeddedSql = isEmbeddedSql(lineTrimmed);
-
-        for (int i = 0; i < lineTrimmed.length(); i++) {
-
-            if (insideSqlBlockComment) {
-                if (lineTrimmed.startsWith(SQL_BLOCK_COMMENT_END, i)) {
-                    insideSqlBlockComment = false;
-                    i++;
-                }
-                continue;
-            }
-
-            if (insideDelimitedIdentifier) {
-                if (lineTrimmed.startsWith(DOUBLE_QUOTE, i)) {
-                    if (lineTrimmed.startsWith(DOUBLE_QUOTE, i + 1)) {
-                        // Two double quotes: an escaped quote
-                        i++;
-                    } else {
-                        insideDelimitedIdentifier = false;
-                    }
-                }
-                continue;
-            }
-
-            if (lineTrimmed.startsWith(SINGLE_QUOTE, i)) {
-                if (lineTrimmed.startsWith(SINGLE_QUOTE, i + 1)) {
-                    // Two single quotes: an escaped quote
-                    i++;
-                } else {
-                    insideLiteral = !insideLiteral;
-                }
-            }
-
-            if (!insideLiteral) {
-                if (isEmbeddedSql) {
-                    if (lineTrimmed.startsWith(SQL_COMMENT, i)) {
-                        continueBeforeSqlComment(lineTrimmed, i);
-                        return;
-                    }
-                    if (lineTrimmed.startsWith(SQL_BLOCK_COMMENT_START, i)) {
-                        insideSqlBlockComment = true;
-                        i++;
-                        continue;
-                    }
-                    if (lineTrimmed.startsWith(DOUBLE_QUOTE, i)) {
-                        insideDelimitedIdentifier = true;
-                        continue;
-                    }
-                }
-                if (lineTrimmed.startsWith(SEMICOLON, i)) {
-                    appendLineSegment(lineTrimmed);
-                    setStatementComplete();
-                    return;
-                }
-                if (lineTrimmed.startsWith(ELLIPSIS, i)) {
-                    continueName(lineTrimmed, i);
-                    return;
-                }
-                if (lineTrimmed.startsWith(COMMENT, i)) {
-                    continueBeforeComment(lineTrimmed, i);
-                    return;
-                }
-            } else if (isLiteralContinuation(lineTrimmed, i)) {
-                continueLiteral(lineTrimmed, i);
+        for (RpgToken token : lineTokens) {
+            switch (token.getType()) {
+            case SEMICOLON:
+                appendLineSegment(line.substring(start));
+                setStatementComplete();
                 return;
+            case ELLIPSIS:
+                appendLineSegment(line.substring(start, token.getStart()));
+                collectComment(line, token.getEnd());
+                return;
+            case COMMENT:
+                if (!token.getText().startsWith(SQL_BLOCK_COMMENT_START) && token.isComplete()) {
+                    continueBeforeComment(line, start, token);
+                    return;
+                }
+                break;
+            case LITERAL:
+                isInsideLiteral = token.isContinued();
+                if (!token.getContinuation().isEmpty()) {
+                    continueLiteral(line.substring(start, token.getEnd()), token.getContinuation());
+                    return;
+                }
+                break;
+            default:
+                break;
             }
         }
 
-        appendLineOrComment(lineTrimmed);
-    }
-
-    /**
-     * Appends the name up to the three dots, which continue it on the next
-     * line, and collects a comment behind them.
-     */
-    private void continueName(String line, int ellipsis) {
-        appendLineSegment(line, ellipsis);
-        collectComment(line, ellipsis + ELLIPSIS.length());
+        appendLineOrComment(line.substring(start));
     }
 
     /**
@@ -492,43 +418,16 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
      * contains a semicolon or a single quote. Like a whole comment line, the
      * comment is put in front of the formatted statement.
      */
-    private void continueBeforeComment(String line, int comment) {
+    private void continueBeforeComment(String line, int start, RpgToken comment) {
 
-        String code = StringUtils.trimR(line.substring(0, comment));
+        String code = StringUtils.trimR(line.substring(start, comment.getStart()));
         if (!code.isEmpty()) {
             appendLineOrComment(code);
         }
-        collectComment(line.substring(comment));
-    }
-
-    /**
-     * Returns <code>true</code>, if the statement, that the line belongs to, is
-     * an embedded SQL statement.
-     */
-    private boolean isEmbeddedSql(String line) {
-        return StatementType.EXEC_SQL.pattern().matcher(statement + line).find();
-    }
-
-    /**
-     * Appends the code in front of an SQL comment, which ends the line. Unlike
-     * a comment of RPG, the SQL comment stays in the lines of the statement and
-     * a semicolon or a single quote within it does not count.
-     */
-    private void continueBeforeSqlComment(String line, int comment) {
-
-        String code = StringUtils.trimR(line.substring(0, comment));
-        if (!code.isEmpty()) {
-            appendLineOrComment(code);
+        // A comment of SQL stays in the lines of the statement
+        if (comment.getText().startsWith(COMMENT)) {
+            collectComment(comment.getText());
         }
-    }
-
-    /**
-     * Returns <code>true</code>, if the character inside a literal is a plus or
-     * hyphen, which continues the literal: the last character of the line
-     * except blanks, which the compiler ignores there.
-     */
-    private boolean isLiteralContinuation(String line, int i) {
-        return (line.startsWith(PLUS, i) || line.startsWith(HYPHEN, i)) && line.substring(i + 1).trim().isEmpty();
     }
 
     /**
@@ -536,11 +435,11 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
      * the literal at the first non-blank character of the next line, a hyphen
      * at its first character.
      */
-    private void continueLiteral(String line, int continuation) {
+    private void continueLiteral(String line, String continuation) {
 
         hasContinuedLiteral = true;
-        appendLineSegment(line, continuation);
-        if (line.startsWith(HYPHEN, continuation)) {
+        appendLineSegment(line);
+        if (HYPHEN.equals(continuation)) {
             leftTrimNextLine = false;
         }
     }

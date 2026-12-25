@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
 
 import de.tools400.lpex.irpgformatter.IRpgleFormatterPlugin;
 import de.tools400.lpex.irpgformatter.formatter.SqlNotFormattedException.Reason;
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.preferences.SqlCasingStyle;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
@@ -49,9 +51,6 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
 public class EmbeddedSqlFormatter implements RpgleSourceConstants {
 
     private static final Pattern EXEC_SQL_PATTERN = Pattern.compile("^(\\s*)(exec)(\\s+)(sql)(\\s*)(.*)$", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-
-    /** A part, in which a semicolon does not count, or the semicolon */
-    private static final Pattern SEMICOLON_PATTERN = Pattern.compile(SQL_LITERAL_OR_COMMENT_REGEX + "|" + SEMICOLON, Pattern.DOTALL);
 
     /** COMMIT and ROLLBACK */
     private static final Pattern SINGLE_WORD_PATTERN = Pattern.compile("([A-Za-z]+)(\\s*;)");
@@ -209,11 +208,17 @@ public class EmbeddedSqlFormatter implements RpgleSourceConstants {
      */
     private static int findEndOfSql(String text) {
 
-        Matcher matcher = SEMICOLON_PATTERN.matcher(text);
-        while (matcher.find()) {
-            if (SEMICOLON.equals(matcher.group())) {
-                return matcher.end();
+        int startOfLine = 0;
+        int index = 0;
+        List<String> lines = Arrays.asList(text.split(NEW_LINE, -1));
+        for (List<RpgToken> lineTokens : RpgLexer.tokenizeSql(lines)) {
+            for (RpgToken token : lineTokens) {
+                if (token.is(RpgToken.Type.SEMICOLON)) {
+                    return startOfLine + token.getEnd();
+                }
             }
+            startOfLine += lines.get(index).length() + NEW_LINE.length();
+            index++;
         }
 
         return -1;

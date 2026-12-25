@@ -10,9 +10,9 @@ package de.tools400.lpex.irpgformatter.formatter;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 import de.tools400.lpex.irpgformatter.statement.LineComments;
 import de.tools400.lpex.irpgformatter.utils.StringUtils;
@@ -29,12 +29,6 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * </p>
  */
 final class CommentMover implements RpgleSourceConstants {
-
-    private static final String NEW_LINE = "\n";
-
-    /** EXEC SQL and the comments in front of the first word */
-    private static final Pattern IN_FRONT_OF_FIRST_WORD_PATTERN = Pattern.compile("\\s*exec\\s+sql(?:\\s++|--[^\\n]*+|//[^\\n]*+|/\\*.*?\\*/)*+",
-        Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     private final List<String> lines;
     private final String indent;
@@ -53,7 +47,7 @@ final class CommentMover implements RpgleSourceConstants {
         this.lines = lines;
         this.indent = StringUtils.spaces(indent);
         this.sqlIndent = StringUtils.spaces(indent + indentStep);
-        this.comments = new LineComments(lines, true);
+        this.comments = new LineComments(lines, RpgLexer.tokenize(lines), true);
     }
 
     /**
@@ -132,17 +126,13 @@ final class CommentMover implements RpgleSourceConstants {
      */
     static boolean insertInFrontOfFirstWord(List<String> lines, List<String> commentLines, String sqlIndent, int maxLength) {
 
-        Matcher matcher = IN_FRONT_OF_FIRST_WORD_PATTERN.matcher(String.join(NEW_LINE, lines));
-        if (!matcher.lookingAt()) {
+        RpgToken word = findFirstWord(lines);
+        if (word == null) {
             return false;
         }
 
-        int index = 0;
-        int column = matcher.end();
-        while (column > lines.get(index).length()) {
-            column -= lines.get(index).length() + NEW_LINE.length();
-            index++;
-        }
+        int index = word.getLineIndex();
+        int column = word.getStart();
 
         String line = lines.get(index);
         String inFrontOfWord = StringUtils.trimR(line.substring(0, column));
@@ -158,5 +148,25 @@ final class CommentMover implements RpgleSourceConstants {
         lines.addAll(index, commentLines);
 
         return true;
+    }
+
+    /**
+     * Returns the first token behind <code>EXEC SQL</code>, that is no comment.
+     */
+    private static RpgToken findFirstWord(List<String> lines) {
+
+        int numTokens = 0;
+        for (List<RpgToken> lineTokens : RpgLexer.tokenize(lines)) {
+            for (RpgToken token : lineTokens) {
+                if (!token.is(RpgToken.Type.BLANKS) && !token.is(RpgToken.Type.COMMENT)) {
+                    numTokens++;
+                    if (numTokens == 3) {
+                        return token;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 }

@@ -9,12 +9,15 @@
 package de.tools400.lpex.irpgformatter.rules.statements;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import de.tools400.lpex.irpgformatter.lexer.OperationCode;
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.ConditionParentheses;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
@@ -55,21 +58,8 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
     private static final Set<StatementType> CONDITION_TYPES = EnumSet.of(StatementType.IF, StatementType.ELSEIF, StatementType.WHEN,
         StatementType.DOW, StatementType.DOU);
 
-    /**
-     * Operation code, optional operation extender and the blanks in front of
-     * the condition. The blanks are optional behind an operation extender and
-     * in front of a condition, that starts with a built-in function, a literal,
-     * a special word or a plus sign, such as <code>if%eof(file)</code>. A minus
-     * sign or an assignment operator behind the operation code makes the
-     * statement an assignment, such as <code>dow-=1</code>.
-     */
-    private static final Pattern OPERATION_CODE_PATTERN = Pattern
-        .compile("^\\s*(if|elseif|when|dow|dou)(\\([mr]\\)\\s*|\\s+|(?=[%']|[.,]\\d|\\+(?!=)|\\*(?!\\*?=)))", Pattern.CASE_INSENSITIVE);
-
-    private static final char OPENING_PARENTHESIS = '(';
-    private static final char CLOSING_PARENTHESIS = ')';
-    private static final char QUOTE = '\'';
-    private static final char SEMICOLON_CHAR = ';';
+    /** The only valid extenders of a condition */
+    private static final Set<String> EXTENDERS = new HashSet<>(Arrays.asList("", "(M)", "(R)"));
 
     private final FormatterConfig config;
 
@@ -101,54 +91,59 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
             return lines;
         }
 
-        Matcher matcher = OPERATION_CODE_PATTERN.matcher(lines.get(0));
-        if (!matcher.lookingAt()) {
+        List<List<RpgToken>> tokens = RpgLexer.tokenize(lines);
+        OperationCode operationCode = OperationCode.find(tokens.get(0));
+        if (operationCode == null || !EXTENDERS.contains(operationCode.getExtender())) {
             return lines;
         }
 
-        Code code = Code.scan(lines, matcher.end());
+        // The tokens of the condition without blanks and comments
+        List<RpgToken> code = getCode(tokens, operationCode.getNumTokens());
+        int end = findTerminatingSemicolon(code) - 1;
+        if (end < 0 || code.get(0).getLineIndex() != 0) {
+            return lines;
+        }
 
-        int start = code.skipBlanks(0, 1);
-        int end = code.skipBlanks(code.findTerminatingSemicolon() - 1, -1);
-        if (start < 0 || end < start || code.getLine(start) != 0) {
+        int startColumn = code.get(0).getStart();
+        boolean isBehindBlank = Character.isWhitespace(lines.get(0).charAt(startColumn - 1));
+        if (code.get(0).is(RpgToken.Type.OPEN_BRACKET) && !isBehindBlank && operationCode.getExtender().isEmpty()) {
             return lines;
         }
 
         // Skip all outer parentheses
-        int innerStart = start;
+        int innerStart = 0;
         int innerEnd = end;
-        while (code.isParenthesis(innerStart, OPENING_PARENTHESIS) && code.findClosingParenthesis(innerStart) == innerEnd) {
-            innerStart = code.skipBlanks(innerStart + 1, 1);
-            innerEnd = code.skipBlanks(innerEnd - 1, -1);
-            if (innerStart < 0 || innerEnd < innerStart) {
+        while (code.get(innerStart).is(RpgToken.Type.OPEN_BRACKET) && findClosingParenthesis(code, innerStart) == innerEnd) {
+            innerStart++;
+            innerEnd--;
+            if (innerEnd < innerStart) {
                 return lines;
             }
         }
 
         // Separate the condition from the operation code
-        int startColumn = code.getColumn(start);
-        String separator = Character.isWhitespace(lines.get(0).charAt(startColumn - 1)) ? "" : SPACE;
+        String separator = isBehindBlank ? "" : SPACE;
 
         List<String> result = new ArrayList<>(lines);
         int oldColumn;
         int shift;
 
         if (style == ConditionParentheses.WITH_PARENTHESES) {
-            if (innerStart != start) {
+            if (innerStart > 0) {
                 return lines;
             }
-            replace(result, code.getLine(end), code.getColumn(end) + 1, code.getColumn(end) + 1, String.valueOf(CLOSING_PARENTHESIS));
-            replace(result, 0, startColumn, startColumn, separator + OPENING_PARENTHESIS);
+            replace(result, code.get(end).getLineIndex(), code.get(end).getEnd(), code.get(end).getEnd(), CLOSE_BRACKET);
+            replace(result, 0, startColumn, startColumn, separator + OPEN_BRACKET);
             oldColumn = startColumn;
             shift = separator.length() + 1;
         } else {
-            if (innerStart == start || code.getLine(innerStart) != 0 || code.getLine(innerEnd) != code.getLine(end)) {
+            if (innerStart == 0 || code.get(innerStart).getLineIndex() != 0 || code.get(innerEnd).getLineIndex() != code.get(end).getLineIndex()) {
                 return lines;
             }
-            replace(result, code.getLine(end), code.getColumn(innerEnd) + 1, code.getColumn(end) + 1, "");
-            replace(result, 0, startColumn, code.getColumn(innerStart), separator);
-            oldColumn = code.getColumn(innerStart);
-            shift = separator.length() + startColumn - code.getColumn(innerStart);
+            replace(result, code.get(end).getLineIndex(), code.get(innerEnd).getEnd(), code.get(end).getEnd(), "");
+            replace(result, 0, startColumn, code.get(innerStart).getStart(), separator);
+            oldColumn = code.get(innerStart).getStart();
+            shift = separator.length() + startColumn - code.get(innerStart).getStart();
         }
 
         // Keep the continued lines aligned with the condition
@@ -169,98 +164,56 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
     }
 
     /**
-     * The characters of the condition and of the semicolon behind it without
-     * comments, with their positions in the lines.
+     * Returns the tokens of all lines behind the operation code without blanks
+     * and comments.
      */
-    private static class Code {
+    private static List<RpgToken> getCode(List<List<RpgToken>> tokens, int numTokensOfOperationCode) {
 
-        private final StringBuilder chars = new StringBuilder();
-        private final List<int[]> positions = new ArrayList<>();
-        private final List<Boolean> isLiteral = new ArrayList<>();
-
-        /**
-         * Collects the code from the given column of the first line on. A
-         * literal cannot span lines, because statements with continued literals
-         * are skipped.
-         */
-        static Code scan(List<String> lines, int firstColumn) {
-
-            Code code = new Code();
-            for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
-                String line = lines.get(lineIndex);
-                boolean insideLiteral = false;
-                for (int column = lineIndex == 0 ? firstColumn : 0; column < line.length(); column++) {
-                    char ch = line.charAt(column);
-                    if (!insideLiteral && line.startsWith(COMMENT, column)) {
-                        break;
-                    }
-                    boolean isQuote = ch == QUOTE;
-                    if (isQuote) {
-                        insideLiteral = !insideLiteral;
-                    }
-                    code.chars.append(ch);
-                    code.positions.add(new int[] { lineIndex, column });
-                    code.isLiteral.add(insideLiteral || isQuote);
+        List<RpgToken> code = new ArrayList<>();
+        int start = numTokensOfOperationCode;
+        for (List<RpgToken> lineTokens : tokens) {
+            for (RpgToken token : lineTokens.subList(start, lineTokens.size())) {
+                if (!token.is(RpgToken.Type.BLANKS) && !token.is(RpgToken.Type.COMMENT)) {
+                    code.add(token);
                 }
             }
-
-            return code;
+            start = 0;
         }
 
-        int getLine(int index) {
-            return positions.get(index)[0];
+        return code;
+    }
+
+    /**
+     * Returns the index of the semicolon, that ends the statement, or -1.
+     */
+    private static int findTerminatingSemicolon(List<RpgToken> code) {
+
+        int i = code.size() - 1;
+        while (i >= 0 && !code.get(i).is(RpgToken.Type.SEMICOLON)) {
+            i--;
         }
 
-        int getColumn(int index) {
-            return positions.get(index)[1];
-        }
+        return i;
+    }
 
-        boolean isParenthesis(int index, char parenthesis) {
-            return chars.charAt(index) == parenthesis && !isLiteral.get(index);
-        }
+    /**
+     * Returns the index of the closing parenthesis, that matches the opening
+     * parenthesis at the given index, or -1.
+     */
+    private static int findClosingParenthesis(List<RpgToken> code, int opening) {
 
-        /**
-         * Returns the index of the semicolon, that ends the statement, or -1.
-         */
-        int findTerminatingSemicolon() {
-            for (int i = chars.length() - 1; i >= 0; i--) {
-                if (chars.charAt(i) == SEMICOLON_CHAR && !isLiteral.get(i)) {
+        int depth = 0;
+        for (int i = opening; i < code.size(); i++) {
+            if (code.get(i).is(RpgToken.Type.OPEN_BRACKET)) {
+                depth++;
+            } else if (code.get(i).is(RpgToken.Type.CLOSE_BRACKET)) {
+                depth--;
+                if (depth == 0) {
                     return i;
                 }
             }
-            return -1;
         }
 
-        /**
-         * Returns the index of the closing parenthesis, that matches the
-         * opening parenthesis at the given index, or -1.
-         */
-        int findClosingParenthesis(int opening) {
-            int depth = 0;
-            for (int i = opening; i < chars.length(); i++) {
-                if (isParenthesis(i, OPENING_PARENTHESIS)) {
-                    depth++;
-                } else if (isParenthesis(i, CLOSING_PARENTHESIS)) {
-                    depth--;
-                    if (depth == 0) {
-                        return i;
-                    }
-                }
-            }
-            return -1;
-        }
-
-        /**
-         * Returns the index of the first character, that is not a blank,
-         * starting at the given index in the given direction, or -1.
-         */
-        int skipBlanks(int index, int direction) {
-            for (int i = index; i >= 0 && i < chars.length(); i += direction) {
-                if (!Character.isWhitespace(chars.charAt(i))) {
-                    return i;
-                }
-            }
-            return -1;
-        }
+        return -1;
     }
 }

@@ -9,9 +9,8 @@
 package de.tools400.lpex.irpgformatter.statement;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 import de.tools400.lpex.irpgformatter.utils.StringUtils;
 
@@ -23,50 +22,44 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  */
 public final class LineComments implements RpgleSourceConstants {
 
-    private static final String NEW_LINE = "\n";
-
-    private static final Pattern RPG_PATTERN = Pattern.compile(LITERAL_OR_COMMENT_REGEX);
-    private static final Pattern SQL_PATTERN = Pattern.compile(SQL_LITERAL_OR_COMMENT_REGEX, Pattern.DOTALL);
-
     private final int[] columns;
     private final LineComment[] comments;
     private final boolean[] isContinuedComment;
 
     /**
      * @param lines - the original lines of the statement
+     * @param tokens - the tokens of the lines
      * @param isEmbeddedSql - <code>true</code> for an <code>EXEC SQL</code>
      *        statement
      */
-    public LineComments(List<String> lines, boolean isEmbeddedSql) {
+    public LineComments(List<String> lines, List<List<RpgToken>> tokens, boolean isEmbeddedSql) {
 
         columns = new int[lines.size()];
         comments = new LineComment[lines.size()];
         isContinuedComment = new boolean[lines.size()];
 
-        String text = String.join(NEW_LINE, lines);
-        Matcher matcher = (isEmbeddedSql ? SQL_PATTERN : RPG_PATTERN).matcher(text);
-        boolean isFound = matcher.find();
-
-        int start = 0;
         for (int i = 0; i < columns.length; i++) {
-            columns[i] = -1;
-            int end = start + lines.get(i).length();
-            while (isFound && matcher.start() < end) {
-                if (matcher.start() >= start && isComment(matcher.group()) && matcher.end() <= end
-                    && text.substring(matcher.end(), end).trim().isEmpty()) {
-                    columns[i] = matcher.start() - start;
-                }
-                if (matcher.end() > end) {
-                    break;
-                }
-                isFound = matcher.find();
-            }
-            start = end + NEW_LINE.length();
+            columns[i] = findComment(tokens.get(i));
         }
 
         if (!isEmbeddedSql) {
             findContinuedComments(lines);
         }
+    }
+
+    /**
+     * Returns the column of the comment, that ends the line, or -1.
+     */
+    private static int findComment(List<RpgToken> lineTokens) {
+
+        int i = lineTokens.size() - 1;
+        while (i >= 0 && lineTokens.get(i).is(RpgToken.Type.BLANKS)) {
+            i--;
+        }
+
+        boolean isComment = i >= 0 && lineTokens.get(i).is(RpgToken.Type.COMMENT) && lineTokens.get(i).isComplete();
+
+        return isComment ? lineTokens.get(i).getStart() : -1;
     }
 
     private void findContinuedComments(List<String> lines) {
@@ -83,10 +76,6 @@ public final class LineComments implements RpgleSourceConstants {
                 comment = null;
             }
         }
-    }
-
-    private static boolean isComment(String text) {
-        return text.startsWith(COMMENT) || text.startsWith(SQL_COMMENT) || text.startsWith(SQL_BLOCK_COMMENT_START);
     }
 
     /**

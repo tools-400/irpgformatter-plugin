@@ -8,6 +8,8 @@
 
 package de.tools400.lpex.irpgformatter.rules;
 
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatCompileTimeArrayRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatCompilerDirectiveRule;
@@ -131,45 +133,15 @@ public class FormattingRules implements RpgleSourceConstants {
         }
 
         StringBuilder formatted = new StringBuilder();
-        StringBuilder nonLiteralPart = new StringBuilder();
-
-        String currentChar;
-        String nextChar;
-        boolean insideLiteral = false;
-
-        for (int i = 0; i < trimmed.length(); i++) {
-            currentChar = trimmed.substring(i, i + 1);
-            if (i < trimmed.length() - 1) {
-                nextChar = trimmed.substring(i + 1, i + 2);
-            } else {
-                nextChar = null;
-            }
-
-            if (SINGLE_QUOTE.equals(currentChar)) {
-                if (insideLiteral && SINGLE_QUOTE.equals(nextChar)) {
-                    // Escaped quote inside literal (e.g., 'it''s') - preserve
-                    // both quotes
-                    formatted.append(currentChar);
-                    i++;
-                } else {
-                    if (!insideLiteral) {
-                        formatted.append(applyRules(nonLiteralPart.toString(), rules));
-                        nonLiteralPart.setLength(0);
-                    }
-                    insideLiteral = !insideLiteral;
-                }
-            }
-
-            if (!insideLiteral) {
-                nonLiteralPart.append(currentChar);
-            } else {
-                formatted.append(currentChar);
+        int start = 0;
+        for (RpgToken token : RpgLexer.tokenize(trimmed)) {
+            if (token.is(RpgToken.Type.LITERAL)) {
+                formatted.append(applyRules(trimmed.substring(start, token.getStart()), rules));
+                formatted.append(token.getText());
+                start = token.getEnd();
             }
         }
-
-        if (nonLiteralPart.length() > 0) {
-            formatted.append(applyRules(nonLiteralPart.toString(), rules));
-        }
+        formatted.append(applyRules(trimmed.substring(start), rules));
 
         return formatted.toString();
     }

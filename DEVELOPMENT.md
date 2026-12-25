@@ -50,6 +50,7 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
 | `handlers`, `handlers/jobs`, `handlers/resolvers` | **Source > iFormat** in the Remote Systems view and in the Project Explorer: the resolvers expand the selection to sources, a job formats them in the background |
 | `input`                    | Reading and writing a source: LPEX view (whole or selected lines), source member, stream file, local file |
 | `parser`                   | `StatementType`, `StatementIdentifier`, `DirectiveType`, `BlockFinder` (expands a selection to whole blocks), `ConditionalBranches` and `DefinedNames` (conditional compilation) |
+| `lexer`                    | `RpgLexer` splits a statement into words, literals and comments, see [Lexer](#lexer)                   |
 | `statement`                | Collecting the lines into statements and nesting them into blocks                                      |
 | `tokenizer`                | Tokens of a declaration                                                                                |
 | `formatter`                | `RpgleFormatter` and the formatters of the parts of a source                                           |
@@ -62,7 +63,7 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
 
 1. **Statements.** `ContinuationHandler.collectStatements()` joins the source lines into `CollectedStatement`s. A statement
    keeps its original lines, the text without comments, the comments and the compiler directives between its lines, and
-   whether a literal is continued. In an `EXEC SQL` statement, SQL comments and delimited identifiers are respected.
+   whether a literal is continued. `RpgLexer` tells, where the literals and comments are.
    `StatementIdentifier` classifies a statement by `StatementType`, which also tells blocks, their end and branches.
 2. **Nesting.** A stack of open blocks gives each statement its indent level and the number of enclosing `SELECT` groups.
    * `CompilePaths` follows the ways of the compiler through the `/IF` groups. A `CompilePath` has the stack of open blocks
@@ -114,6 +115,22 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
      format the source once before it without writing the result, so that a source with errors stays unchanged.
 4. **Writing.** The output writes the `FormattedResult` statement by statement from the bottom to the top, so that inserted
    and deleted lines do not move the statements above.
+
+### Lexer
+
+`RpgLexer` is the only class, that decides, where a literal, a comment or a delimited identifier starts and ends: with
+escaped quotes, across the lines of a continued literal and in embedded SQL. It also separates words, built-in functions
+and characters. All other classes work with its `RpgToken`s. **Do not search for quotes or slashes in another class**: before
+2026-12-25 eight classes did that, each a little different, and an error had to be corrected in several of them.
+
+* A token never spans lines, so that its position is the position in the line. The parts of a continued literal are tokens of
+  their own (`isContinued()`, `getContinuation()`).
+* `CollectedStatement` keeps the tokens of its lines. A rule, that gets changed lines, calls `RpgLexer.tokenize()` again.
+* `OperationCode` tells for all rules, whether the first word of a calculation is an operation code, and its extender.
+* The lexer does not know, what an asterisk means: this depends on the position, see
+  [Special words in calculations](#special-words-in-calculations).
+* `Tokenizer` builds the tokens of a declaration with their parameters from those of the lexer.
+* `DeclarationComparator` is the only exception: it checks the result and therefore must not use the lexer.
 
 ### Problems view
 
@@ -252,7 +269,7 @@ after it, so that the lines suppressed by it are removed in front of a `dcl-pi` 
 
 ### Special words in calculations
 
-`CalculationCasingRule` scans a statement and remembers its `Position` across the lines:
+`CalculationCasingRule` goes over the tokens of a statement and remembers its `Position` across the lines:
 
 * An asterisk behind an operand (a name, a number, a literal, a built-in function, a special word or `)`) is a
   multiplication. A special word starts, where an operand is expected: at the start of the statement, behind an operator or
@@ -261,7 +278,6 @@ after it, so that the lines suppressed by it are removed in front of a `dcl-pi` 
   (`WITHIN_OPTIONS`).
 * `AND`, `OR`, `TO`, `DOWNTO`, `BY` and `IN` are operators only behind an operand and `NOT` only, where an operand is
   expected. Else they are names, and so is the last part of a name, that is continued with `...` (`WITHIN_NAME`).
-* A continued literal is skipped across the lines, as well as the comment lines and blank lines between its parts.
 
 ### Special words with an attachment
 
@@ -276,8 +292,8 @@ well as to the word list.
 * `LineComment` is the comment behind the code of a line with the comment lines, that continue it. `ContinuationHandler` adds
   those behind the semicolon to the `CollectedStatement`, so that they belong to the statement everywhere, such as in a
   selection. They are not part of `getStatement()`.
-* `LineComments` finds the comments in the original lines, because two slashes in a literal are none, and because a rule, such
-  as `ConditionParenthesesRule`, can move a comment behind the code, but not the comment line below.
+* `LineComments` finds the comments in the original lines, because a rule, such as `ConditionParenthesesRule`, can move a
+  comment behind the code, but not the comment line below.
 * `CommentPlacer` puts the comments of declarations and calculations: behind the code, further to the left, wrapped, in front.
   The formatted lines of a declaration do not contain its comment (`RpgleFormatter.addComment()`).
 * A comment of a calculation is put in front of its line, also if the line continues a literal. The compiler skips comment lines
@@ -297,9 +313,8 @@ parenthesis, that is not the operation extender `(M)` or `(R)`, follows the oper
 
 ### Casing
 
-The casing rules of the calculations change a statement only, if it equals the original statement except for the casing and
-has the same literals and comments (`CalculationCasingRule.isSameExceptCasing()`). The lines are compared together, because
-a literal can be continued across them.
+The casing rule of the calculations replaces a word only with the same word in another casing (`replace()`), also if a word list
+has another spelling. Literals and comments are tokens of their own, so that it never changes them.
 
 ## Preferences
 
@@ -492,14 +507,14 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
   treats a tab outside of literals and comments like a blank.
 * IBM i 7.5, as above, 2026-12-24: behind a `+`, that continues a literal, the compiler skips a tab at the start of the next
   line like a blank, although the ILE RPG Reference 7.3, page 311, speaks of the first non-blank character only. Behind a `-`
-  it keeps the tab, and a tab in front of the `+` belongs to the literal. `CollectedStatement` reads a literal the same way,
+  it keeps the tab, and a tab in front of the `+` belongs to the literal. `RpgLexer` reads a literal the same way,
   and `FormatterUtils.findBreakpointInLiteral()` never breaks a literal in front of a tab, which would change its value.
 * IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-24: the compiler skips comment lines and blank lines between the parts of
   a continued literal, behind a `+` and a `-`, whatever the comment contains (`'`, `;` or a `+` at the end). So a line, that
   starts with `//`, never continues a literal. In a definition it takes a line, that starts with `/if`, `/elseif`, `/else` or
   `/endif`, for the directive even there, whereas `/copy`, `/include`, `/title`, `/eof` or a path such as `/ifs/x` continue
-  the literal. `CollectedStatement` skips such comment and blank lines, and `FormatterUtils` does not break a literal in
-  front of `//` or a conditional directive. Known difference: `CollectedStatement` takes a conditional directive within a
+  the literal. `RpgLexer` skips such comment and blank lines, and `FormatterUtils` does not break a literal in
+  front of `//` or a conditional directive. Known difference: `RpgLexer` takes a conditional directive within a
   literal for text.
 * IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-25: the value of a constant can follow its name without a blank:
   `A'abc'`, `A*on`, `A*all'ab'`, `A-5`, `A+5`, `A,5`, `A%size(b)`, with `*CURRENT` also in `DCL-ENUM`, which `V7R3M0` does
@@ -509,7 +524,7 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
   comments with `//`, `--` and `/* */` are accepted, and so are comment lines and comments with `//` between its lines.
 * IBM i 7.5, `CRTSQLRPGI`, 2026-12-24: in an embedded SQL statement a line, that starts with `//`, continues a literal
   (`'http:+` and `//host/path'` are `'http://host/path'`). Comment lines and blank lines between the parts of a literal are
-  errors there (SQL0010). Therefore `CollectedStatement` does not skip them in embedded SQL.
+  errors there (SQL0010). Therefore `RpgLexer` does not skip them in embedded SQL.
 * RDi 9.6, 2026-12-23: the IBM formatter wraps embedded SQL in the whole source and in selected lines, so that the number of
   lines changes. It leaves a source unchanged, that it cannot parse, e.g. with a declaration behind a calculation.
 * 2026-12-23, bytecode of RDi 9.6, 9.8 and 9.9: the preference pages allow the start column 1 to 80, the indentation and

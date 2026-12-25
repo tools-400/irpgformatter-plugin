@@ -11,9 +11,11 @@ package de.tools400.lpex.irpgformatter.tokenizer;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken.Type;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
@@ -44,12 +46,6 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  */
 public class Tokenizer implements RpgleSourceConstants {
 
-    private static final char TAB = '\t';
-    private static final char BLANK = ' ';
-
-    /** Characters, that end a word */
-    private static final String WORD_DELIMITERS = " ():;'";
-
     /**
      * Characters, with which the value of a constant can start directly behind
      * its name, such as in <code>dcl-c A'abc'</code>, <code>A*on</code>,
@@ -57,13 +53,6 @@ public class Tokenizer implements RpgleSourceConstants {
      * IBM i 7.5, see DEVELOPMENT.md)
      */
     private static final String START_OF_VALUE = "'*+-,%";
-
-    /**
-     * Start of a figurative constant with a literal: <code>*ALL'x..'</code>,
-     * <code>*ALLG'oK1K2i'</code>, <code>*ALLU'XxxxYyyy'</code> or
-     * <code>*ALLX'x1..'</code>, see ILE RPG Reference 7.3, page 204
-     */
-    private static final Pattern FIGURATIVE_CONSTANT_PATTERN = Pattern.compile("\\*ALL[GUX]?'", Pattern.CASE_INSENSITIVE);
 
     private final FormatterConfig config;
 
@@ -95,71 +84,11 @@ public class Tokenizer implements RpgleSourceConstants {
      *        forced-name handling
      */
     public IToken[] tokenize(String value, StatementType context) throws RpgleFormatterException {
-        return tokenize(value, context, false);
-    }
 
-    /**
-     * Tokenizes a statement or the parameters of a keyword, function or data
-     * type.
-     */
-    private IToken[] tokenize(String value, StatementType context, boolean isParameters) throws RpgleFormatterException {
+        String text = value.trim();
+        List<RpgToken> tokens = RpgLexer.tokenize(text);
 
-        List<IToken> tokens = new LinkedList<>();
-
-        String remaining = replaceTabs(value).trim();
-
-        TokenType tokenType = classifyToken(remaining, context, tokens, isParameters);
-        IToken token = null;
-        int offset = 0;
-
-        int lengthBefore = remaining.length();
-        while (remaining.length() > 0) {
-            if (tokenType == TokenType.CTL) {
-                token = parseControl(remaining, offset);
-            } else if (tokenType == TokenType.DCL) {
-                token = parseDeclaration(remaining, offset);
-            } else if (tokenType == TokenType.NAME) {
-                token = parseName(remaining, offset);
-            } else if (tokenType == TokenType.SPECIAL_WORD) {
-                token = parseSpecialWord(remaining, offset);
-            } else if (tokenType == TokenType.LITERAL) {
-                token = parseLiteral(remaining, offset);
-            } else if (tokenType == TokenType.DATE_TIME_LITERAL || tokenType == TokenType.GRAPHIC_LITERAL) {
-                token = parseLiteralAsAWhole(remaining, offset, tokenType);
-            } else if (tokenType == TokenType.DATA_TYPE) {
-                token = parseVariable(remaining, offset);
-            } else if (tokenType == TokenType.FUNCTION) {
-                token = parseFunction(remaining, offset);
-            } else if (tokenType == TokenType.KEYWORD) {
-                token = parseKeyword(remaining, offset);
-            } else if (tokenType == TokenType.EOL) {
-                token = parseEndOfLine(remaining, offset);
-            } else if (tokenType == TokenType.COMMENT) {
-                token = parseComment(remaining, offset);
-            } else if (tokenType == TokenType.OTHER) {
-                token = parseOther(remaining, offset);
-            } else {
-                throw new RpgleFormatterException("Unknown token type: " + tokenType.name());
-            }
-            if (token != null) {
-
-                offset = offset + token.getRawLength();
-                remaining = remaining.substring(token.getRawLength()).trim();
-
-                tokens.add(token);
-
-                if (lengthBefore == remaining.length()) {
-                    throw new RpgleFormatterException("Endless loop in tokenizer detected.");
-                }
-
-                token = null;
-                tokenType = classifyToken(remaining, context, tokens, isParameters);
-            } else {
-                throw new RpgleFormatterException("No token found!");
-            }
-        }
-
-        return tokens.toArray(new IToken[0]);
+        return new Parser(replaceTabs(text, tokens), tokens).parse(0, tokens.size(), context, false);
     }
 
     /**
@@ -167,377 +96,322 @@ public class Tokenizer implements RpgleSourceConstants {
      * because the compiler accepts it as a separator, too. The text keeps its
      * length, so that the offsets of the tokens are right.
      */
-    private static String replaceTabs(String value) {
+    private static String replaceTabs(String text, List<RpgToken> tokens) {
 
-        if (value.indexOf(TAB) < 0) {
-            return value;
-        }
-
-        StringBuilder buffer = new StringBuilder(value);
-        for (int i = 0; i < value.length(); i++) {
-            if (value.startsWith(SINGLE_QUOTE, i)) {
-                i = findEndOfLiteral(value, i) - 1;
-            } else if (value.startsWith(COMMENT, i)) {
-                break;
-            } else if (value.charAt(i) == TAB) {
-                buffer.setCharAt(i, BLANK);
+        StringBuilder buffer = new StringBuilder(text);
+        for (RpgToken token : tokens) {
+            if (token.is(Type.BLANKS)) {
+                buffer.replace(token.getStart(), token.getEnd(), StringUtils.spaces(token.getEnd() - token.getStart()));
             }
         }
 
         return buffer.toString();
     }
 
-    private IToken parseControl(String line, int offset) {
-
-        int i = findEndOfToken(line);
-
-        String value = line.substring(0, i);
-
-        int rawLength = value.length();
-        rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new CtlToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
-    private IToken parseDeclaration(String line, int offset) {
-
-        int i = findEndOfToken(line);
-
-        String value = line.substring(0, i);
-
-        int rawLength = value.length();
-        rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new DeclToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
-    private IToken parseName(String line, int offset) {
-
-        int i = findEndOfNameToken(line);
-
-        String value = line.substring(0, i);
-
-        int rawLength = value.length();
-        rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new NameToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
-    private IToken parseOther(String line, int offset) {
-
-        int i = findEndOfToken(line);
-
-        String value = line.substring(0, i);
-
-        int rawLength = value.length();
-        rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new OtherToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
-    private IToken parseSpecialWord(String line, int offset) {
-
-        int i = findEndOfToken(line);
-
-        String value = line.substring(0, i);
-
-        int rawLength = value.length();
-        rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new SpecialWordToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
     /**
-     * Returns the index behind the token, that starts the line. The literal of
-     * a figurative constant, such as <code>*all'a: b'</code>, belongs to the
-     * token with its blanks, colons, brackets and semicolons.
+     * Builds the tokens of a declaration from the tokens of {@link RpgLexer}.
+     * All indexes are indexes of these tokens.
      */
-    private int findEndOfToken(String line) {
+    private final class Parser {
 
-        String currentChar;
-        int i;
-        for (i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (SPACE.equals(currentChar)) {
-                i++;
-                break;
-            } else if (COLON.equals(currentChar) || OPEN_BRACKET.equals(currentChar) || SEMICOLON.equals(currentChar)) {
-                break;
-            } else if (SINGLE_QUOTE.equals(currentChar)) {
-                i = findEndOfLiteral(line, i) - 1;
+        private final String text;
+        private final List<RpgToken> lexerTokens;
+
+        private Parser(String text, List<RpgToken> lexerTokens) {
+            this.text = text;
+            this.lexerTokens = lexerTokens;
+        }
+
+        /**
+         * Parses a statement or the parameters of a keyword, function or data
+         * type.
+         */
+        private IToken[] parse(int from, int to, StatementType context, boolean isParameters) throws RpgleFormatterException {
+
+            List<IToken> result = new LinkedList<>();
+
+            int end = to;
+            while (end > from && is(end - 1, Type.BLANKS)) {
+                end--;
+            }
+
+            int i = from < end && is(from, Type.BLANKS) ? from + 1 : from;
+            int offset = 0;
+            while (i < end) {
+                TokenType type = classify(i, end, context, result, isParameters);
+                int endOfToken = findEnd(type, i, end);
+                int next = endOfToken;
+                while (next < end && (is(next, Type.BLANKS) || is(next, Type.COLON))) {
+                    next++;
+                }
+                if (next == i) {
+                    throw new RpgleFormatterException("Endless loop in tokenizer detected.");
+                }
+
+                IToken token = createToken(type, i, endOfToken, getText(i, next), offset);
+                result.add(token);
+                offset += token.getRawLength();
+                i = next;
+            }
+
+            return result.toArray(new IToken[0]);
+        }
+
+        private IToken createToken(TokenType type, int start, int end, String rawValue, int offset) throws RpgleFormatterException {
+
+            String value = getText(start, end);
+            switch (type) {
+            case CTL:
+                return new CtlToken(value, rawValue, offset);
+            case DCL:
+                return new DeclToken(value, rawValue, offset);
+            case NAME:
+                return new NameToken(value, rawValue, offset);
+            case SPECIAL_WORD:
+                return new SpecialWordToken(value, rawValue, offset);
+            case LITERAL:
+                return new LiteralToken(value, rawValue, offset);
+            case DATE_TIME_LITERAL:
+                return new DateTimeLiteralToken(value, rawValue, offset);
+            case GRAPHIC_LITERAL:
+                return new GraphicLiteralToken(value, rawValue, offset);
+            case EOL:
+                return new EolToken(value, rawValue, offset);
+            case COMMENT:
+                return new CommentToken(value, rawValue, offset);
+            case KEYWORD:
+            case DATA_TYPE:
+            case FUNCTION:
+                return createTokenWithParameters(type, start, end, rawValue, offset);
+            default:
+                return new OtherToken(value, rawValue, offset);
             }
         }
-        return i;
-    }
 
-    /**
-     * Returns the index behind the name, that starts the line. It ends, where
-     * the value of a constant follows without a blank.
-     */
-    private int findEndOfNameToken(String line) {
-        return Math.min(findEndOfToken(line), findFirst(line, 1, START_OF_VALUE));
-    }
+        private IToken createTokenWithParameters(TokenType type, int start, int end, String rawValue, int offset) throws RpgleFormatterException {
 
-    private IToken parseLiteral(String line, int offset) {
+            int endOfName = findEndOfName(start, end);
+            String name = getText(start, endOfName);
 
-        int i = findEndOfLiteral(line, 0);
-        String value = line.substring(0, i);
+            IToken token;
+            if (type == TokenType.KEYWORD) {
+                token = new KeywordToken(name, rawValue, offset);
+            } else if (type == TokenType.DATA_TYPE) {
+                token = new DataTypeToken(name, rawValue, offset);
+            } else {
+                token = new FunctionToken(name, rawValue, offset);
+            }
 
-        int rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new LiteralToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
-    /**
-     * Parses a date, time, timestamp or graphic literal as a whole, so that its
-     * blanks and colons, e.g. of <code>t'12:00:00'</code>, are no separators.
-     */
-    private IToken parseLiteralAsAWhole(String line, int offset, TokenType type) {
-
-        int i = findEndOfLiteral(line, 0);
-        String value = line.substring(0, i);
-
-        int rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        String rawValue = line.substring(0, rawLength);
-
-        if (type == TokenType.GRAPHIC_LITERAL) {
-            return new GraphicLiteralToken(value, rawValue, offset);
-        }
-
-        return new DateTimeLiteralToken(value, rawValue, offset);
-    }
-
-    /**
-     * Returns the index behind the literal, that starts with the first single
-     * quote at or after the given index. Two single quotes inside the literal
-     * are an escaped quote.
-     *
-     * @return index behind the closing quote or the length of the line, if the
-     *         literal is not closed
-     */
-    private static int findEndOfLiteral(String line, int start) {
-
-        boolean insideLiteral = false;
-
-        for (int i = start; i < line.length(); i++) {
-            if (line.startsWith(SINGLE_QUOTE, i)) {
-                if (!insideLiteral) {
-                    // Opening quote
-                    insideLiteral = true;
-                } else if (line.startsWith(SINGLE_QUOTE, i + 1)) {
-                    // Escaped single quote inside literal — skip next quote
-                    i++;
-                } else {
-                    // Closing quote
-                    return i + 1;
+            if (endOfName < end) {
+                int endOfParameters = is(end - 1, Type.CLOSE_BRACKET) && findEndOfBrackets(endOfName, end) == end ? end - 1 : end;
+                for (IToken parameter : parse(endOfName + 1, endOfParameters, null, true)) {
+                    token.addChild(parameter);
                 }
             }
+
+            return token;
         }
 
-        return line.length();
-    }
+        private TokenType classify(int i, int end, StatementType context, List<IToken> previousTokens, boolean isParameter) {
 
-    private IToken parseVariable(String line, int offset) throws RpgleFormatterException {
-        return parseTokenWithArgs(line, offset, TokenType.DATA_TYPE);
-    }
-
-    private IToken parseFunction(String line, int offset) throws RpgleFormatterException {
-        return parseTokenWithArgs(line, offset, TokenType.FUNCTION);
-    }
-
-    private IToken parseKeyword(String line, int offset) throws RpgleFormatterException {
-        return parseTokenWithArgs(line, offset, TokenType.KEYWORD);
-    }
-
-    private IToken parseTokenWithArgs(String line, int offset, TokenType type) throws RpgleFormatterException {
-
-        int endOfName = findEndOfName(line);
-        String name = line.substring(0, endOfName);
-
-        String parameters = "";
-        int end = endOfName;
-        if (line.startsWith(OPEN_BRACKET, endOfName)) {
-            int closeBracket = findCloseBracket(line, endOfName);
-            parameters = line.substring(endOfName + 1, closeBracket);
-            end = Math.min(closeBracket + 1, line.length());
-        }
-
-        int rawLength = skipSpaceAndColon(line.substring(end)) + end;
-        String rawValue = line.substring(0, rawLength);
-
-        IToken token = createToken(type, name, rawValue, offset);
-
-        if (parameters.length() > 0) {
-            IToken[] argTokens = tokenize(parameters, null, true);
-            for (IToken argToken : argTokens) {
-                token.addChild(argToken);
-            }
-        }
-
-        return token;
-    }
-
-    /**
-     * Returns the end of the name of a keyword, function or data type: the
-     * index of the opening bracket of its arguments, of the semicolon or blank
-     * behind a name without arguments or the length of the line, e.g. for
-     * <code>char</code> inside <code>overlay(char)</code>. Blanks before the
-     * opening bracket belong to the name.
-     */
-    private static int findEndOfName(String line) {
-
-        for (int i = 0; i < line.length(); i++) {
-            if (line.startsWith(OPEN_BRACKET, i) || line.startsWith(SEMICOLON, i)) {
-                return i;
-            }
-            if (line.startsWith(SPACE, i) && !line.substring(i).trim().startsWith(OPEN_BRACKET)) {
-                return i;
-            }
-        }
-
-        return line.length();
-    }
-
-    /**
-     * Returns the index of the bracket, that closes the given opening bracket,
-     * or the length of the line, if it is not closed. A literal is skipped as a
-     * whole, so that its brackets do not count, e.g. in <code>inz(')')</code>.
-     */
-    private static int findCloseBracket(String line, int openBracket) {
-
-        int bracketDepth = 0;
-        for (int i = openBracket; i < line.length(); i++) {
-            if (line.startsWith(SINGLE_QUOTE, i)) {
-                i = findEndOfLiteral(line, i) - 1;
-            } else if (line.startsWith(OPEN_BRACKET, i)) {
-                bracketDepth++;
-            } else if (line.startsWith(CLOSE_BRACKET, i)) {
-                bracketDepth--;
-                if (bracketDepth == 0) {
-                    return i;
+            int start = lexerTokens.get(i).getStart();
+            if (!isParameter) {
+                if (text.regionMatches(true, start, "CTL-OPT", 0, 7)) {
+                    return TokenType.CTL;
+                } else if (text.regionMatches(true, start, "DCL-", 0, 4) || text.regionMatches(true, start, "END-", 0, 4)) {
+                    return TokenType.DCL;
                 }
             }
-        }
 
-        return line.length();
-    }
-
-    private IToken createToken(TokenType type, String value, String rawValue, int offset) {
-        if (type == TokenType.KEYWORD) {
-            return new KeywordToken(value, rawValue, offset);
-        } else if (type == TokenType.DATA_TYPE) {
-            return new DataTypeToken(value, rawValue, offset);
-        } else {
-            return new FunctionToken(value, rawValue, offset);
-        }
-    }
-
-    private IToken parseComment(String line, int offset) {
-
-        IToken token = new CommentToken(line.trim(), line, offset);
-
-        return token;
-    }
-
-    private IToken parseEndOfLine(String line, int offset) {
-
-        String currentChar = null;
-
-        int i;
-        for (i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (SEMICOLON.equals(currentChar)) {
-                i++;
-                break;
+            if (is(i, Type.COMMENT)) {
+                return TokenType.COMMENT;
+            } else if (is(i, Type.SEMICOLON)) {
+                return TokenType.EOL;
             }
-        }
 
-        String value = line.substring(0, i);
-        int rawLength = skipSpaceAndColon(line.substring(i)) + i;
-        IToken token = new EolToken(value, line.substring(0, rawLength), offset);
-
-        return token;
-    }
-
-    private int skipSpaceAndColon(String line) {
-
-        String currentChar;
-        for (int i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (!SPACE.equals(currentChar) && !COLON.equals(currentChar)) {
-                return i;
+            TokenType literalType = getLiteralType(i, end);
+            if (literalType != null) {
+                return literalType;
             }
-        }
 
-        return line.length();
-    }
-
-    private TokenType classifyToken(String line, StatementType context, List<IToken> previousTokens, boolean isParameter) {
-
-        if (StringUtils.isNullOrEmpty(line)) {
-            return null;
-        }
-
-        if (!isParameter) {
-            if (line.toUpperCase(Locale.ROOT).startsWith("CTL-OPT")) {
-                return TokenType.CTL;
-            } else if (line.toUpperCase(Locale.ROOT).startsWith("DCL-") || line.toUpperCase(Locale.ROOT).startsWith("END-")) {
-                return TokenType.DCL;
+            String word = getText(i, findEndOfWord(i, end));
+            if (word.startsWith(ASTERISK)) {
+                // An indicator with an index, such as *IN(3), is a function.
+                int endOfWord = findEndOfWord(i, end);
+                boolean isFunction = endOfWord < end && is(endOfWord, Type.OPEN_BRACKET);
+                if (!isFunction && FormatSpecialWordsRule.findSpecialWord(word, config.getSpecialWords()) != null) {
+                    return TokenType.SPECIAL_WORD;
+                } else if (endOfWord < end && is(endOfWord, Type.LITERAL) && word.matches("(?i)\\*ALL[GUX]?")) {
+                    // *ALL is not in the word list
+                    return TokenType.OTHER;
+                }
             }
-        }
 
-        if (line.startsWith(COMMENT)) {
-            return TokenType.COMMENT;
-        } else if (checkEndOfLine(line)) {
-            return TokenType.EOL;
-        } else if (checkLiteral(line)) {
-            return TokenType.LITERAL;
-        } else if (checkDateTime(line)) {
-            return TokenType.DATE_TIME_LITERAL;
-        } else if (checkGraphic(line)) {
-            return TokenType.GRAPHIC_LITERAL;
-        } else if (checkSpecialWord(line)) {
-            return TokenType.SPECIAL_WORD;
-        } else if (FIGURATIVE_CONSTANT_PATTERN.matcher(line).lookingAt()) {
-            // *ALL is not in the word list
+            // At positions where RPGLE syntax requires a name (e.g. the first
+            // token of a sub-field, or the second token of a dcl-* statement),
+            // force NAME classification when the text matches a name pattern.
+            // This prevents identifiers that happen to match a reserved keyword
+            // (such as CCSID) from being misclassified as KEYWORD.
+            if (mustBeNameToken(context, previousTokens) && isName(getText(i, findEndOfNameToken(i, end)))) {
+                return TokenType.NAME;
+            }
+
+            // A parameter is never a keyword or a data type, but a name can be
+            // spelled like one.
+            if (!isParameter) {
+                if (config.getKeywords().containsKey(word.toUpperCase(Locale.ROOT))) {
+                    return TokenType.KEYWORD;
+                } else if (config.getDataTypes().containsKey(word.toUpperCase(Locale.ROOT))) {
+                    return TokenType.DATA_TYPE;
+                }
+            }
+
+            int behindWord = findEndOfWord(i, end);
+            if (behindWord < end && is(behindWord, Type.BLANKS)) {
+                behindWord++;
+            }
+            if (behindWord < end && is(behindWord, Type.OPEN_BRACKET)) {
+                return TokenType.FUNCTION;
+            } else if (isName(getText(i, findEndOfToken(i, end)))) {
+                return TokenType.NAME;
+            }
+
+            // Tokens of type:
+            // -> numeric values of data types
+
             return TokenType.OTHER;
         }
 
-        // At positions where RPGLE syntax requires a name (e.g. the first
-        // token of a sub-field, or the second token of a dcl-* statement),
-        // force NAME classification when the text matches a name pattern.
-        // This prevents identifiers that happen to match a reserved keyword
-        // (such as CCSID) from being misclassified as KEYWORD.
-        if (mustBeNameToken(context, previousTokens) && checkNameToken(line, findEndOfNameToken(line))) {
-            return TokenType.NAME;
-        }
+        /**
+         * Returns the type of the literal, that starts at the index, or
+         * <code>null</code>.
+         */
+        private TokenType getLiteralType(int i, int end) {
 
-        // A parameter is never a keyword or a data type, but a name can be
-        // spelled like one.
-        if (!isParameter) {
-            if (checkKeyword(line)) {
-                return TokenType.KEYWORD;
-            } else if (checkDataType(line)) {
-                return TokenType.DATA_TYPE;
+            if (is(i, Type.LITERAL)) {
+                return TokenType.LITERAL;
+            }
+
+            if (i + 1 >= end || !is(i + 1, Type.LITERAL)) {
+                return null;
+            }
+
+            switch (getText(i, i + 1).toUpperCase(Locale.ROOT)) {
+            case "X":
+            case "U":
+                return TokenType.LITERAL;
+            case "D":
+            case "T":
+            case "Z":
+                return TokenType.DATE_TIME_LITERAL;
+            case "G":
+                return TokenType.GRAPHIC_LITERAL;
+            default:
+                return null;
             }
         }
 
-        if (checkFunction(line)) {
-            return TokenType.FUNCTION;
-        } else if (checkNameToken(line, findEndOfToken(line))) {
-            return TokenType.NAME;
+        private int findEnd(TokenType type, int i, int end) {
+
+            switch (type) {
+            case LITERAL:
+            case DATE_TIME_LITERAL:
+            case GRAPHIC_LITERAL:
+                return is(i, Type.LITERAL) ? i + 1 : i + 2;
+            case EOL:
+            case COMMENT:
+                return i + 1;
+            case NAME:
+                return findEndOfNameToken(i, end);
+            case KEYWORD:
+            case DATA_TYPE:
+            case FUNCTION:
+                int endOfName = findEndOfName(i, end);
+                return endOfName < end && is(endOfName, Type.OPEN_BRACKET) ? findEndOfBrackets(endOfName, end) : endOfName;
+            default:
+                return findEndOfToken(i, end);
+            }
         }
 
-        // Tokens of type:
-        // -> numeric values of data types
+        /** The end of the word: a blank, bracket, colon, semicolon or quote. */
+        private int findEndOfWord(int start, int end) {
+            return find(start, end, Type.BLANKS, Type.OPEN_BRACKET, Type.CLOSE_BRACKET, Type.COLON, Type.SEMICOLON, Type.LITERAL);
+        }
 
-        return TokenType.OTHER;
+        /**
+         * The literal of a figurative constant, such as
+         * <code>*all'a: b'</code>, belongs to the token.
+         */
+        private int findEndOfToken(int start, int end) {
+            return find(start, end, Type.BLANKS, Type.OPEN_BRACKET, Type.COLON, Type.SEMICOLON);
+        }
+
+        /**
+         * The name of a constant ends, where its value follows without a blank.
+         */
+        private int findEndOfNameToken(int start, int end) {
+
+            int endOfToken = findEndOfToken(start, end);
+            for (int i = start + 1; i < endOfToken; i++) {
+                if (START_OF_VALUE.indexOf(text.charAt(lexerTokens.get(i).getStart())) >= 0) {
+                    return i;
+                }
+            }
+
+            return endOfToken;
+        }
+
+        /**
+         * Returns the end of the name of a keyword, function or data type: the
+         * index of the opening bracket of its arguments, of the semicolon or
+         * blank behind a name without arguments. Blanks before the opening
+         * bracket belong to the name.
+         */
+        private int findEndOfName(int start, int end) {
+
+            int i = find(start, end, Type.BLANKS, Type.OPEN_BRACKET, Type.SEMICOLON);
+            boolean isBracketBehindBlank = i + 1 < end && is(i, Type.BLANKS) && is(i + 1, Type.OPEN_BRACKET);
+
+            return isBracketBehindBlank ? i + 1 : i;
+        }
+
+        private int findEndOfBrackets(int openBracket, int end) {
+
+            int depth = 0;
+            for (int i = openBracket; i < end; i++) {
+                if (is(i, Type.OPEN_BRACKET)) {
+                    depth++;
+                } else if (is(i, Type.CLOSE_BRACKET)) {
+                    depth--;
+                    if (depth == 0) {
+                        return i + 1;
+                    }
+                }
+            }
+
+            return end;
+        }
+
+        private int find(int start, int end, Type... types) {
+
+            for (int i = start; i < end; i++) {
+                for (Type type : types) {
+                    if (is(i, type)) {
+                        return i;
+                    }
+                }
+            }
+
+            return end;
+        }
+
+        private boolean is(int index, Type type) {
+            return lexerTokens.get(index).is(type);
+        }
+
+        private String getText(int from, int to) {
+            return from == to ? "" : text.substring(lexerTokens.get(from).getStart(), lexerTokens.get(to - 1).getEnd());
+        }
     }
 
     /**
@@ -585,62 +459,7 @@ public class Tokenizer implements RpgleSourceConstants {
         return !previousTokens.isEmpty() && previousTokens.get(previousTokens.size() - 1).getType() == TokenType.DCL;
     }
 
-    /**
-     * Returns <code>true</code>, if the line starts with a date, time or
-     * timestamp literal: <code>d'</code>, <code>t'</code> or <code>z'</code>,
-     * in upper or lower case.
-     */
-    private boolean checkDateTime(String line) {
-
-        if (line.length() < 2 || line.charAt(1) != '\'') {
-            return false;
-        }
-
-        switch (Character.toUpperCase(line.charAt(0))) {
-        case 'D':
-        case 'T':
-        case 'Z':
-            return true;
-        default:
-            return false;
-        }
-    }
-
-    /**
-     * Returns <code>true</code>, if the line starts with a graphic literal:
-     * <code>g'</code> in upper or lower case.
-     */
-    private boolean checkGraphic(String line) {
-        return line.length() >= 2 && line.charAt(1) == '\'' && Character.toUpperCase(line.charAt(0)) == 'G';
-    }
-
-    private boolean checkEndOfLine(String line) {
-
-        if (line.length() == 0) {
-            return false;
-        }
-
-        if (line.startsWith(SEMICOLON)) {
-            return true;
-        }
-
-        return false;
-    }
-
-    private boolean checkLiteral(String line) {
-
-        if (line.length() == 0) {
-            return false;
-        }
-
-        if (line.startsWith(SINGLE_QUOTE) || LiteralToken.getDigitsPerCharacter(line) > 0) {
-            return true;
-        }
-
-        return false;
-    }
-
-    private boolean checkNameToken(String line, int endOfName) {
+    private static boolean isName(String name) {
 
         // The first character of the name must be alphabetic. This includes the
         // characters $, #, and @, which appear as different symbols on some
@@ -650,80 +469,6 @@ public class Tokenizer implements RpgleSourceConstants {
 
         // The remaining characters must be alphabetic or numeric. This includes
         // the underscore (_).
-        final String otherChars = firstChars + "_0-9";
-
-        if (line.length() == 0) {
-            return false;
-        }
-
-        // Check first character
-        String pattern = String.format("(?i)^(?:(?:[%s]{1})(?:[%s]*))$", firstChars, otherChars);
-        String name = StringUtils.trimR(line.substring(0, endOfName));
-        if (name.matches(pattern)) {
-            return true;
-        }
-
-        return false;
-    }
-
-    private boolean checkSpecialWord(String line) {
-
-        if (!line.startsWith(ASTERISK)) {
-            return false;
-        }
-
-        // An indicator with an index, such as *IN(3), is a function.
-        int end = findEndOfWord(line);
-        if (line.startsWith(OPEN_BRACKET, end)) {
-            return false;
-        }
-
-        return FormatSpecialWordsRule.findSpecialWord(line.substring(0, end), config.getSpecialWords()) != null;
-    }
-
-    /**
-     * Returns <code>true</code>, if the word has parameters. There may be
-     * blanks in front of the opening bracket.
-     */
-    private boolean checkFunction(String line) {
-        return line.startsWith(OPEN_BRACKET, StringUtils.skipLeadingSpaces(line, findEndOfWord(line)));
-    }
-
-    private boolean checkKeyword(String line) {
-        return config.getKeywords().containsKey(getFirstWord(line));
-    }
-
-    private boolean checkDataType(String line) {
-        return config.getDataTypes().containsKey(getFirstWord(line));
-    }
-
-    /**
-     * Returns the first word of the line in upper case.
-     */
-    private static String getFirstWord(String line) {
-        return line.substring(0, findEndOfWord(line)).toUpperCase(Locale.ROOT);
-    }
-
-    /**
-     * Returns the index of the blank, bracket, colon, semicolon or quote, that
-     * ends the word at the start of the line, or the length of the line.
-     */
-    private static int findEndOfWord(String line) {
-        return findFirst(line, 0, WORD_DELIMITERS);
-    }
-
-    /**
-     * Returns the index of the first of the given characters at or behind the
-     * start or the length of the line, if there is none.
-     */
-    private static int findFirst(String line, int start, String characters) {
-
-        for (int i = start; i < line.length(); i++) {
-            if (characters.indexOf(line.charAt(i)) >= 0) {
-                return i;
-            }
-        }
-
-        return line.length();
+        return name.matches("(?i)[" + firstChars + "][" + firstChars + "_0-9]*");
     }
 }

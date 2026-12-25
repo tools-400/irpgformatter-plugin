@@ -15,9 +15,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import de.tools400.lpex.irpgformatter.lexer.OperationCode;
+import de.tools400.lpex.irpgformatter.lexer.RpgLexer;
+import de.tools400.lpex.irpgformatter.lexer.RpgToken;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
 
@@ -39,39 +40,8 @@ import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
  * word, such as {@code *DAYS}. A special word is an operand, too, except for
  * the options of an operation code, such as in {@code CLEAR *NOKEY *ALL rec;}.
  * </p>
- * <p>
- * RPG ignores the casing outside of literals. To make sure, that no literal is
- * changed, the changed statement must equal the original statement except for
- * the casing outside of literals and comments. Otherwise its lines are returned
- * unchanged.
- * </p>
  */
 public class CalculationCasingRule implements RpgleSourceConstants {
-
-    /**
-     * First word of the statement, followed by an extender, a blank, the
-     * semicolon or directly by its operand, such as in {@code return*ON;},
-     * {@code if%eof(f);} or {@code dsply'x';}, but not by the assignment
-     * operators {@code +=}, {@code *=} and {@code **=}
-     */
-    private static final Pattern OPERATION_CODE_PATTERN = Pattern
-        .compile("^\\s*([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z]+)?)(?=[\\s(;%']|\\+(?!=)|\\*(?!\\*?=)|$)");
-
-    /**
-     * Operation extender, such as (e) or (he), directly after the operation
-     * code
-     */
-    private static final Pattern OPERATION_EXTENDER_PATTERN = Pattern.compile("\\(\\s*[A-Za-z]+\\s*\\)");
-
-    private static final Pattern BUILT_IN_FUNCTION_PATTERN = Pattern.compile("%[A-Za-z][A-Za-z0-9]*");
-
-    /** Special word, such as *INLR or *XML_START_ELEMENT */
-    private static final Pattern SPECIAL_WORD_PATTERN = Pattern.compile("\\*[A-Za-z][A-Za-z0-9_]*");
-
-    /** Name, qualified name or number */
-    private static final Pattern OPERAND_PATTERN = Pattern.compile("[\\p{L}\\p{Nd}_." + NAME_SYMBOLS + "]+");
-
-    private static final Pattern LITERAL_OR_COMMENT_PATTERN = Pattern.compile(LITERAL_OR_COMMENT_REGEX);
 
     /**
      * Operators, that are words and follow an operand, such as in
@@ -89,9 +59,6 @@ public class CalculationCasingRule implements RpgleSourceConstants {
      * {@code TEST(DE) *MDY *DATE;}
      */
     private static final Set<String> OPERATION_CODES_WITH_OPTIONS = new HashSet<>(Arrays.asList("CLEAR", "RESET", "IN", "OUT", "UNLOCK", "TEST"));
-
-    private static final char QUOTE = '\'';
-    private static final String EXPONENTIATION = "**";
 
     private final FormatterConfig config;
 
@@ -114,12 +81,13 @@ public class CalculationCasingRule implements RpgleSourceConstants {
         }
 
         Scanner scanner = new Scanner();
+        List<List<RpgToken>> tokens = RpgLexer.tokenize(lines);
         List<String> result = new ArrayList<>(lines.size());
         for (int i = 0; i < lines.size(); i++) {
-            result.add(scanner.formatLine(lines.get(i), i == 0));
+            result.add(scanner.formatLine(lines.get(i), tokens.get(i), i == 0));
         }
 
-        return isSameExceptCasing(lines, result) ? result : lines;
+        return result;
     }
 
     /**
@@ -138,60 +106,57 @@ public class CalculationCasingRule implements RpgleSourceConstants {
     }
 
     /**
-     * Scans the lines of a statement. Remembers its position and whether a
-     * literal is continued across the lines.
+     * Goes over the tokens of a statement and remembers its position across the
+     * lines.
      */
     private class Scanner {
 
         private Position position = Position.BEFORE_OPERAND;
-        private boolean isInsideLiteral;
 
-        private String formatLine(String line, boolean isFirstLine) {
+        private String formatLine(String line, List<RpgToken> tokens, boolean isFirstLine) {
 
             StringBuilder buffer = new StringBuilder(line);
 
-            int i = 0;
-            if (isFirstLine) {
-                i = skipOperationCode(line, buffer);
-            } else if (isInsideLiteral) {
-                if (line.trim().isEmpty() || line.trim().startsWith(COMMENT)) {
-                    // The compiler skips it, whatever the comment contains
-                    return line;
-                }
-                i = skipLiteral(line, 0);
-            }
-
-            while (i < line.length()) {
-                char ch = line.charAt(i);
-                if (Character.isWhitespace(ch)) {
-                    i++;
-                } else if (line.startsWith(COMMENT, i)) {
+            for (int i = isFirstLine ? skipOperationCode(tokens, buffer) : 0; i < tokens.size(); i++) {
+                RpgToken token = tokens.get(i);
+                switch (token.getType()) {
+                case BLANKS:
+                case COMMENT:
                     break;
-                } else if (ch == QUOTE) {
-                    i = skipLiteral(line, i + 1);
+                case LITERAL:
+                case CLOSE_BRACKET:
                     position = Position.AFTER_OPERAND;
-                } else if (matches(BUILT_IN_FUNCTION_PATTERN, line, i)) {
-                    i = formatBuiltInFunction(line, i, buffer);
-                    position = Position.AFTER_OPERAND;
-                } else if (isSpecialWordAllowed() && matches(SPECIAL_WORD_PATTERN, line, i)) {
-                    i = formatSpecialWord(line, i, buffer);
-                    if (position != Position.WITHIN_OPTIONS) {
-                        position = Position.AFTER_OPERAND;
+                    break;
+                case BUILT_IN_FUNCTION:
+                    if (config.isFormatOperationCodesAndBuiltInFunctions()) {
+                        replace(buffer, token.getStart(), token.getText(), config.getBuiltInFunctions());
                     }
-                } else if (line.startsWith(ASTERISK, i)) {
-                    i += line.startsWith(EXPONENTIATION, i) ? EXPONENTIATION.length() : 1;
-                    position = Position.BEFORE_OPERAND;
-                } else if (matches(OPERAND_PATTERN, line, i)) {
-                    Matcher operand = matchAt(OPERAND_PATTERN, line, i);
-                    position = getPositionBehindWord(operand.group().toUpperCase(Locale.ROOT));
-                    i = operand.end();
-                } else {
-                    position = line.startsWith(CLOSE_BRACKET, i) ? Position.AFTER_OPERAND : Position.BEFORE_OPERAND;
-                    i++;
+                    position = Position.AFTER_OPERAND;
+                    break;
+                case WORD:
+                    position = getPositionBehindWord(token.getText().toUpperCase(Locale.ROOT));
+                    break;
+                case ELLIPSIS:
+                    position = Position.WITHIN_NAME;
+                    break;
+                default:
+                    RpgToken next = i + 1 < tokens.size() ? tokens.get(i + 1) : null;
+                    if (isSpecialWordAllowed() && isSpecialWord(token, next)) {
+                        formatSpecialWord(buffer, token.getStart(), ASTERISK + next.getText());
+                        i++;
+                    } else {
+                        position = Position.BEFORE_OPERAND;
+                    }
+                    break;
                 }
             }
 
             return buffer.toString();
+        }
+
+        private boolean isSpecialWord(RpgToken token, RpgToken next) {
+            return token.is(RpgToken.Type.OPERATOR, ASTERISK) && token.isFollowedBy(next) && next.is(RpgToken.Type.WORD)
+                && Character.isLetter(next.getText().charAt(0));
         }
 
         private boolean isSpecialWordAllowed() {
@@ -205,10 +170,6 @@ public class CalculationCasingRule implements RpgleSourceConstants {
          */
         private Position getPositionBehindWord(String word) {
 
-            if (word.endsWith(ELLIPSIS)) {
-                return Position.WITHIN_NAME;
-            }
-
             boolean isOperator;
             if (position == Position.AFTER_OPERAND) {
                 isOperator = WORD_OPERATORS.contains(word);
@@ -220,109 +181,51 @@ public class CalculationCasingRule implements RpgleSourceConstants {
         }
 
         /**
-         * Returns the position after the literal or the end of the line, if the
-         * literal is continued on the next line. Two quotes are a quote within
-         * the literal.
-         *
-         * @param start - the position of the first character in the literal
+         * Formats the operation code and returns the number of its tokens or 0,
+         * if the line does not start with one, such as an assignment.
          */
-        private int skipLiteral(String line, int start) {
+        private int skipOperationCode(List<RpgToken> tokens, StringBuilder buffer) {
 
-            isInsideLiteral = true;
-
-            int i = start;
-            while (i < line.length()) {
-                if (line.charAt(i) != QUOTE) {
-                    i++;
-                } else if (i + 1 < line.length() && line.charAt(i + 1) == QUOTE) {
-                    i += 2;
-                } else {
-                    isInsideLiteral = false;
-                    return i + 1;
-                }
-            }
-
-            return i;
-        }
-
-        /**
-         * Formats the operation code at the start of the line and returns the
-         * position after it and its extender. Returns 0, if the line does not
-         * start with an operation code, such as an assignment.
-         */
-        private int skipOperationCode(String line, StringBuilder buffer) {
-
-            Matcher matcher = OPERATION_CODE_PATTERN.matcher(line);
-            if (!matcher.lookingAt() || !config.getOperationCodes().containsKey(matcher.group(1).toUpperCase(Locale.ROOT))) {
+            OperationCode operationCode = OperationCode.find(tokens);
+            if (operationCode == null || !config.getOperationCodes().containsKey(operationCode.getText())) {
                 return 0;
             }
 
             if (config.isFormatOperationCodesAndBuiltInFunctions()) {
-                replace(buffer, matcher.start(1), matcher.group(1), config.getOperationCodes());
+                replace(buffer, operationCode.getStart(), operationCode.getText(), config.getOperationCodes());
             }
 
-            if (OPERATION_CODES_WITH_OPTIONS.contains(matcher.group(1).toUpperCase(Locale.ROOT))) {
+            if (OPERATION_CODES_WITH_OPTIONS.contains(operationCode.getText())) {
                 position = Position.WITHIN_OPTIONS;
             }
 
-            Matcher extender = matchAt(OPERATION_EXTENDER_PATTERN, line, matcher.end(1));
-            if (extender != null) {
-                return extender.end();
-            }
-
-            return matcher.end(1);
+            return operationCode.getNumTokens();
         }
 
         /**
-         * Formats the built-in function at the given position, if the option is
-         * enabled, and returns the position after it.
+         * Formats the special word, if the option is enabled. The 0 of a date
+         * or time format without separators, such as {@code *ISO0}, stays
+         * unchanged.
          */
-        private int formatBuiltInFunction(String line, int start, StringBuilder buffer) {
+        private void formatSpecialWord(StringBuilder buffer, int start, String word) {
 
-            Matcher matcher = matchAt(BUILT_IN_FUNCTION_PATTERN, line, start);
-            if (config.isFormatOperationCodesAndBuiltInFunctions()) {
-                replace(buffer, start, matcher.group(), config.getBuiltInFunctions());
-            }
-
-            return matcher.end();
-        }
-
-        /**
-         * Formats the special word at the given position, if the option is
-         * enabled, and returns the position after it. The 0 of a date or time
-         * format without separators, such as {@code *ISO0}, stays unchanged.
-         */
-        private int formatSpecialWord(String line, int start, StringBuilder buffer) {
-
-            Matcher matcher = matchAt(SPECIAL_WORD_PATTERN, line, start);
             if (config.isFormatSpecialWordsOfCalculations()) {
-                String specialWord = FormatSpecialWordsRule.findSpecialWord(matcher.group(), config.getSpecialWords());
+                String specialWord = FormatSpecialWordsRule.findSpecialWord(word, config.getSpecialWords());
                 if (specialWord != null) {
                     replace(buffer, start, specialWord, config.getSpecialWords());
                 }
             }
 
-            return matcher.end();
+            if (position != Position.WITHIN_OPTIONS) {
+                position = Position.AFTER_OPERAND;
+            }
         }
-    }
-
-    private static boolean matches(Pattern pattern, String line, int start) {
-        return matchAt(pattern, line, start) != null;
-    }
-
-    /**
-     * Returns the match of the pattern at the given position or
-     * <code>null</code>, if the text at the position does not match.
-     */
-    private static Matcher matchAt(Pattern pattern, String line, int start) {
-        Matcher matcher = pattern.matcher(line);
-        matcher.region(start, line.length());
-        return matcher.lookingAt() ? matcher : null;
     }
 
     /**
      * Replaces the word at the given position with its canonical spelling in
-     * the keyword casing style, if it is in the table.
+     * the keyword casing style, if it is in the table and differs in the casing
+     * only.
      */
     private void replace(StringBuilder buffer, int start, String word, Map<String, String> canonicalSpellings) {
 
@@ -332,31 +235,8 @@ public class CalculationCasingRule implements RpgleSourceConstants {
         }
 
         String formatted = KeywordCasingUtils.apply(canonical, config.getKeywordCasingStyle());
-        if (formatted.length() == word.length()) {
+        if (formatted.equalsIgnoreCase(word)) {
             buffer.replace(start, start + word.length(), formatted);
         }
-    }
-
-    /**
-     * Returns <code>true</code>, if the formatted statement differs from the
-     * original statement only in the casing outside of literals and comments.
-     */
-    private static boolean isSameExceptCasing(List<String> originalLines, List<String> formattedLines) {
-
-        String original = String.join("\n", originalLines);
-        String formatted = String.join("\n", formattedLines);
-        if (!original.equalsIgnoreCase(formatted)) {
-            return false;
-        }
-
-        Matcher originalParts = LITERAL_OR_COMMENT_PATTERN.matcher(original);
-        Matcher formattedParts = LITERAL_OR_COMMENT_PATTERN.matcher(formatted);
-        while (originalParts.find()) {
-            if (!formattedParts.find() || !originalParts.group().equals(formattedParts.group())) {
-                return false;
-            }
-        }
-
-        return !formattedParts.find();
     }
 }
