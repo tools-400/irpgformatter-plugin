@@ -27,6 +27,8 @@ public class ConditionParenthesesTest extends AbstractTestCase {
 
     private static int MAX_LINE_LENGTH = 90;
 
+    private static final String[] OPERATION_CODES = { "if", "elseif", "when", "dow", "dou" };
+
     private RpgleFormatter formatter;
 
     @Override
@@ -182,6 +184,85 @@ public class ConditionParenthesesTest extends AbstractTestCase {
         assertArrayEquals(new String[] { "elseif§ = 1;" }, format("elseif§ = 1;"));
     }
 
+    @Test
+    public void with_noBlankBehindOperationCode() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITH_PARENTHESES);
+
+        for (String opCode : OPERATION_CODES) {
+            assertStatement(opCode + " (%len(c)=1);", opCode + "%len(c)=1;");
+            assertStatement(opCode + " ('a'=c); // comment", opCode + "'a'=c; // comment");
+            assertStatement(opCode + " (*in01);", opCode + "*in01;");
+            assertStatement(opCode + " (+1=n);", opCode + "+1=n;");
+            assertStatement(opCode + " (.5=n);", opCode + ".5=n;");
+            assertStatement(opCode + " (,5=n);", opCode + ",5=n;");
+            assertStatement(opCode + " (%len(c)=1 and (a));", opCode + "%len(c)=1 and (a);");
+        }
+    }
+
+    @Test
+    public void with_noBlankBehindOperationExtender() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITH_PARENTHESES);
+
+        for (String opCode : OPERATION_CODES) {
+            assertStatement(opCode + "(m) (a);", opCode + "(m)a;");
+            assertStatement(opCode + "(R) (%len(c)=1);", opCode + "(R)%len(c)=1;");
+            assertStatement(opCode + "(m) (-1=n);", opCode + "(m)-1=n;");
+            assertStatement(opCode + "(m) ((a) and (b));", opCode + "(m)(a) and (b);");
+            assertStatement(opCode + "(m)(x=y);", opCode + "(m)(x=y);");
+        }
+    }
+
+    @Test
+    public void with_noBlank_continuedLinesStayAligned() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITH_PARENTHESES);
+
+        // @formatter:off
+        String[] result = format(
+            "if%len(c)=1 // first;",
+            "  // comment",
+            "  and b=2;",
+            "endif;"
+        );
+        // @formatter:on
+
+        assertArrayEquals(new String[] { "if (%len(c)=1 // first;", "    // comment", "    and b=2);", "endif;" }, result);
+        assertArrayEquals(result, format(result));
+    }
+
+    /**
+     * The compiler takes a parenthesis directly behind the operation code for
+     * an operation extender, only (M) and (R) are valid.
+     */
+    @Test
+    public void parenthesisIsNoValidOperationExtender_leavesStatementUnchanged() throws RpgleFormatterException {
+
+        for (ConditionParentheses style : ConditionParentheses.values()) {
+            setStyle(style);
+            for (String opCode : OPERATION_CODES) {
+                assertStatement(opCode + "(found);", opCode + "(found);");
+                assertStatement(opCode + "(m);", opCode + "(m);");
+                assertStatement(opCode + "(e) and b;", opCode + "(e) and b;");
+                assertStatement(opCode + "(%len(c)=1);", opCode + "(%len(c)=1);");
+                assertStatement(opCode + "(a=b) or (c=d);", opCode + "(a=b) or (c=d);");
+            }
+        }
+    }
+
+    @Test
+    public void assignmentToNameOfOperationCode_isNoCondition() throws RpgleFormatterException {
+
+        for (ConditionParentheses style : ConditionParentheses.values()) {
+            setStyle(style);
+            for (String operator : new String[] { "=", "+=", "-=", "*=", "/=", "**=" }) {
+                assertStatement("dow" + operator + "2;", "dow" + operator + "2;");
+            }
+            assertStatement("when(1) = 2;", "when(1) = 2;");
+        }
+    }
+
     // ----------------------------------------------------------------------
     // Without parentheses
     // ----------------------------------------------------------------------
@@ -211,11 +292,35 @@ public class ConditionParenthesesTest extends AbstractTestCase {
     }
 
     @Test
-    public void without_parenthesisWithoutBlank_leavesStatementUnchanged() throws RpgleFormatterException {
+    public void without_noBlankBehindOperationExtender() throws RpgleFormatterException {
 
         setStyle(ConditionParentheses.WITHOUT_PARENTHESES);
 
-        assertArrayEquals(new String[] { "if(a = 1);", "endif;" }, format("if(a = 1);", "endif;"));
+        for (String opCode : OPERATION_CODES) {
+            assertStatement(opCode + "(m) x=y;", opCode + "(m)(x=y);");
+            assertStatement(opCode + "(R) a;", opCode + "(R)(( a ));");
+            assertStatement(opCode + "(m) x=y;", opCode + "(m) (x=y);");
+            assertStatement(opCode + "(m)(a) and (b);", opCode + "(m)(a) and (b);");
+            assertStatement(opCode + "(m)a;", opCode + "(m)a;");
+            assertStatement(opCode + "%len(c)=1;", opCode + "%len(c)=1;");
+        }
+    }
+
+    @Test
+    public void without_noBlank_continuedLinesStayAligned() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITHOUT_PARENTHESES);
+
+        // @formatter:off
+        String[] result = format(
+            "if(m)((x=y",
+            "       and a));",
+            "endif;"
+        );
+        // @formatter:on
+
+        assertArrayEquals(new String[] { "if(m) x=y", "      and a;", "endif;" }, result);
+        assertArrayEquals(result, format(result));
     }
 
     @Test
@@ -272,6 +377,15 @@ public class ConditionParenthesesTest extends AbstractTestCase {
 
     private void setStyle(ConditionParentheses style) {
         formatter.getConfig().setConditionParentheses(style);
+    }
+
+    /**
+     * Compares the first formatted line and checks, that a second format does
+     * not change it.
+     */
+    private void assertStatement(String expected, String source) throws RpgleFormatterException {
+        assertEquals(expected, format(source)[0].trim());
+        assertEquals(expected, format(expected)[0].trim());
     }
 
     private String[] format(String... source) throws RpgleFormatterException {

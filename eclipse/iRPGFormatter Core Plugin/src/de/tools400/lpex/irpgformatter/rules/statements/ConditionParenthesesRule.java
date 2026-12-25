@@ -44,9 +44,9 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * <li>an opening parenthesis ends its line or a closing parenthesis starts its
  * line, so that removing it would leave a line without code,</li>
  * <li>a literal is continued on the next line,</li>
- * <li>a parenthesis follows the operation code without a blank: then it is an
- * operation extender, such as <code>IF(M)</code>, or the statement is
- * ambiguous.</li>
+ * <li>a parenthesis, that is not the operation extender <code>(M)</code> or
+ * <code>(R)</code>, follows the operation code without a blank: the compiler
+ * takes it for an invalid operation extender.</li>
  * </ul>
  * </p>
  */
@@ -57,10 +57,14 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
 
     /**
      * Operation code, optional operation extender and the blanks in front of
-     * the condition
+     * the condition. The blanks are optional behind an operation extender and
+     * in front of a condition, that starts with a built-in function, a literal,
+     * a special word or a plus sign, such as <code>if%eof(file)</code>. A minus
+     * sign or an assignment operator behind the operation code makes the
+     * statement an assignment, such as <code>dow-=1</code>.
      */
-    private static final Pattern OPERATION_CODE_PATTERN = Pattern.compile("^\\s*(if|elseif|when|dow|dou)(\\([a-z]+\\))?\\s+",
-        Pattern.CASE_INSENSITIVE);
+    private static final Pattern OPERATION_CODE_PATTERN = Pattern
+        .compile("^\\s*(if|elseif|when|dow|dou)(\\([mr]\\)\\s*|\\s+|(?=[%']|[.,]\\d|\\+(?!=)|\\*(?!\\*?=)))", Pattern.CASE_INSENSITIVE);
 
     private static final char OPENING_PARENTHESIS = '(';
     private static final char CLOSING_PARENTHESIS = ')';
@@ -121,6 +125,10 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
             }
         }
 
+        // Separate the condition from the operation code
+        int startColumn = code.getColumn(start);
+        String separator = Character.isWhitespace(lines.get(0).charAt(startColumn - 1)) ? "" : SPACE;
+
         List<String> result = new ArrayList<>(lines);
         int oldColumn;
         int shift;
@@ -130,17 +138,17 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
                 return lines;
             }
             replace(result, code.getLine(end), code.getColumn(end) + 1, code.getColumn(end) + 1, String.valueOf(CLOSING_PARENTHESIS));
-            replace(result, 0, code.getColumn(start), code.getColumn(start), String.valueOf(OPENING_PARENTHESIS));
-            oldColumn = code.getColumn(start);
-            shift = 1;
+            replace(result, 0, startColumn, startColumn, separator + OPENING_PARENTHESIS);
+            oldColumn = startColumn;
+            shift = separator.length() + 1;
         } else {
             if (innerStart == start || code.getLine(innerStart) != 0 || code.getLine(innerEnd) != code.getLine(end)) {
                 return lines;
             }
             replace(result, code.getLine(end), code.getColumn(innerEnd) + 1, code.getColumn(end) + 1, "");
-            replace(result, 0, code.getColumn(start), code.getColumn(innerStart), "");
+            replace(result, 0, startColumn, code.getColumn(innerStart), separator);
             oldColumn = code.getColumn(innerStart);
-            shift = code.getColumn(start) - code.getColumn(innerStart);
+            shift = separator.length() + startColumn - code.getColumn(innerStart);
         }
 
         // Keep the continued lines aligned with the condition

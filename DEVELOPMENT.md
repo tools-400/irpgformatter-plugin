@@ -269,7 +269,8 @@ get another indent.
 
 `ConditionParenthesesRule` leaves a statement unchanged, if the condition does not start on the line of the operation code,
 if an opening parenthesis ends its line or a closing parenthesis starts its line, if a literal is continued, or if a
-parenthesis follows the operation code without a blank: then it is an operation extender, see [Verified facts](#verified-facts).
+parenthesis, that is not the operation extender `(M)` or `(R)`, follows the operation code without a blank, see
+[Verified facts](#verified-facts). A blank between the operation code or its extender and the condition is optional.
 
 ### Casing
 
@@ -524,6 +525,10 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
   statement, only `/IF`, `/ELSEIF`, `/ELSE` and `/ENDIF` are taken as directives.
 * IBM i 7.5, 2026-10-28: `if(found) and x;` is rejected with RNF5048 (operation extender not valid). A parenthesis directly
   after the operation code is an operation extender.
+* IBM i 7.5, 2026-12-25: `if(x=y);`, `if(%len(c)=1);` and `if(e) x=y;` are rejected, too (RNF5048, RNF5374, RNF5049), the
+  same with `ELSEIF`, `WHEN`, `DOW` and `DOU`. Only `(M)` or `(R)` without blanks is a valid extender, `if(m)a;` and
+  `if(m)(x=y);` compile. Without an extender, `if%len(c)=1;`, `if'a'=c;`, `if*in01;`, `if+1=n;`, `if.5=n;` and `if,5=n;`
+  compile, but `if-1=n;` is taken as an assignment (RNF5347), as is `dow-=2;`.
 * RDi 9.8: `LpexView.elementText()` returns `null` behind the last element.
 * LPEX 4.6.12, 4.23.5 and 4.31.5 (RDi 9.6, 9.8 and 9.9), 2026-11-20: show elements, e.g. the messages of the syntax check
   of RDi, are elements, but no lines of the document. `queryInt("lines")` does not count them, `elementOfLine()` returns

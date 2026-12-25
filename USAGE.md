@@ -669,8 +669,10 @@ parentheses or freed of them:
 
 - Parentheses around a part of the condition, as in `if (a = 1) and (b = 2);`, are not changed.
 - Continued lines, that are aligned with the condition, are shifted with it.
-- In rare cases the statement is left unchanged, e.g. `if(a = 1);` without a blank, because the parenthesis could be an
-  operation extender.
+- A missing blank behind the operation code or its operation extender is added with the parentheses: `if%eof(file);` becomes
+  `if (%eof(file));`, and `if(m)(a = 1);` becomes `if(m) a = 1;`.
+- In rare cases the statement is left unchanged, e.g. `if(a = 1);` without a blank, because the compiler takes the
+  parenthesis for an operation extender and rejects the statement.
 
 #### Casing of Operation Codes and Built-in Functions
 
