@@ -271,20 +271,22 @@ time format (`*DMY/`, `*ISO0`) or the literal of a figurative constant (`*ALLX'0
 separator, so that other names, that end with `0`, do not match. A new date or time format must be added to its pattern as
 well as to the word list.
 
-### Comments behind a declaration
+### Comments behind the code
 
-`FormatterUtils` puts a comment behind the semicolon, that does not fit into the line, on a line of its own.
-`RpgleFormatter.moveWrappedCommentToFront()` moves this line in front of the declaration, after `DeclarationComparator` has
-compared the lines. Behind the declaration, it would be a comment line of the following statement for the next format and
-get another indent.
-
-### Comments behind a calculation
-
-`CommentMover` moves a comment only, if its line would be an error otherwise: longer than the end column and longer than
-before. `LineComments` finds the comments, because two slashes in a literal are none. The comment line gets the indent of the
-code, so that formatting again changes nothing. A line, that continues a literal, must not get a comment line in front of it
-in embedded SQL (SQL0010), so its comment goes in front of the statement. The comments, that are put in front of a statement,
-are collected and added at the end, so that they keep their order.
+* `LineComment` is the comment behind the code of a line with the comment lines, that continue it. `ContinuationHandler` adds
+  those behind the semicolon to the `CollectedStatement`, so that they belong to the statement everywhere, such as in a
+  selection. They are not part of `getStatement()`.
+* `LineComments` finds the comments in the original lines, because two slashes in a literal are none, and because a rule, such
+  as `ConditionParenthesesRule`, can move a comment behind the code, but not the comment line below.
+* `CommentPlacer` puts the comments of declarations and calculations: behind the code, further to the left, wrapped, in front.
+  The formatted lines of a declaration do not contain its comment (`RpgleFormatter.addComment()`).
+* A comment of a calculation is put in front of its line, also if the line continues a literal. The compiler skips comment lines
+  there, too, see [Verified facts](#verified-facts). So the comments of a statement keep their order.
+* A part of a wrapped comment must neither become `//`, `///` nor a directive of the formatter (`LineComment.hasOwnMeaning()`).
+  Then the line is broken earlier.
+* `CommentMover` does this for embedded SQL, that is only indented, without wrapping. A line, that continues a literal, must not
+  get a comment line in front of it there (SQL0010), so the comments go in front of the statement. They are collected and
+  added at the end, so that they keep their order.
 
 ### Outer parentheses of conditions
 

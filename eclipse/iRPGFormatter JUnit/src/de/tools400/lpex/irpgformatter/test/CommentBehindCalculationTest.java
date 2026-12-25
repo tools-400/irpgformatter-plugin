@@ -43,7 +43,7 @@ public class CommentBehindCalculationTest extends AbstractTestCase {
 
     @Test
     public void enoughRoom_isMovedToTheLeft() throws RpgleFormatterException {
-        assertFormatted(new String[] { "if a = 1;", "  x = 12345;         // it's a comment ab", "endif;" }, "if a = 1;",
+        assertFormatted(new String[] { "if a = 1;", "  x = 12345;        // it's a comment ab", "endif;" }, "if a = 1;",
             "x = 12345;           // it's a comment ab", "endif;");
     }
 
@@ -54,12 +54,13 @@ public class CommentBehindCalculationTest extends AbstractTestCase {
     }
 
     /**
-     * A line, that is longer than the end column already, may keep its length.
+     * A line, that is longer than the end column already, may keep its length,
+     * if the comment cannot be wrapped.
      */
     @Test
     public void lineTooLongBefore_keepsLengthOfTheLine() throws RpgleFormatterException {
 
-        String comment = "// a comment, that ends behind the end column";
+        String comment = "//-------------------------------------------";
 
         assertFormatted(new String[] { "if a = 1;", "  x = 1; " + comment, "endif;" }, "if a = 1;", "x = 1;   " + comment, "endif;");
         assertFormatted(new String[] { "if a = 1;", "  " + comment, "  x = 1;", "endif;" }, "if a = 1;", "x = 1; " + comment, "endif;");
@@ -71,7 +72,7 @@ public class CommentBehindCalculationTest extends AbstractTestCase {
         // @formatter:off
         assertFormatted(new String[] {
             "if a = 1;",
-            "  if b = '//' and      // the first one a",
+            "  if b = '//' and     // the first one a",
             "     // the last",
             "     ddddddddddddd = eeeeeeeeeeeee;",
             "  endif;",
@@ -110,17 +111,17 @@ public class CommentBehindCalculationTest extends AbstractTestCase {
     }
 
     /**
-     * The comment line would be between the parts of the literal.
+     * The compiler skips comment lines between the parts of the literal.
      */
     @Test
-    public void behindAContinuedLiteral_isPutInFrontOfTheStatement() throws RpgleFormatterException {
+    public void behindAContinuedLiteral_isPutInFrontOfTheLine() throws RpgleFormatterException {
 
         // @formatter:off
         assertFormatted(new String[] {
             "if a = 1;",
-            "  // comment",
             "  x = 'abc+",
             "  // it's",
+            "  // comment",
             "  defghijklmnopqrstuvwxyz1234567';",
             "endif;"
         },
@@ -174,11 +175,11 @@ public class CommentBehindCalculationTest extends AbstractTestCase {
         );
         assertFormatted(new String[] {
             "if a = 1;",
-            "  // the first",
-            "  // the second",
             "  x = 'abcdefg+",
+            "  // the first",
             "  hijklmnopqrstuvwxyz123456789' +",
             "  'abcdefg+",
+            "  // the second",
             "  hijklmnopqrstuvwxyz1234567';",
             "endif;"
         },

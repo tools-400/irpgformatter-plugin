@@ -14,18 +14,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
+import de.tools400.lpex.irpgformatter.statement.LineComments;
 import de.tools400.lpex.irpgformatter.utils.StringUtils;
 
 /**
- * Moves the comments behind the code of a calculation statement, whose lines
- * would exceed the end column.
+ * Moves the comments behind the code of an embedded SQL statement, that is only
+ * indented and whose lines would exceed the end column. For the other
+ * statements see {@link CommentPlacer}.
  * <p>
  * A comment is moved to the left, as far as necessary, or, if there is not
- * enough room, in front of its line. The compiler accepts a comment line
- * between the lines of a statement. If the line continues a literal and in an
- * embedded SQL statement, the comment is put in front of the statement. The RPG
- * compiler does not know a comment of SQL, therefore it is put in front of the
- * first word of the SQL statement instead.
+ * enough room, in front of the statement. The RPG compiler does not know a
+ * comment of SQL, therefore it is put in front of the first word of the SQL
+ * statement instead.
  * </p>
  */
 final class CommentMover implements RpgleSourceConstants {
@@ -37,7 +37,6 @@ final class CommentMover implements RpgleSourceConstants {
         Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     private final List<String> lines;
-    private final boolean isEmbeddedSql;
     private final String indent;
     private final String sqlIndent;
     private final LineComments comments;
@@ -47,17 +46,14 @@ final class CommentMover implements RpgleSourceConstants {
 
     /**
      * @param lines - the lines of the statement without the new indent
-     * @param isEmbeddedSql - <code>true</code> for an <code>EXEC SQL</code>
-     *        statement
      * @param indent - the indent of the statement
      * @param indentStep - the number of blanks of an indent level
      */
-    CommentMover(List<String> lines, boolean isEmbeddedSql, int indent, int indentStep) {
+    CommentMover(List<String> lines, int indent, int indentStep) {
         this.lines = lines;
-        this.isEmbeddedSql = isEmbeddedSql;
         this.indent = StringUtils.spaces(indent);
         this.sqlIndent = StringUtils.spaces(indent + indentStep);
-        this.comments = new LineComments(lines, isEmbeddedSql);
+        this.comments = new LineComments(lines, true);
     }
 
     /**
@@ -91,12 +87,9 @@ final class CommentMover implements RpgleSourceConstants {
         if (!comment.startsWith(COMMENT)) {
             commentLine = sqlIndent + comment;
             commentsOfSql.add(commentLine);
-        } else if (index == 0 || isEmbeddedSql || comments.isContinued(index)) {
+        } else {
             commentLine = indent + comment;
             commentsInFront.add(commentLine);
-        } else {
-            commentLine = StringUtils.getIndent(formatted) + comment;
-            results.add(commentLine);
         }
         results.add(code);
 

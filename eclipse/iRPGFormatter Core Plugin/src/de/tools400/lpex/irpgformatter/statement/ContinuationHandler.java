@@ -63,7 +63,8 @@ public final class ContinuationHandler {
     /**
      * Collects lines from source into complete statements. A statement is
      * complete when it ends with a semicolon or is a single-line statement
-     * (like **FREE, comments, or compiler directives).
+     * (like **FREE, comments, or compiler directives). The comment lines, that
+     * continue the comment behind a statement, belong to it.
      * <p>
      * Lines following an /EOF directive outside of a conditional group are
      * ignored by the compiler. They are collected as single-line statements and
@@ -90,7 +91,7 @@ public final class ContinuationHandler {
 
         List<StructureError> structureErrors = new ArrayList<>();
 
-        List<CollectedStatement> statements = new LinkedList<>();
+        LinkedList<CollectedStatement> statements = new LinkedList<>();
         CollectedStatement currentStatement = new CollectedStatement();
         currentStatement.setStartLineNumber(startLineNumber);
 
@@ -99,6 +100,12 @@ public final class ContinuationHandler {
         boolean isCompileTimeData = false;
         for (int i = 0; i < sourceLines.length; i++) {
             String line = sourceLines[i];
+
+            if (currentStatement.numLines() == 0 && !haveOnlySingleLineStatements && !statements.isEmpty()
+                && statements.getLast().addContinuedComment(line)) {
+                currentStatement.setStartLineNumber(startLineNumber + i + 1);
+                continue;
+            }
 
             currentStatement.add(line);
 

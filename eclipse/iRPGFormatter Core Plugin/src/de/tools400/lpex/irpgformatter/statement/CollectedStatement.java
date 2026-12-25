@@ -38,6 +38,7 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
     private boolean leftTrimNextLine;
     private boolean isAfterEof;
     private CollectedStatement unbalancedIfDirective;
+    private LineComment commentBehind;
 
     private boolean insideLiteral;
     private boolean insideSqlBlockComment;
@@ -177,6 +178,64 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
                 buildStatement(line);
             }
         }
+    }
+
+    /**
+     * Adds a comment line, that continues the comment behind the last line of
+     * the complete statement:
+     *
+     * <pre>
+     * dcl-s total packed(15: 0); // the sum of all
+     *                            // the lines
+     * </pre>
+     *
+     * @param line - the line directly below the statement
+     * @return <code>true</code>, if the line belongs to the statement
+     */
+    boolean addContinuedComment(String line) {
+
+        if (!isComplete || !isLineComment(line) || !isContinuedCommentPossible()) {
+            return false;
+        }
+
+        if (commentBehind == null) {
+            commentBehind = getLineComments().getLastComment();
+        }
+
+        if (commentBehind == null || !commentBehind.addLine(line)) {
+            return false;
+        }
+
+        collectedLines.add(line);
+        leadingBlanksSignificant.add(false);
+
+        return true;
+    }
+
+    /**
+     * Returns <code>true</code> for declarations and calculations. The comments
+     * of embedded SQL are left to the SQL formatter.
+     */
+    private boolean isContinuedCommentPossible() {
+
+        switch (statementType) {
+        case BLANK:
+        case COMMENT:
+        case COMPILER_DIRECTIVE:
+        case COMPILE_TIME_ARRAY:
+        case EXEC_SQL:
+        case FREE_DIRECTIVE:
+            return false;
+        default:
+            return true;
+        }
+    }
+
+    /**
+     * Returns the comments behind the code of the lines.
+     */
+    public LineComments getLineComments() {
+        return new LineComments(collectedLines, statementType == StatementType.EXEC_SQL);
     }
 
     /**

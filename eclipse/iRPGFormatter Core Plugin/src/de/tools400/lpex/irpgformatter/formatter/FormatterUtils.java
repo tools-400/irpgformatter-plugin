@@ -204,8 +204,6 @@ public class FormatterUtils implements RpgleSourceConstants {
         case EOL:
         case OTHER:
             return formatNone(line, token, maxLength);
-        case COMMENT:
-            return formatComment(line, token, maxLength);
         default:
             throw new UnexpectedTokenException(token, getLineNumber());
         }
@@ -243,26 +241,6 @@ public class FormatterUtils implements RpgleSourceConstants {
 
     private String[] formatNone(String line, IToken token, int maxLineLength) throws RpgleFormatterException {
         return formatOther(line, token, maxLineLength, new NullFormattingRule());
-    }
-
-    /**
-     * Formats the comment behind the semicolon. If it does not fit into the
-     * line, it gets a line of its own without an additional indent, because it
-     * does not continue the statement. {@link RpgleFormatter} puts this line in
-     * front of the declaration.
-     */
-    private String[] formatComment(String line, IToken token, int maxLineLength) throws RpgleFormatterException {
-
-        String comment = token.getValue();
-        if (line.length() + comment.length() <= maxLineLength) {
-            return new String[] { line + comment };
-        }
-
-        if (comment.length() > maxLineLength) {
-            throw new LineOverflowException(comment, getLineNumber());
-        }
-
-        return new String[] { StringUtils.trimR(line), comment };
     }
 
     private String[] formatDeclaration(String currentLine, IToken token, int maxLineLength) throws RpgleFormatterException {

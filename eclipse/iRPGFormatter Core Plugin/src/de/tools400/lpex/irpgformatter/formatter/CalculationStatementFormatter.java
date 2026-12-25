@@ -17,6 +17,8 @@ import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.casing.CalculationCasingRule;
 import de.tools400.lpex.irpgformatter.rules.statements.ConditionParenthesesRule;
 import de.tools400.lpex.irpgformatter.statement.CollectedStatement;
+import de.tools400.lpex.irpgformatter.statement.LineComment;
+import de.tools400.lpex.irpgformatter.statement.LineComments;
 import de.tools400.lpex.irpgformatter.utils.StringUtils;
 
 /**
@@ -26,8 +28,9 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * other statements get the outer parentheses of their condition and the casing
  * of their operation code and built-in functions, if the preferences ask for
  * it. Then the lines are indented by the nesting of the blocks. A comment
- * behind the code, that would exceed the end column, is moved. Apart from that
- * the content of a calculation statement is not changed.
+ * behind the code, that would exceed the end column, is moved or continued on
+ * the lines below, see {@link CommentPlacer}. Apart from that the content of a
+ * calculation statement is not changed.
  * </p>
  */
 final class CalculationStatementFormatter {
@@ -145,10 +148,18 @@ final class CalculationStatementFormatter {
         throws RpgleFormatterException {
 
         List<String> results = new ArrayList<>();
+        LineComments comments = statement.getLineComments();
         CommentMover commentMover = null;
 
         int shift = indent - StringUtils.getIndent(lines.get(0)).length();
+        // The rules neither add nor remove lines, so i is the index of the
+        // original line, too
         for (int i = 0; i < lines.size(); i++) {
+
+            // Follows the comment, that it continues
+            if (comments.isContinuedComment(i)) {
+                continue;
+            }
 
             String line = lines.get(i);
             String formatted;
@@ -166,16 +177,23 @@ final class CalculationStatementFormatter {
             // A line, that is longer than the end column already, may keep its
             // length. Compared with the original line, because a rule may have
             // made the line longer.
-            int maxLength = Math.max(endColumn, statement.getLine(i).length());
-            if (formatted.length() <= maxLength) {
-                results.add(formatted);
-                continue;
+            int maxLength = Math.max(endColumn, getMaximumLength(statement, comments, i));
+            LineComment comment = comments.getComment(i);
+            boolean isAdded;
+            if (comment != null) {
+                isAdded = CommentPlacer.add(results, StringUtils.trimR(formatted), comment, results.size(), endColumn, maxLength);
+            } else if (formatted.length() <= maxLength) {
+                isAdded = results.add(formatted);
+            } else if (isEmbeddedSql) {
+                if (commentMover == null) {
+                    commentMover = new CommentMover(lines, indent, config.getIndent());
+                }
+                isAdded = commentMover.addLine(results, formatted, i, maxLength);
+            } else {
+                isAdded = false;
             }
 
-            if (commentMover == null) {
-                commentMover = new CommentMover(lines, isEmbeddedSql, indent, config.getIndent());
-            }
-            if (!commentMover.addLine(results, formatted, i, maxLength)) {
+            if (!isAdded) {
                 throw new LineOverflowException(line.trim(), statement.getStartLineNumber() + i);
             }
         }
@@ -185,5 +203,19 @@ final class CalculationStatementFormatter {
         }
 
         return results;
+    }
+
+    /**
+     * Returns the length of the original line or of the longest comment line,
+     * that continues its comment.
+     */
+    private static int getMaximumLength(CollectedStatement statement, LineComments comments, int sourceIndex) {
+
+        int maximumLength = statement.getLine(sourceIndex).length();
+        for (int i = sourceIndex + 1; i < statement.numLines() && comments.isContinuedComment(i); i++) {
+            maximumLength = Math.max(maximumLength, statement.getLine(i).length());
+        }
+
+        return maximumLength;
     }
 }

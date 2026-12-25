@@ -238,11 +238,12 @@ public class RpgleFormatterTest extends AbstractTestCase {
     }
 
     /**
-     * A comment behind the semicolon, that does not fit into the line, goes in
-     * front of the declaration, so that a second format changes nothing.
+     * A comment behind the semicolon, that does not fit into the line, is
+     * continued below it or goes in front of the declaration, if there is too
+     * little room, so that a second format changes nothing.
      */
     @Test
-    public void format_commentBehindDeclaration_thatDoesNotFit_goesInFront() throws RpgleFormatterException {
+    public void format_commentBehindDeclaration_thatDoesNotFit() throws RpgleFormatterException {
 
         formatter.setSourceLength(40);
 
@@ -259,19 +260,19 @@ public class RpgleFormatterTest extends AbstractTestCase {
         };
 
         String[] expected = {
-            "// it's the first procedure",
-            "dcl-proc myProc;",
+            "dcl-proc myProc; // it's the first",
+            "                 // procedure",
             "  // information about it",
             "  dcl-ds info qualified;",
             "    // embedded",
             "    // number one: *on",
             "    field1 char(10) inz('abc');",
             "    field2 char(10); // fits",
-            "  // it is the end of the structure",
-            "  end-ds;",
+            "  end-ds; // it is the end of the",
+            "          // structure",
             "  return;",
-            "// it is the end of the procedure",
-            "end-proc;"
+            "end-proc; // it is the end of the",
+            "          // procedure"
         };
         // @formatter:on
 
@@ -355,14 +356,14 @@ public class RpgleFormatterTest extends AbstractTestCase {
         };
 
         String[] expected = {
-            "// the length of the field, in bytes",
             "dcl-s x",
             "  /if defined(LONG)",
             "    char(20)",
             "  /else",
             "    char(10)",
             "  /endif",
-            "  ;"
+            "  ; // the length of the field, in",
+            "    // bytes"
         };
         // @formatter:on
 

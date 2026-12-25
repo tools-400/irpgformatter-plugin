@@ -369,7 +369,7 @@ Calculations are indented by the nesting of their blocks: `IF`, `DOW`, `DOU`, `F
   **Preserve relative indentation of continued lines**. Lines, whose leading blanks belong to a literal continued with `-`,
   are never moved.
 - If the code of a line would exceed the end column, the statement is left unchanged and reported as an error. A comment behind
-  the code is moved instead, see [Comments](#comments).
+  the code is moved or wrapped instead, see [Comments](#comments).
 
 ```rpgle
 **FREE
@@ -392,21 +392,30 @@ end-proc;
 A comment line gets the indentation of the statement that follows it. Blank lines and compiler directives in between are
 skipped. A comment line at the end of the source keeps the indentation of the block that encloses it.
 
-Comments between the lines of a declaration are moved in front of the declaration and get its indentation. So is a comment
-behind the semicolon of a declaration, if it does not fit into the line up to the end column:
+Comments between the lines of a declaration are moved in front of the declaration and get its indentation.
+
+#### Comments Behind the Code
+
+A comment behind the code of a declaration or calculation stays there. If it does not fit up to the end column, it is moved
+to the left, down to one blank behind the code, and, if that is not enough, continued on the lines below in the same column:
 
 ```rpgle
 **FREE
 // Before:
-dcl-s capacityAvailable packed(15: 0) inz(0); // ASP capacity available, in total
+dcl-s capacityAvailable packed(15: 0); // ASP capacity available, in total and for all systems
 
 // After, with the end column 80:
-// ASP capacity available, in total
-dcl-s capacityAvailable packed(15: 0) inz(0);
+dcl-s capacityAvailable packed(15: 0); // ASP capacity available, in total and
+                                       // for all systems
 ```
 
-A comment behind the code of a calculation stays, where it is. Only if the line would exceed the end column, because it is
-indented, the comment is moved to the left or, if there is not enough room, in front of the line:
+- A comment line directly below, that starts in the same column, continues the comment. It moves with the comment and is
+  wrapped, if it does not fit, but the lines are never joined again. An empty comment line, `///` and `// @formatter:off` do
+  not continue a comment.
+- With less than 20 characters of room, the comment is put in front of the line, in a declaration in front of the whole
+  declaration. So is a comment with a word, that is too long, such as a link or a separator line.
+- If the comment does not fit there either, a declaration is left unchanged and reported as an error. A line of a calculation
+  keeps its length.
 
 ```rpgle
 **FREE
@@ -420,8 +429,10 @@ if available > 0;
   capacityInPercent = available / capacityAvailable * 100;
 ```
 
-If the line continues a literal or belongs to an embedded SQL statement, the comment is put in front of the whole statement.
-A comment of SQL, with `--` or `/* */`, is put in front of the first word of the SQL statement.
+This does not apply to embedded SQL. In an SQL statement, that is formatted, the SQL formatter places the comments, see
+[Embedded SQL](#embedded-sql). In a statement, that is only indented, a comment, that would exceed the end column, is moved to
+the left or, if there is not enough room, in front of the statement. A comment of SQL, with `--` or `/* */`, is put in front of
+the first word of the SQL statement.
 
 If an indented comment line would exceed the end column, it is left unchanged and reported as an error.
 

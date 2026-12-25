@@ -38,6 +38,7 @@ import de.tools400.lpex.irpgformatter.rules.statements.SortConstValueToEndRule;
 import de.tools400.lpex.irpgformatter.statement.CollectedStatement;
 import de.tools400.lpex.irpgformatter.statement.ContinuationHandler;
 import de.tools400.lpex.irpgformatter.statement.EmbeddedDirective;
+import de.tools400.lpex.irpgformatter.statement.LineComment;
 import de.tools400.lpex.irpgformatter.tokenizer.IToken;
 import de.tools400.lpex.irpgformatter.tokenizer.TokenType;
 import de.tools400.lpex.irpgformatter.tokenizer.Tokenizer;
@@ -445,9 +446,13 @@ public class RpgleFormatter implements ILineNumberProvider {
                 }
             }
             List<String> formattedLines = formatLine(statement, type, indent);
+            if (formattedLines == null) {
+                return new ArrayList<>(statement.getOriginalStatements());
+            }
             if (isDeclaration(type)) {
-                checkDeclaration(statement, type, formattedLines);
-                formattedLines = moveWrappedCommentToFront(formattedLines, commentIndent, statement.getStartLineNumber());
+                LineComment comment = statement.getLineComments().getLastComment();
+                checkDeclaration(statement, type, formattedLines, comment);
+                formattedLines = addComment(formattedLines, comment, statement.getStartLineNumber());
             }
             stmtOutput.addAll(formattedLines);
             return stmtOutput;
@@ -469,22 +474,24 @@ public class RpgleFormatter implements ILineNumberProvider {
     }
 
     /**
-     * Moves a comment behind the semicolon, that did not fit into the line and
-     * got a line of its own, in front of the declaration, like the comments
-     * between its lines. Behind the declaration, it would be a comment of the
-     * next statement and get its indent, when the source is formatted again.
+     * Puts the comment behind the semicolon behind the formatted declaration.
+     *
+     * @throws LineOverflowException if the comment does not fit
      */
-    private List<String> moveWrappedCommentToFront(List<String> formattedLines, int indent, int lineNumber) throws RpgleFormatterException {
+    private List<String> addComment(List<String> formattedLines, LineComment comment, int lineNumber) throws RpgleFormatterException {
 
-        int lastIndex = formattedLines.size() - 1;
-        String lastLine = formattedLines.get(lastIndex);
-        if (!lastLine.trim().startsWith(RpgleSourceConstants.COMMENT)) {
+        if (comment == null) {
             return formattedLines;
         }
 
-        List<String> result = new ArrayList<>(formattedLines.size());
-        result.add(indentComment(lastLine, indent, lineNumber));
-        result.addAll(formattedLines.subList(0, lastIndex));
+        List<String> result = new ArrayList<>(formattedLines);
+        String lastLine = result.remove(result.size() - 1) + RpgleSourceConstants.SPACE + comment.getFirstLine();
+
+        // In front means in front of the whole declaration, like the comments
+        // between its lines
+        if (!CommentPlacer.add(result, lastLine, comment, 0, ensureEndColumn(), ensureEndColumn())) {
+            throw new LineOverflowException(comment.getFirstLine(), lineNumber);
+        }
 
         return result;
     }
@@ -496,21 +503,15 @@ public class RpgleFormatter implements ILineNumberProvider {
      *
      * @throws DeclarationChangedException if the content would change
      */
-    private static void checkDeclaration(CollectedStatement statement, StatementType type, List<String> formattedLines)
+    private static void checkDeclaration(CollectedStatement statement, StatementType type, List<String> formattedLines, LineComment comment)
         throws RpgleFormatterException {
 
         CollectedStatement formattedStatement = new CollectedStatement();
-        StringBuilder commentBehind = new StringBuilder();
         for (String line : formattedLines) {
-            if (!formattedStatement.isComplete()) {
-                formattedStatement.add(line);
-            } else {
-                // A comment behind the semicolon, that did not fit into the
-                // line
-                commentBehind.append(' ').append(line.trim());
-            }
+            formattedStatement.add(line);
         }
 
+        String commentBehind = comment == null ? "" : comment.getFirstLine();
         if (!DeclarationComparator.isSameDeclaration(type, statement.getStatement(), formattedStatement.getStatement() + commentBehind)) {
             throw new DeclarationChangedException(statement.getStartLineNumber());
         }
@@ -683,7 +684,11 @@ public class RpgleFormatter implements ILineNumberProvider {
     }
 
     /**
-     * Formats a single line based on its statement type.
+     * Formats a single line based on its statement type. The comment behind a
+     * declaration is not part of the lines.
+     *
+     * @return the formatted lines or <code>null</code>, if the statement is
+     *         left unchanged
      */
     private List<String> formatLine(CollectedStatement statement, StatementType type, int defaultIndent) throws RpgleFormatterException {
 
@@ -923,7 +928,7 @@ public class RpgleFormatter implements ILineNumberProvider {
     private List<String> formatCtlOpt(CollectedStatement statement, int indent) throws RpgleFormatterException {
 
         IToken[] tokens = tokenizer.tokenize(statement.getStatement(), StatementType.CTL_OPT);
-        String[] results = formatterUtils.formatTokens("", tokens, indent, ensureEndColumn());
+        String[] results = formatTokens(tokens, indent, ensureEndColumn());
 
         return Arrays.asList(results);
     }
@@ -937,7 +942,7 @@ public class RpgleFormatter implements ILineNumberProvider {
 
         IToken[] tokens = tokenizer.tokenize(statement.getStatement(), StatementType.DCL_C);
         tokens = applyTokenRules(statement, StatementType.DCL_C, tokens, true);
-        String[] results = formatterUtils.formatTokens("", tokens, indent, ensureEndColumn());
+        String[] results = formatTokens(tokens, indent, ensureEndColumn());
 
         return Arrays.asList(results);
     }
@@ -949,7 +954,7 @@ public class RpgleFormatter implements ILineNumberProvider {
 
         IToken[] tokens = tokenizer.tokenize(statement.getStatement(), type);
         tokens = applyTokenRules(statement, type, tokens, true);
-        String[] results = formatterUtils.formatTokens("", tokens, indent, ensureEndColumn());
+        String[] results = formatTokens(tokens, indent, ensureEndColumn());
 
         return Arrays.asList(results);
     }
@@ -971,7 +976,7 @@ public class RpgleFormatter implements ILineNumberProvider {
     private List<String> formatDclStatement(CollectedStatement statement, StatementType type, int indent) throws RpgleFormatterException {
 
         IToken[] tokens = tokenizer.tokenize(statement.getStatement(), type);
-        String[] results = formatterUtils.formatTokens("", tokens, indent, ensureEndColumn());
+        String[] results = formatTokens(tokens, indent, ensureEndColumn());
 
         return Arrays.asList(results);
     }
@@ -985,7 +990,7 @@ public class RpgleFormatter implements ILineNumberProvider {
 
         IToken[] tokens = tokenizer.tokenize(statement.getStatement(), StatementType.DCL_SUBF);
         tokens = applyTokenRules(statement, StatementType.DCL_SUBF, tokens, true);
-        String[] results = formatterUtils.formatTokens("", tokens, indent, ensureEndColumn(), subFieldAlignCol);
+        String[] results = formatTokens(tokens, indent, ensureEndColumn(), subFieldAlignCol);
 
         return Arrays.asList(results);
     }
@@ -999,9 +1004,27 @@ public class RpgleFormatter implements ILineNumberProvider {
 
         IToken[] tokens = tokenizer.tokenize(statement.getStatement(), type);
         tokens = applyTokenRules(statement, type, tokens, true);
-        String[] results = formatterUtils.formatTokens("", tokens, indent, ensureEndColumn());
+        String[] results = formatTokens(tokens, indent, ensureEndColumn());
 
         return Arrays.asList(results);
+    }
+
+    /**
+     * Formats the tokens of a declaration without the comment behind the
+     * semicolon, see {@link #addComment(List, LineComment, int)}.
+     */
+    private String[] formatTokens(IToken[] tokens, int indent, int endColumn) throws RpgleFormatterException {
+        return formatTokens(tokens, indent, endColumn, null);
+    }
+
+    private String[] formatTokens(IToken[] tokens, int indent, int endColumn, Integer subFieldAlignCol) throws RpgleFormatterException {
+
+        int numTokens = tokens.length;
+        if (numTokens > 0 && tokens[numTokens - 1].getType() == TokenType.COMMENT) {
+            numTokens--;
+        }
+
+        return formatterUtils.formatTokens("", Arrays.copyOf(tokens, numTokens), indent, endColumn, subFieldAlignCol);
     }
 
     /**
@@ -1064,16 +1087,19 @@ public class RpgleFormatter implements ILineNumberProvider {
      * such as the parameters of a keyword, or if the statement is not a
      * declaration.
      * </p>
+     *
+     * @return the formatted lines or <code>null</code>, if the statement is
+     *         left unchanged
      */
     private List<String> formatWithEmbeddedDirectives(CollectedStatement statement, StatementType type, int indent) throws RpgleFormatterException {
 
         if (!isDeclaration(type)) {
-            return formatKeepOriginal(statement);
+            return null;
         }
 
         List<IToken[]> sections = splitAtEmbeddedDirectives(statement, type);
         if (sections == null) {
-            return formatKeepOriginal(statement);
+            return null;
         }
 
         Integer subFieldAlignCol = null;
@@ -1109,7 +1135,7 @@ public class RpgleFormatter implements ILineNumberProvider {
             }
 
             tokens = applyTokenRules(statement, type, tokens, i == 0);
-            String[] lines = formatterUtils.formatTokens("", tokens, sectionIndent, ensureEndColumn(), i == 0 ? subFieldAlignCol : null);
+            String[] lines = formatTokens(tokens, sectionIndent, ensureEndColumn(), i == 0 ? subFieldAlignCol : null);
             for (String line : lines) {
                 results.add(StringUtils.trimR(line));
             }
