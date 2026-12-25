@@ -133,7 +133,7 @@ public final class FormatOnSaveListener {
             IProblemSource source = EditorSources.get(view);
             List<FormatterProblem> problems = ProblemFactory.fromFormatter(source, formatter, result);
             FormatterProblems.getInstance().replace(source, problems);
-            if (!problems.isEmpty()) {
+            if (formatter.getErrorCount() > 0 || formatter.getWarningCount() > 0) {
                 FormatterProblemsView.show(source);
             }
         }

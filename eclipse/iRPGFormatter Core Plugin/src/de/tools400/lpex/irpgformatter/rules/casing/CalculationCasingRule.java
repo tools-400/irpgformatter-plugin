@@ -71,14 +71,7 @@ public class CalculationCasingRule implements RpgleSourceConstants {
     /** Name, qualified name or number */
     private static final Pattern OPERAND_PATTERN = Pattern.compile("[\\p{L}\\p{Nd}_." + NAME_SYMBOLS + "]+");
 
-    /**
-     * A literal or a comment in the lines of a statement, that are joined with
-     * line feeds. The comment lines between the parts of a continued literal do
-     * not belong to it, therefore their quotes do not count. The quantifiers
-     * are possessive, because a long literal would overflow the stack
-     * otherwise.
-     */
-    private static final Pattern LITERAL_OR_COMMENT_PATTERN = Pattern.compile("'(?:[^'\\n]++|''|\\n\\s*+//[^\\n]*+|\\n)*+'|//[^\\n]*+");
+    private static final Pattern LITERAL_OR_COMMENT_PATTERN = Pattern.compile(LITERAL_OR_COMMENT_REGEX);
 
     /**
      * Operators, that are words and follow an operand, such as in

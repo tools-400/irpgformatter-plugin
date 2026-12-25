@@ -11,7 +11,6 @@ package de.tools400.lpex.irpgformatter.tokenizer;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
@@ -47,6 +46,17 @@ public class Tokenizer implements RpgleSourceConstants {
 
     private static final char TAB = '\t';
     private static final char BLANK = ' ';
+
+    /** Characters, that end a word */
+    private static final String WORD_DELIMITERS = " ():;'";
+
+    /**
+     * Characters, with which the value of a constant can start directly behind
+     * its name, such as in <code>dcl-c A'abc'</code>, <code>A*on</code>,
+     * <code>A-5</code>, <code>A,5</code> or <code>A%size(b)</code> (tested on
+     * IBM i 7.5, see DEVELOPMENT.md)
+     */
+    private static final String START_OF_VALUE = "'*+-,%";
 
     /**
      * Start of a figurative constant with a literal: <code>*ALL'x..'</code>,
@@ -205,7 +215,7 @@ public class Tokenizer implements RpgleSourceConstants {
 
     private IToken parseName(String line, int offset) {
 
-        int i = findEndOfToken(line);
+        int i = findEndOfNameToken(line);
 
         String value = line.substring(0, i);
 
@@ -263,6 +273,14 @@ public class Tokenizer implements RpgleSourceConstants {
             }
         }
         return i;
+    }
+
+    /**
+     * Returns the index behind the name, that starts the line. It ends, where
+     * the value of a constant follows without a blank.
+     */
+    private int findEndOfNameToken(String line) {
+        return Math.min(findEndOfToken(line), findFirst(line, 1, START_OF_VALUE));
     }
 
     private IToken parseLiteral(String line, int offset) {
@@ -496,7 +514,7 @@ public class Tokenizer implements RpgleSourceConstants {
         // force NAME classification when the text matches a name pattern.
         // This prevents identifiers that happen to match a reserved keyword
         // (such as CCSID) from being misclassified as KEYWORD.
-        if (mustBeNameToken(context, previousTokens) && checkNameToken(line)) {
+        if (mustBeNameToken(context, previousTokens) && checkNameToken(line, findEndOfNameToken(line))) {
             return TokenType.NAME;
         }
 
@@ -512,7 +530,7 @@ public class Tokenizer implements RpgleSourceConstants {
 
         if (checkFunction(line)) {
             return TokenType.FUNCTION;
-        } else if (checkNameToken(line)) {
+        } else if (checkNameToken(line, findEndOfToken(line))) {
             return TokenType.NAME;
         }
 
@@ -622,7 +640,7 @@ public class Tokenizer implements RpgleSourceConstants {
         return false;
     }
 
-    private boolean checkNameToken(String line) {
+    private boolean checkNameToken(String line, int endOfName) {
 
         // The first character of the name must be alphabetic. This includes the
         // characters $, #, and @, which appear as different symbols on some
@@ -638,11 +656,9 @@ public class Tokenizer implements RpgleSourceConstants {
             return false;
         }
 
-        int i = findEndOfToken(line);
-
         // Check first character
         String pattern = String.format("(?i)^(?:(?:[%s]{1})(?:[%s]*))$", firstChars, otherChars);
-        String name = StringUtils.trimR(line.substring(0, i));
+        String name = StringUtils.trimR(line.substring(0, endOfName));
         if (name.matches(pattern)) {
             return true;
         }
@@ -656,98 +672,58 @@ public class Tokenizer implements RpgleSourceConstants {
             return false;
         }
 
-        String specialWord = line;
-
-        String currentChar;
-        for (int i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (SPACE.equals(currentChar) || COLON.equals(currentChar) || CLOSE_BRACKET.equals(currentChar) || SEMICOLON.equals(currentChar)) {
-                specialWord = line.substring(0, i);
-                break;
-            }
+        // An indicator with an index, such as *IN(3), is a function.
+        int end = findEndOfWord(line);
+        if (line.startsWith(OPEN_BRACKET, end)) {
+            return false;
         }
 
-        return FormatSpecialWordsRule.findSpecialWord(specialWord, config.getSpecialWords()) != null;
+        return FormatSpecialWordsRule.findSpecialWord(line.substring(0, end), config.getSpecialWords()) != null;
     }
 
+    /**
+     * Returns <code>true</code>, if the word has parameters. There may be
+     * blanks in front of the opening bracket.
+     */
     private boolean checkFunction(String line) {
-
-        String currentChar;
-        for (int i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (SPACE.equals(currentChar)) {
-                // function must have parameters
-                if (line.substring(i).trim().startsWith(OPEN_BRACKET)) {
-                    i = StringUtils.skipLeadingSpaces(line, i) - 1;
-                } else {
-                    return false;
-                }
-            } else if (SEMICOLON.equals(currentChar)) {
-                // function must have parameters
-                return false;
-            } else if (OPEN_BRACKET.equals(currentChar)) {
-                return true;
-            }
-        }
-
-        return false;
+        return line.startsWith(OPEN_BRACKET, StringUtils.skipLeadingSpaces(line, findEndOfWord(line)));
     }
 
     private boolean checkKeyword(String line) {
-
-        String keyword = line;
-
-        String currentChar;
-        for (int i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (SPACE.equals(currentChar)) {
-                // function must have parameters
-                if (line.substring(i).trim().startsWith(OPEN_BRACKET)) {
-                    i = StringUtils.skipLeadingSpaces(line, i) - 1;
-                } else {
-                    keyword = line.substring(0, i).trim();
-                    break;
-                }
-            } else if (SEMICOLON.equals(currentChar)) {
-                // keywords without parameters, e.g. 'nomain' or 'qualified'
-                keyword = line.substring(0, i).trim();
-                break;
-            } else if (OPEN_BRACKET.equals(currentChar)) {
-                keyword = line.substring(0, i).trim();
-                break;
-            }
-        }
-
-        Set<String> keywordKeys = config.getKeywords().keySet();
-        if (keywordKeys.contains(keyword.toUpperCase(Locale.ROOT))) {
-            return true;
-        }
-
-        return false;
+        return config.getKeywords().containsKey(getFirstWord(line));
     }
 
     private boolean checkDataType(String line) {
+        return config.getDataTypes().containsKey(getFirstWord(line));
+    }
 
-        String dataType = line;
+    /**
+     * Returns the first word of the line in upper case.
+     */
+    private static String getFirstWord(String line) {
+        return line.substring(0, findEndOfWord(line)).toUpperCase(Locale.ROOT);
+    }
 
-        String currentChar;
-        for (int i = 0; i < line.length(); i++) {
-            currentChar = line.substring(i, i + 1);
-            if (SPACE.equals(currentChar) || SEMICOLON.equals(currentChar)) {
-                // data types without parameters, e.g. 'ind' or 'float'
-                dataType = line.substring(0, i);
-                break;
-            } else if (OPEN_BRACKET.equals(currentChar)) {
-                dataType = line.substring(0, i);
-                break;
+    /**
+     * Returns the index of the blank, bracket, colon, semicolon or quote, that
+     * ends the word at the start of the line, or the length of the line.
+     */
+    private static int findEndOfWord(String line) {
+        return findFirst(line, 0, WORD_DELIMITERS);
+    }
+
+    /**
+     * Returns the index of the first of the given characters at or behind the
+     * start or the length of the line, if there is none.
+     */
+    private static int findFirst(String line, int start, String characters) {
+
+        for (int i = start; i < line.length(); i++) {
+            if (characters.indexOf(line.charAt(i)) >= 0) {
+                return i;
             }
         }
 
-        Set<String> dataTypeKeys = config.getDataTypes().keySet();
-        if (dataTypeKeys.contains(dataType.toUpperCase(Locale.ROOT))) {
-            return true;
-        }
-
-        return false;
+        return line.length();
     }
 }

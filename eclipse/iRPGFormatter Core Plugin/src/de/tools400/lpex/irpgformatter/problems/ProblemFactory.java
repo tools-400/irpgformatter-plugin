@@ -46,21 +46,23 @@ public final class ProblemFactory {
     }
 
     /**
-     * Returns the errors and warnings of the last formatting, ordered by their
-     * line numbers. The formatted lines were written, so the line numbers are
-     * mapped to the formatted source, because the statements in front of a
-     * problem may have more or less lines than before.
+     * Returns the errors, warnings and information messages of the last
+     * formatting, ordered by their line numbers. The formatted lines were
+     * written, so the line numbers are mapped to the formatted source, because
+     * the statements in front of a problem may have more or less lines than
+     * before.
      *
      * @param source - the source
      * @param formatter - the formatter, that formatted the source
      * @param result - the formatted lines, that were written
-     * @return the problems, empty if there are neither errors nor warnings
+     * @return the problems, empty if there are none
      */
     public static List<FormatterProblem> fromFormatter(IProblemSource source, RpgleFormatter formatter, FormattedResult result) {
 
         List<FormatterProblem> problems = new ArrayList<>();
         addProblems(problems, source, Severity.ERROR, formatter.getErrors(), result);
         addProblems(problems, source, Severity.WARNING, formatter.getWarnings(), result);
+        addProblems(problems, source, Severity.INFORMATION, formatter.getInformations(), result);
 
         problems.sort(Comparator.comparingInt(FormatterProblem::getLineNumber));
 

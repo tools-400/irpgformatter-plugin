@@ -14,6 +14,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -333,13 +340,127 @@ public class EmbeddedSqlTest extends AbstractTestCase {
     }
 
     @Test
-    public void format_commentBehindSemicolon_onlyIndents() throws RpgleFormatterException {
+    public void format_commentBehindSemicolon_staysBehindLastLine() throws RpgleFormatterException {
 
         config.setFormatEmbeddedSql(true);
 
-        String[] result = format("if a = 1;", "exec sql select a into :x from t; // get a", "endif;");
+        for (String comment : new String[] { "// it's a; b", "-- it's a; b", "/* it's a; b */" }) {
+            String[] result = format("if a = 1;", "exec sql select a into :x from t;   " + comment, "endif;");
 
-        assertArrayEquals(new String[] { "if a = 1;", "  exec sql select a into :x from t; // get a", "endif;" }, result);
+            assertArrayEquals(new String[] { "if a = 1;", "  exec sql", "    select a", "      into :x", "      from t; " + comment, "endif;" },
+                result);
+            assertArrayEquals(result, format(result));
+            assertNoProblems();
+        }
+    }
+
+    /**
+     * The RPG compiler only knows a comment, that starts with two slashes, so a
+     * comment of SQL must stay in the SQL statement.
+     */
+    @Test
+    public void format_longCommentBehindSemicolon_isPutInFront() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+        formatter.setSourceLength(40);
+
+        String[] result = format("if a = 1;", "exec sql select a into :x from t; // the first column of table t", "endif;");
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "if a = 1;",
+            "  // the first column of table t",
+            "  exec sql",
+            "    select a",
+            "      into :x",
+            "      from t;",
+            "endif;"
+        }, result);
+        // @formatter:on
+        assertArrayEquals(result, format(result));
+
+        for (String comment : new String[] { "-- the first column of table t", "/* the first column of table t */" }) {
+            result = format("if a = 1;", "exec sql select a into :x from t; " + comment, "endif;");
+
+            assertArrayEquals(
+                new String[] { "if a = 1;", "  exec sql", "    " + comment, "    select a", "      into :x", "      from t;", "endif;" }, result);
+            assertArrayEquals(result, format(result));
+        }
+
+        assertNoProblems();
+    }
+
+    /**
+     * The comments in front of the first word stay in front of the comment,
+     * that is moved.
+     */
+    @Test
+    public void format_longCommentBehindSemicolon_keepsItsOrder() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+        formatter.setSourceLength(40);
+
+        for (String first : new String[] { "-- first", "/* first */" }) {
+            String[] result = format("exec sql " + first, "select a into :x from t; -- the second comment is long");
+
+            assertArrayEquals(
+                new String[] { "exec sql", "  " + first, "  -- the second comment is long", "  select a", "    into :x", "    from t;" }, result);
+            assertArrayEquals(result, format(result));
+        }
+
+        assertNoProblems();
+    }
+
+    /**
+     * The semicolons in a literal, a delimited identifier and a comment do not
+     * end the statement.
+     */
+    @Test
+    public void format_semicolonsAndCommentBehindSemicolon() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+
+        // @formatter:off
+        String[] result = format(
+            "exec sql select ';--' into :x from \"a;b\" /* ; */ where a = 'it''s;' -- c;",
+            "; // d;"
+        );
+        // @formatter:on
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "exec sql",
+            "  select ';--'",
+            "    into :x",
+            "    from \"a;b\" /* ; */",
+            "    where a = 'it''s;' -- c;",
+            "  ; // d;"
+        }, result);
+        // @formatter:on
+    }
+
+    /**
+     * For a statement of one word, the SQL formatter returns ";ommit;".
+     */
+    @Test
+    public void adjustCase_singleWord() throws RpgleFormatterException {
+
+        config.setSqlKeywordCasingStyle(SqlCasingStyle.UPPER);
+
+        assertArrayEquals(new String[] { "EXEC SQL COMMIT;", "EXEC SQL ROLLBACK ; // undo" },
+            format("exec sql commit;", "exec sql rollback ; // undo"));
+        assertNoProblems();
+    }
+
+    @Test
+    public void adjustCase_commentBehindSemicolon_isKept() throws RpgleFormatterException {
+
+        config.setSqlKeywordCasingStyle(SqlCasingStyle.UPPER);
+
+        String[] result = format("exec sql select a", "  into :x from t;   // select it");
+
+        assertArrayEquals(new String[] { "EXEC SQL SELECT a", "  INTO :x FROM t;   // select it" }, result);
+        assertNoProblems();
     }
 
     // ----------------------------------------------------------------------
@@ -354,7 +475,7 @@ public class EmbeddedSqlTest extends AbstractTestCase {
         String[] result = format("if a = 1;", "exec sql selec a frm t;", "endif;");
 
         assertArrayEquals(new String[] { "if a = 1;", "  exec sql selec a frm t;", "endif;" }, result);
-        assertEquals(0, formatter.getErrorCount());
+        assertInformation(2, "the SQL formatter of RDi does not understand it.");
     }
 
     @Test
@@ -379,6 +500,7 @@ public class EmbeddedSqlTest extends AbstractTestCase {
             "endif;"
         }, result);
         // @formatter:on
+        assertInformation(2, "a literal is continued on the next line.");
     }
 
     @Test
@@ -390,7 +512,7 @@ public class EmbeddedSqlTest extends AbstractTestCase {
         String[] result = format("exec sql select 'a literal longer than the end column' into :x from t;");
 
         assertArrayEquals(new String[] { "exec sql select 'a literal longer than the end column' into :x from t;" }, result);
-        assertEquals(0, formatter.getErrorCount());
+        assertInformation(1, "it does not fit into the lines up to the end column.");
     }
 
     /**
@@ -459,6 +581,91 @@ public class EmbeddedSqlTest extends AbstractTestCase {
         assertTrue(result.length > 200);
     }
 
+    /**
+     * If the casing cannot be changed, the reason is reported, too. The reasons
+     * of a former run are removed.
+     */
+    @Test
+    public void adjustCase_syntaxError_isReported() throws RpgleFormatterException {
+
+        config.setSqlKeywordCasingStyle(SqlCasingStyle.UPPER);
+
+        assertArrayEquals(new String[] { "exec sql selec a frm t;" }, format("exec sql selec a frm t;"));
+        assertInformation(1, "the SQL formatter of RDi does not understand it.");
+
+        format("exec sql commit;");
+        assertNoProblems();
+    }
+
+    @Test
+    public void format_disabled_reportsNothing() throws RpgleFormatterException {
+
+        format("exec sql selec a frm t;");
+
+        assertNoProblems();
+    }
+
+    /**
+     * A statement, that keeps its lines because of an error, has no information
+     * in addition.
+     */
+    @Test
+    public void format_errorAndNoInformation() throws RpgleFormatterException {
+
+        config.setFormatEmbeddedSql(true);
+        formatter.setSourceLength(20);
+
+        format("if a = 1;", "exec sql select 'abc' into :x;", "endif;");
+
+        assertEquals(1, formatter.getErrorCount());
+        assertEquals(0, formatter.getInformationCount());
+    }
+
+    /**
+     * The SQL formatter is not thread-safe, but several format jobs can run at
+     * the same time.
+     */
+    @Test
+    public void format_inParallel_isTheSame() throws Exception {
+
+        config.setFormatEmbeddedSql(true);
+
+        // Statements of different length and indent
+        List<String[]> sources = new ArrayList<>();
+        List<String[]> expected = new ArrayList<>();
+        StringBuilder columns = new StringBuilder("a");
+        StringBuilder values = new StringBuilder(":a");
+        for (int i = 0; i < 20; i++) {
+            columns.append(", column").append(i);
+            values.append(", :ds.column").append(i);
+            String sql = "exec sql insert into t (" + columns + ") values(" + values + ");";
+            String[] source = i % 2 == 0 ? new String[] { sql } : new String[] { "if a = 1;", "if b = 1;", sql, "endif;", "endif;" };
+            sources.add(source);
+            expected.add(format(source));
+        }
+
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String[]>> results = new ArrayList<>();
+            for (int i = 0; i < 1000; i++) {
+                final String[] source = sources.get(i % sources.size());
+                results.add(executor.submit(new Callable<String[]>() {
+                    @Override
+                    public String[] call() throws Exception {
+                        RpgleFormatter parallelFormatter = new RpgleFormatter(config);
+                        parallelFormatter.setSourceLength(MAX_LINE_LENGTH);
+                        return parallelFormatter.format(new TextLinesInput(source), 0).toLines();
+                    }
+                }));
+            }
+            for (int i = 0; i < results.size(); i++) {
+                assertArrayEquals(expected.get(i % expected.size()), results.get(i).get());
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
     // ----------------------------------------------------------------------
     // Safety check
     // ----------------------------------------------------------------------
@@ -494,6 +701,21 @@ public class EmbeddedSqlTest extends AbstractTestCase {
 
     private static String normalize(String sql) {
         return sql.replaceAll("\\s+", "");
+    }
+
+    private void assertInformation(int lineNumber, String reason) {
+        assertEquals(0, formatter.getErrorCount());
+        assertEquals(0, formatter.getWarningCount());
+        assertEquals(1, formatter.getInformationCount());
+        FormatError information = formatter.getInformations().get(0);
+        assertEquals(lineNumber, information.getStartLineNumber());
+        assertEquals("Information on line #" + lineNumber + ": The SQL statement was only indented, because " + reason, information.getMessage());
+    }
+
+    private void assertNoProblems() {
+        assertEquals(0, formatter.getErrorCount());
+        assertEquals(0, formatter.getWarningCount());
+        assertEquals(0, formatter.getInformationCount());
     }
 
     private void assertNoUnexpectedErrors() {

@@ -158,6 +158,11 @@ public class FormatLpexSourceAction implements LpexAction {
                 LpexViewUtils.displayMessage(view, Messages.bind(Messages.Warning_Source_formatted_N_warnings_first_on_line_A,
                     formatter.getWarningCount(), getFirstLineNumber(problems, Severity.WARNING)));
                 FormatterProblemsView.show(source);
+            } else if (formatter.getInformationCount() > 0) {
+                // The view is not shown: the source is not wrong and will have
+                // the same information each time.
+                LpexViewUtils.displayMessage(view, Messages.bind(Messages.Message_Source_formatted_N_informations_first_on_line_A,
+                    formatter.getInformationCount(), getFirstLineNumber(problems, Severity.INFORMATION)));
             } else if (haveSelection && result.getLineCount() > 0) {
                 LpexViewUtils.displayMessage(view, Messages.bind(Messages.Message_Source_Lines_A_B_formatted_successfully, startLine, endLine));
             } else {

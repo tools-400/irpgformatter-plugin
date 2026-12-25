@@ -198,11 +198,16 @@ public class Messages extends NLS {
     public static String Label_N_entries_hidden;
     public static String Error_Source_formatted_N_errors_first_on_line_A;
     public static String Warning_Source_formatted_N_warnings_first_on_line_A;
+    public static String Message_Source_formatted_N_informations_first_on_line_A;
     public static String Error_Could_not_open_A_B;
     public static String Error_Connection_A_not_found;
     public static String Error_Source_not_formatted_N_errors_first_on_line_A;
     public static String Warning_Warning_on_line_A_Branches_of_IF_group_of_line_B_end_in_different_blocks;
     public static String Warning_Warning_on_line_A_Statement_not_complete_not_formatted;
+    public static String Information_Information_on_line_A_SQL_only_indented_Literal_is_continued;
+    public static String Information_Information_on_line_A_SQL_only_indented_Line_too_short;
+    public static String Information_Information_on_line_A_SQL_only_indented_Not_understood;
+    public static String Information_Information_on_line_A_SQL_only_indented_SQL_formatter_not_installed;
 
     public static String Label_Export;
     public static String Label_Import;

@@ -335,8 +335,8 @@ Keywords, data types, declaration types and special words are formatted in the k
 The separator of a date or time format, such as in `*DMY/` or `*ISO0`, and the literal of a figurative constant, such as
 `*ALL'x'`, do not belong to the special word and stay as they are.
 
-Taking the style from RDi keeps formatted code and code, that RDi completes, consistent. Optionally the operation codes,
-built-in functions and special words of the calculations are formatted in the same style, see
+Taking the style from RDi keeps formatted code and code, that RDi completes, consistent. Optionally the operation codes and
+special words of the calculations and the built-in functions are formatted in the same style, see
 [Casing of Operation Codes and Built-in Functions](#casing-of-operation-codes-and-built-in-functions) and
 [Casing of Special Words in Calculations](#casing-of-special-words-in-calculations).
 
@@ -368,7 +368,8 @@ Calculations are indented by the nesting of their blocks: `IF`, `DOW`, `DOU`, `F
 - Continued lines keep their indentation relative to the first line or are lined up one level deeper, see the IBM setting
   **Preserve relative indentation of continued lines**. Lines, whose leading blanks belong to a literal continued with `-`,
   are never moved.
-- If a line would exceed the end column, the statement is left unchanged and reported as an error.
+- If the code of a line would exceed the end column, the statement is left unchanged and reported as an error. A comment behind
+  the code is moved instead, see [Comments](#comments).
 
 ```rpgle
 **FREE
@@ -404,6 +405,24 @@ dcl-s capacityAvailable packed(15: 0) inz(0); // ASP capacity available, in tota
 dcl-s capacityAvailable packed(15: 0) inz(0);
 ```
 
+A comment behind the code of a calculation stays, where it is. Only if the line would exceed the end column, because it is
+indented, the comment is moved to the left or, if there is not enough room, in front of the line:
+
+```rpgle
+**FREE
+// Before:
+if available > 0;
+capacityInPercent = available / capacityAvailable * 100; // in percent
+
+// After, with the end column 60:
+if available > 0;
+  // in percent
+  capacityInPercent = available / capacityAvailable * 100;
+```
+
+If the line continues a literal or belongs to an embedded SQL statement, the comment is put in front of the whole statement.
+A comment of SQL, with `--` or `/* */`, is put in front of the first word of the SQL statement.
+
 If an indented comment line would exceed the end column, it is left unchanged and reported as an error.
 
 ### Embedded SQL
@@ -431,8 +450,11 @@ exec sql
 ```
 
 Only the blanks, the line breaks and the casing outside of literals and delimited identifiers are changed. If the SQL formatter
-cannot format a statement safely, for example because of a syntax error, a literal continued on the next line, a comment
-after the semicolon or too little room up to the end column, the statement is only indented.
+cannot format a statement safely, for example because of a syntax error, a literal continued on the next line or too little
+room up to the end column, the statement is only indented. An [information message](#problems) tells the reason.
+
+A comment behind the semicolon stays behind the last line. If it does not fit there, a comment with `//` is put in front of
+`EXEC SQL` and a comment with `--` or `/* */` in front of the first word of the SQL statement.
 
 Differences to RDi:
 
@@ -677,8 +699,8 @@ parentheses or freed of them:
 #### Casing of Operation Codes and Built-in Functions
 
 With **Apply keyword casing to operation codes and built-in functions**, the operation code (the first word of a calculation)
-and the built-in functions are formatted in the keyword casing style, using the lists **Operation Codes** and
-**Built-in Functions**:
+and the built-in functions of the calculations and declarations, such as `%SIZE` in `dcl-s x char(%SIZE(y));`, are formatted
+in the keyword casing style, using the lists **Operation Codes** and **Built-in Functions**:
 
 | Style            | Example `SETLL` | Example `%SUBDT` |
 | ---------------- | --------------- | ---------------- |
@@ -714,7 +736,8 @@ contains the special words of the built-in functions and operation codes, such a
 
 The rules for the calculations, the outer parentheses and the casing of operation codes, built-in functions and special
 words, apply only, if **Format calculations** is **iRPGFormatter**. RPG ignores the casing outside of literals, therefore the
-casing rules change a line only, if it differs from the original line in nothing but the casing outside of literals.
+casing rules change a line only, if it differs from the original line in nothing but the casing outside of literals. The
+built-in functions of the declarations are formatted, if **Format declarations** is on.
 
 ## Limitations and Messages
 
@@ -746,8 +769,10 @@ can also open it with **Window > Show View > Other... > iRPGFormatter**.
 - **Warnings**: The source is formatted, but the indentation after the reported line may be wrong.
 - **Source not formatted**: Each declaration block, that is not closed, is an error, e.g.
   `Error on line #196: DCL-DS SYNCIFSWRF is not closed before END-PROC of line #374.` The source stays unchanged.
-- **Information messages**: A source, that is not in `**FREE` format, is skipped. This is no error of the source, so it is
-  listed as an information message.
+- **Information messages**: A source, that is not in `**FREE` format, is skipped. An embedded SQL statement, that cannot be
+  formatted, is only indented, see [Embedded SQL](#embedded-sql). This is no error of the source, so it is listed as an
+  information message. If a formatted source has only information messages, the view is not shown; in the editor, the message
+  line tells their number and the line of the first one.
 - **Formatting several sources**: Sources, that cannot be formatted at all, e.g. because they cannot be read or are not in
   `**FREE` format, are listed without a line. The result of the formatting is shown above the problems.
 

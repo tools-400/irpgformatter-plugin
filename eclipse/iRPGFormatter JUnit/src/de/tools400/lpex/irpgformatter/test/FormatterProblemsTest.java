@@ -219,6 +219,21 @@ public class FormatterProblemsTest extends AbstractTestCase {
         assertEquals(0, result.get(0).getLineNumber());
     }
 
+    @Test
+    public void fromFormatter_sqlStatementOnlyIndented_isInformation() throws RpgleFormatterException {
+
+        RpgleFormatter formatter = new RpgleFormatter(createFormatterConfig());
+        formatter.setSourceLength(80);
+        formatter.getConfig().setFormatEmbeddedSql(true);
+        FormattedResult formatted = formatter.format(new TextLinesInput(new String[] { "x = 1;", "exec sql selec a frm t;" }), 0);
+
+        List<FormatterProblem> result = ProblemFactory.fromFormatter(source("A"), formatter, formatted);
+
+        assertEquals(1, result.size());
+        assertEquals(Severity.INFORMATION, result.get(0).getSeverity());
+        assertEquals(2, result.get(0).getLineNumber());
+    }
+
     /**
      * A source, that is not in free format, is not wrong. iRPGFormatter skips
      * it, so it is an information.

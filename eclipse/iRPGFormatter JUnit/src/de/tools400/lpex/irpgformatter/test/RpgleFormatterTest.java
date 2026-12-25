@@ -2530,4 +2530,20 @@ public class RpgleFormatterTest extends AbstractTestCase {
 
         return statement.getStatement();
     }
+
+    /**
+     * A single constant without a blank left the whole DCL-ENUM unformatted.
+     */
+    @Test
+    public void test_enumWithValueDirectlyBehindName() throws RpgleFormatterException {
+
+        RpgleFormatter enumFormatter = new RpgleFormatter(createFormatterConfig());
+        enumFormatter.setSourceLength(80);
+
+        String[] result = enumFormatter
+            .format(new TextLinesInput(new String[] { "dcl-enum e qualified;", "C1 1;", "text-2;", "C3%size(b);", "end-enum;" }), 0).toLines();
+
+        assertArrayEquals(new String[] { "dcl-enum e qualified;", "  C1   1;", "  text -2;", "  C3   %size(b);", "end-enum;" }, result);
+        assertEquals(0, enumFormatter.getErrorCount());
+    }
 }

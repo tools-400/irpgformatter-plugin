@@ -99,7 +99,9 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
    comment line follows the statement after it.
    * Declarations are tokenized and rebuilt by `FormatterUtils` with the rules. A declaration with `/IF` ... `/ENDIF`
      between its lines is formatted section by section. A parameter of a keyword is never a keyword or a data type for
-     `Tokenizer`, but a name can be spelled like one, such as `text` in `like(text)`.
+     `Tokenizer`, but a name can be spelled like one, such as `text` in `like(text)`. All checks for a word (special word,
+     keyword, data type, function) use the same end of the word (`findEndOfWord()`). Only the name of a declaration can also
+     end, where a value starts, because no blank is needed there: `dcl-c A'abc'`, see [Verified facts](#verified-facts).
    * `DeclarationComparator` compares each formatted declaration with the original one, without the tokenizer. If they differ
      in more than the casing, the blanks and the changes of the rules, the declaration keeps its original lines
      (`DeclarationChangedException`). A new rule, that changes more, must be added to `DeclarationComparator`.
@@ -121,9 +123,9 @@ The package `problems` and the view `views.FormatterProblemsView` show the probl
   the sources. Formatting a source replaces its problems (`replace`), an empty list removes the source. The batch jobs change
   it in their thread, so it is synchronized; the view refreshes with `asyncExec`. `getSummary()` holds the result of the
   last batch job, the view shows it as its content description.
-* `ProblemFactory` builds the problems: `BlockStructureException` (lines unchanged, the source was not written), the errors
-  and warnings of `RpgleFormatter` (lines mapped with `FormattedResult.getFormattedLineNumber()`, because the formatted lines
-  were written), a single error without line and the message of `RpgleFormatter.validateInput()` (not free format,
+* `ProblemFactory` builds the problems: `BlockStructureException` (lines unchanged, the source was not written), the errors,
+  warnings and information messages of `RpgleFormatter` (lines mapped with `FormattedResult.getFormattedLineNumber()`,
+  because the formatted lines were written), a single error without line and the message of `RpgleFormatter.validateInput()` (not free format,
   unsupported source type) as an information (`Severity.INFORMATION`), because such a source is skipped, not wrong.
 * `ProblemSeverityFilter` hides the severities, that are switched off in the view menu **Show Severity**; the view keeps
   the choice in its dialog settings (`hide.<SEVERITY>`) and shows the number of hidden entries in its content description.
@@ -153,7 +155,8 @@ The package `problems` and the view `views.FormatterProblemsView` show the probl
   `IDE.openEditor(page, marker)`, which goes to the original marker.
 * The format action and **Format on save** show the view with `VIEW_VISIBLE` (the editor keeps the focus) and select the
   first problem of the source (`FormatterProblemsView.show(IProblemSource)`), because a new source is added at the end of
-  the list. The batch handlers show it with `VIEW_ACTIVATE`. `plugin.xml` stacks the view on the Problems view.
+  the list. They do not show it for information messages only: such a source, e.g. with a continued literal in embedded SQL,
+  has the same message each time. The batch handlers show it with `VIEW_ACTIVATE`. `plugin.xml` stacks the view on the Problems view.
 
 ### Embedded SQL
 
@@ -168,8 +171,19 @@ The formatter of RDi 9.6 prints its parser statistics and the syntax tree to `Sy
 visible, in the JUnit output it is.
 
 The formatted statement is used only, if it has the same literals and delimited identifiers and differs otherwise only in
-blanks and casing (`isSameStatement()`). Otherwise, and if the SQL formatter reports a syntax error, a literal is continued,
-a comment follows the semicolon or a line exceeds the end column, the statement is only indented.
+blanks and casing (`isSameStatement()`). Otherwise, and if the SQL formatter reports a syntax error, a literal is continued
+or a line exceeds the end column, the statement is only indented. `SqlNotFormattedException` has the reason, which
+`CalculationStatementFormatter` reports as an information message.
+
+A comment behind the semicolon is split off, because it would become a part of the SQL statement. `addComment()` puts it
+behind the last line again. If it does not fit, only a comment with `//` can be put in front of `EXEC SQL`.
+
+The SQL formatter is not thread-safe: called in parallel, it puts for example the closing bracket of an `INSERT` into another
+column. The format jobs have no scheduling rule, therefore `AcsSqlFormatter.format()` is synchronized. RDi itself does not
+use this lock.
+
+If only the casing is changed, the SQL formatter returns `;ommit;` for `commit;` and `;ollback;` for `rollback;` (RDi 9.6, 9.8
+and 9.9). `adjustCase()` therefore changes a statement of one word itself.
 
 If a word does not fit into the line, the SQL formatter goes back and tries other line breaks, for some statements without
 end: RDi would hang, e.g. while the end column 100 is typed on the property page and is 10 for a moment. No minimum width
@@ -264,6 +278,14 @@ well as to the word list.
 `RpgleFormatter.moveWrappedCommentToFront()` moves this line in front of the declaration, after `DeclarationComparator` has
 compared the lines. Behind the declaration, it would be a comment line of the following statement for the next format and
 get another indent.
+
+### Comments behind a calculation
+
+`CommentMover` moves a comment only, if its line would be an error otherwise: longer than the end column and longer than
+before. `LineComments` finds the comments, because two slashes in a literal are none. The comment line gets the indent of the
+code, so that formatting again changes nothing. A line, that continues a literal, must not get a comment line in front of it
+in embedded SQL (SQL0010), so its comment goes in front of the statement. The comments, that are put in front of a statement,
+are collected and added at the end, so that they keep their order.
 
 ### Outer parentheses of conditions
 
@@ -478,6 +500,12 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
   the literal. `CollectedStatement` skips such comment and blank lines, and `FormatterUtils` does not break a literal in
   front of `//` or a conditional directive. Known difference: `CollectedStatement` takes a conditional directive within a
   literal for text.
+* IBM i 7.5, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-25: the value of a constant can follow its name without a blank:
+  `A'abc'`, `A*on`, `A*all'ab'`, `A-5`, `A+5`, `A,5`, `A%size(b)`, with `*CURRENT` also in `DCL-ENUM`, which `V7R3M0` does
+  not know. The name is as long as possible: `Bd'2026-01-01'` is the name `Bd` and a character literal. `A.5` (RNF0622),
+  `A(5)` and `Aconst(5)` (RNF3308) are rejected, and so is `dcl-ds*n`.
+* IBM i 7.5, `CRTSQLRPGI`, TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-25: behind the semicolon of an `EXEC SQL` statement,
+  comments with `//`, `--` and `/* */` are accepted, and so are comment lines and comments with `//` between its lines.
 * IBM i 7.5, `CRTSQLRPGI`, 2026-12-24: in an embedded SQL statement a line, that starts with `//`, continues a literal
   (`'http:+` and `//host/path'` are `'http://host/path'`). Comment lines and blank lines between the parts of a literal are
   errors there (SQL0010). Therefore `CollectedStatement` does not skip them in embedded SQL.

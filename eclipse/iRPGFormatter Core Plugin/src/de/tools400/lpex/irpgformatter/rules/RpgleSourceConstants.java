@@ -33,6 +33,22 @@ public interface RpgleSourceConstants {
     static final String SEMICOLON = ";";
 
     /**
+     * A literal or a comment in the lines of a statement, that are joined with
+     * line feeds. The comment lines between the parts of a continued literal do
+     * not belong to it, therefore their quotes do not count. The quantifiers
+     * are possessive, because a long literal would overflow the stack
+     * otherwise.
+     */
+    static final String LITERAL_OR_COMMENT_REGEX = "'(?:[^'\\n]++|''|\\n\\s*+//[^\\n]*+|\\n)*+'|//[^\\n]*+";
+
+    /**
+     * As above for an embedded SQL statement: a literal, a delimited
+     * identifier, a block comment or a comment. A line, that starts with two
+     * slashes, continues a literal there. Needs {@code Pattern.DOTALL}.
+     */
+    static final String SQL_LITERAL_OR_COMMENT_REGEX = "'[^']*+'|\"[^\"]*+\"|/\\*.*?\\*/|--[^\\n]*+|//[^\\n]*+";
+
+    /**
      * The characters $, # and @, which a name may contain (ILE RPG Reference
      * 7.3, page 73), and the symbols, as which they appear on other code pages,
      * except for letters: the compiler knows the bytes x'5B', x'7B' and x'7C'.

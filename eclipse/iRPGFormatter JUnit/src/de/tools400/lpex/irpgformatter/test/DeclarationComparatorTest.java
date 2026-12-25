@@ -128,4 +128,21 @@ public class DeclarationComparatorTest {
     private static void assertDifferent(StatementType type, String original, String formatted) {
         assertFalse(original + " -> " + formatted, DeclarationComparator.isSameDeclaration(type, original, formatted));
     }
+
+    /**
+     * The value of a constant can follow its name without a blank.
+     */
+    @Test
+    public void valueDirectlyBehindName() {
+
+        for (String value : new String[] { "'abc'", "*ON", "-5", "+5", ",5", "%SIZE(b)" }) {
+            assertTrue(value, DeclarationComparator.isSameDeclaration(StatementType.DCL_C, "dcl-c A" + value + ";", "dcl-c A " + value + ";"));
+            assertTrue(value, DeclarationComparator.isSameDeclaration(StatementType.DCL_C, "dcl-c A" + value + ";", "dcl-c A const(" + value + ");"));
+            assertTrue(value, DeclarationComparator.isSameDeclaration(StatementType.DCL_SUBF, "A" + value + ";", "A " + value + ";"));
+        }
+
+        assertFalse(DeclarationComparator.isSameDeclaration(StatementType.DCL_C, "dcl-c A-5;", "dcl-c A 5;"));
+        assertFalse(DeclarationComparator.isSameDeclaration(StatementType.DCL_C, "dcl-c A5;", "dcl-c A 5;"));
+        assertFalse(DeclarationComparator.isSameDeclaration(StatementType.DCL_S, "dcl-s A'x';", "dcl-s A 'x';"));
+    }
 }

@@ -213,7 +213,7 @@ public abstract class AbstractFormatJob<T> extends Job {
         formattedCount++;
 
         List<FormatterProblem> problems = ProblemFactory.fromFormatter(problemSource, formatter, result);
-        if (!problems.isEmpty()) {
+        if (formatter.getErrorCount() > 0 || formatter.getWarningCount() > 0) {
             statementErrorsCount++;
         }
         FormatterProblems.getInstance().replace(problemSource, problems);

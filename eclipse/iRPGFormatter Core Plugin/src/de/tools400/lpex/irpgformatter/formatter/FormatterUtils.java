@@ -18,6 +18,7 @@ import de.tools400.lpex.irpgformatter.rules.FormattingRules;
 import de.tools400.lpex.irpgformatter.rules.IFormattingRule;
 import de.tools400.lpex.irpgformatter.rules.NullFormattingRule;
 import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
+import de.tools400.lpex.irpgformatter.rules.casing.FormatBuiltInFunctionRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatDataTypeRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatDeclarationTypeRule;
 import de.tools400.lpex.irpgformatter.rules.casing.FormatKeywordRule;
@@ -302,7 +303,7 @@ public class FormatterUtils implements RpgleSourceConstants {
             throw new UnexpectedTokenException(token, getLineNumber());
         }
 
-        return formatWithParameters(line, token, maxLineLength, new NullFormattingRule());
+        return formatWithParameters(line, token, maxLineLength, getFunctionRule());
     }
 
     public String[] formatKeywordWithParameters(String line, IToken token, int maxLineLength) throws RpgleFormatterException {
@@ -513,7 +514,7 @@ public class FormatterUtils implements RpgleSourceConstants {
         } else if (token.getType() == TokenType.OTHER || isLiteralAsAWhole(token)) {
             parameterParts = notBreakableWithRules(currentLine, token, maxLineLength, prefix, suffix, new NullFormattingRule());
         } else if (token.getType() == TokenType.FUNCTION) {
-            parameterParts = formatWithParameters(currentLine, token, maxLineLength, prefix, suffix, new NullFormattingRule());
+            parameterParts = formatWithParameters(currentLine, token, maxLineLength, prefix, suffix, getFunctionRule());
         } else if (token.getType() == TokenType.KEYWORD) {
             parameterParts = formatKeywordWithParameters(currentLine, token, maxLineLength);
         } else {
@@ -832,11 +833,25 @@ public class FormatterUtils implements RpgleSourceConstants {
         return maxLength;
     }
 
+    /**
+     * Returns the casing rule of a function: a built-in function or an array
+     * with an index, whose name is not in the word list.
+     */
+    private IFormattingRule getFunctionRule() {
+
+        if (!config.isFormatOperationCodesAndBuiltInFunctions()) {
+            return new NullFormattingRule();
+        }
+
+        return new FormatBuiltInFunctionRule(config.getBuiltInFunctions(), config.getKeywordCasingStyle());
+    }
+
     private String formatParameter(IToken token) {
 
         String parameter = token.getValue();
         if (token.getType() == TokenType.FUNCTION) {
-            return parameter + OPEN_BRACKET + buildParameters(token.getChildren()) + CLOSE_BRACKET;
+            return FormattingRules.applyFormattingRule(parameter, getFunctionRule()) + OPEN_BRACKET + buildParameters(token.getChildren())
+                + CLOSE_BRACKET;
         } else if (token.getType() == TokenType.KEYWORD) {
             parameter = formattingRules.formatKeyword(parameter);
         } else if (token.getType() == TokenType.DATA_TYPE) {

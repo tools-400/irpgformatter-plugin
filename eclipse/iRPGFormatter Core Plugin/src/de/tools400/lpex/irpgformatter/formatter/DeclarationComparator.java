@@ -36,6 +36,12 @@ public final class DeclarationComparator implements RpgleSourceConstants {
 
     private static final Pattern CONST_PATTERN = Pattern.compile("(DCL-C \\S+) CONST\\((.*)\\);", Pattern.DOTALL);
 
+    /**
+     * Name of a constant, that is directly followed by its value, such as in
+     * <code>DCL-C A'abc'</code> or <code>A-5</code> of a <code>DCL-ENUM</code>
+     */
+    private static final Pattern NAME_WITH_VALUE_PATTERN = Pattern.compile("^((?:DCL-[A-Z]+ )?+[^\\s'*+\\-,%():;]+)(?=['*+\\-,%])");
+
     private static final String DELIMITERS = OPEN_BRACKET + CLOSE_BRACKET + COLON + SEMICOLON;
 
     private static final String STAR_N = "*N";
@@ -56,6 +62,7 @@ public final class DeclarationComparator implements RpgleSourceConstants {
      * sub-field or parameter, the name of a procedure interface, that is
      * replaced with <code>*N</code> and vice versa, and the name of an
      * <code>END-PROC</code>,</li>
+     * <li>the blank between the name of a constant and its value,</li>
      * <li>a colon in front of a closing bracket, such as in
      * <code>time(*hms:)</code>: it is the default separator of the format (ILE
      * RPG Reference 7.3, page 272).</li>
@@ -80,6 +87,11 @@ public final class DeclarationComparator implements RpgleSourceConstants {
             return true;
         }
 
+        if (type == StatementType.DCL_C || type == StatementType.DCL_SUBF) {
+            originalCode = separateName(originalCode);
+            formattedCode = separateName(formattedCode);
+        }
+
         switch (type) {
         case DCL_C:
             return removeConst(originalCode).equals(removeConst(formattedCode));
@@ -92,6 +104,13 @@ public final class DeclarationComparator implements RpgleSourceConstants {
         default:
             return false;
         }
+    }
+
+    /**
+     * Returns <code>dcl-c x 'abc';</code> for <code>dcl-c x'abc';</code>.
+     */
+    private static String separateName(String code) {
+        return NAME_WITH_VALUE_PATTERN.matcher(code).replaceFirst("$1 ");
     }
 
     /**

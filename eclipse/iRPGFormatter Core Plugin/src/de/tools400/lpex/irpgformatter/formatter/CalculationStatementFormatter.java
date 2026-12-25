@@ -11,6 +11,7 @@ package de.tools400.lpex.irpgformatter.formatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.parser.StatementType;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.rules.casing.CalculationCasingRule;
@@ -24,13 +25,15 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * An embedded SQL statement is formatted with the SQL formatter of IBM. The
  * other statements get the outer parentheses of their condition and the casing
  * of their operation code and built-in functions, if the preferences ask for
- * it. Then the lines are indented by the nesting of the blocks. Apart from that
+ * it. Then the lines are indented by the nesting of the blocks. A comment
+ * behind the code, that would exceed the end column, is moved. Apart from that
  * the content of a calculation statement is not changed.
  * </p>
  */
 final class CalculationStatementFormatter {
 
     private final FormatterConfig config;
+    private final List<FormatError> informations;
     private final EmbeddedSqlFormatter embeddedSqlFormatter;
     private final ConditionParenthesesRule conditionParenthesesRule;
     private final CalculationCasingRule calculationCasingRule;
@@ -39,9 +42,12 @@ final class CalculationStatementFormatter {
      * Creates a formatter of the calculation statements.
      *
      * @param config - the formatter configuration
+     * @param informations - receives the reason, why an embedded SQL statement
+     *        is only indented
      */
-    CalculationStatementFormatter(FormatterConfig config) {
+    CalculationStatementFormatter(FormatterConfig config, List<FormatError> informations) {
         this.config = config;
+        this.informations = informations;
         this.embeddedSqlFormatter = new EmbeddedSqlFormatter(config);
         this.conditionParenthesesRule = new ConditionParenthesesRule(config);
         this.calculationCasingRule = new CalculationCasingRule(config);
@@ -59,30 +65,61 @@ final class CalculationStatementFormatter {
      */
     List<String> format(CollectedStatement statement, StatementType type, int indent, int endColumn) throws RpgleFormatterException {
 
-        List<String> lines = statement.getOriginalStatements();
+        if (type == StatementType.EXEC_SQL) {
+            return formatEmbeddedSql(statement, indent, endColumn);
+        }
 
-        if (type == StatementType.EXEC_SQL && embeddedSqlFormatter.isEnabled()) {
-            if (config.isFormatEmbeddedSql()) {
-                List<String> formatted = embeddedSqlFormatter.format(statement, indent, endColumn);
-                if (formatted != null) {
-                    return formatted;
-                }
-            } else {
-                List<String> adjusted = embeddedSqlFormatter.adjustCase(statement);
-                if (adjusted != null) {
-                    lines = adjusted;
-                }
-            }
-        } else if (ConditionParenthesesRule.isCondition(type)) {
+        List<String> lines = statement.getOriginalStatements();
+        if (ConditionParenthesesRule.isCondition(type)) {
             lines = conditionParenthesesRule.apply(statement);
         }
+        lines = calculationCasingRule.apply(lines);
 
-        // The casing of embedded SQL follows the IBM settings.
-        if (type != StatementType.EXEC_SQL) {
-            lines = calculationCasingRule.apply(lines);
+        return indent(statement, lines, false, indent, endColumn);
+    }
+
+    /**
+     * Formats an embedded SQL statement. Its casing follows the IBM settings.
+     * If it cannot be formatted, it is only indented and the reason is reported
+     * as an information: the statement is not wrong.
+     */
+    private List<String> formatEmbeddedSql(CollectedStatement statement, int indent, int endColumn) throws RpgleFormatterException {
+
+        List<String> lines = statement.getOriginalStatements();
+        SqlNotFormattedException reason = null;
+
+        if (embeddedSqlFormatter.isEnabled()) {
+            try {
+                if (config.isFormatEmbeddedSql()) {
+                    return embeddedSqlFormatter.format(statement, indent, endColumn);
+                }
+                lines = embeddedSqlFormatter.adjustCase(statement);
+            } catch (SqlNotFormattedException e) {
+                reason = e;
+            }
         }
 
-        return indent(statement, lines, indent, endColumn);
+        List<String> indentedLines = indent(statement, lines, true, indent, endColumn);
+        if (reason != null) {
+            informations.add(new FormatError(statement.getStartLineNumber(), statement.getEndLineNumber(), StatementType.EXEC_SQL,
+                Messages.bind(getMessage(reason), statement.getStartLineNumber()), null));
+        }
+
+        return indentedLines;
+    }
+
+    private static String getMessage(SqlNotFormattedException e) {
+
+        switch (e.getReason()) {
+        case CONTINUED_LITERAL:
+            return Messages.Information_Information_on_line_A_SQL_only_indented_Literal_is_continued;
+        case LINE_TOO_SHORT:
+            return Messages.Information_Information_on_line_A_SQL_only_indented_Line_too_short;
+        case NOT_AVAILABLE:
+            return Messages.Information_Information_on_line_A_SQL_only_indented_SQL_formatter_not_installed;
+        default:
+            return Messages.Information_Information_on_line_A_SQL_only_indented_Not_understood;
+        }
     }
 
     /**
@@ -98,13 +135,17 @@ final class CalculationStatementFormatter {
      * @param statement - the statement
      * @param lines - the lines of the statement, unchanged or changed by a
      *        rule, such as the casing of SQL or the parentheses of a condition
+     * @param isEmbeddedSql - <code>true</code> for an <code>EXEC SQL</code>
+     *        statement
      * @param indent - the indent of the statement
      * @param endColumn - the end column
      * @throws LineOverflowException if a line exceeds the end column
      */
-    private List<String> indent(CollectedStatement statement, List<String> lines, int indent, int endColumn) throws RpgleFormatterException {
+    private List<String> indent(CollectedStatement statement, List<String> lines, boolean isEmbeddedSql, int indent, int endColumn)
+        throws RpgleFormatterException {
 
         List<String> results = new ArrayList<>();
+        CommentMover commentMover = null;
 
         int shift = indent - StringUtils.getIndent(lines.get(0)).length();
         for (int i = 0; i < lines.size(); i++) {
@@ -125,11 +166,22 @@ final class CalculationStatementFormatter {
             // A line, that is longer than the end column already, may keep its
             // length. Compared with the original line, because a rule may have
             // made the line longer.
-            if (formatted.length() > endColumn && formatted.length() > statement.getLine(i).length()) {
-                throw new LineOverflowException(line.trim(), statement.getStartLineNumber() + i);
+            int maxLength = Math.max(endColumn, statement.getLine(i).length());
+            if (formatted.length() <= maxLength) {
+                results.add(formatted);
+                continue;
             }
 
-            results.add(formatted);
+            if (commentMover == null) {
+                commentMover = new CommentMover(lines, isEmbeddedSql, indent, config.getIndent());
+            }
+            if (!commentMover.addLine(results, formatted, i, maxLength)) {
+                throw new LineOverflowException(line.trim(), statement.getStartLineNumber() + i);
+            }
+        }
+
+        if (commentMover != null && !commentMover.addCommentsInFront(results, endColumn)) {
+            throw new LineOverflowException(lines.get(0).trim(), statement.getStartLineNumber());
         }
 
         return results;

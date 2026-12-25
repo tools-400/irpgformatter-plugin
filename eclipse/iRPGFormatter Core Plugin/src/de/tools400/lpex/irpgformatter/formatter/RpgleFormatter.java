@@ -79,6 +79,7 @@ public class RpgleFormatter implements ILineNumberProvider {
 
     private final List<FormatError> errors = new ArrayList<>();
     private final List<FormatError> warnings = new ArrayList<>();
+    private final List<FormatError> informations = new ArrayList<>();
     private int endColumn;
     private CollectedStatement currentStatement;
 
@@ -90,7 +91,7 @@ public class RpgleFormatter implements ILineNumberProvider {
         this.sortConstValueToEndRule = new SortConstValueToEndRule(config);
         this.removeEmptyCommentLinesRule = new RemoveEmptyCommentLinesRule();
         this.removeEmptyLinesBeforeDclPiRule = new RemoveEmptyLinesBeforeDclPiRule();
-        this.calculationStatementFormatter = new CalculationStatementFormatter(config);
+        this.calculationStatementFormatter = new CalculationStatementFormatter(config, informations);
     }
 
     public static boolean isSupportedSourceType(String sourceType) {
@@ -225,6 +226,7 @@ public class RpgleFormatter implements ILineNumberProvider {
 
         errors.clear();
         warnings.clear();
+        informations.clear();
 
         String[] inputLines = input.getSourceLines();
         String[] sourceLines = new String[precedingLines.length + inputLines.length + followingLines.length];
@@ -616,6 +618,22 @@ public class RpgleFormatter implements ILineNumberProvider {
      */
     public String[] getWarningMessages() {
         return getMessages(warnings);
+    }
+
+    public int getInformationCount() {
+        return informations.size();
+    }
+
+    /**
+     * Returns the information messages of the last
+     * {@link #format(IRpgleInput, int)} call, such as an embedded SQL
+     * statement, that was only indented. The source is not wrong and the
+     * indentation is right.
+     *
+     * @return an unmodifiable list of information messages
+     */
+    public List<FormatError> getInformations() {
+        return Collections.unmodifiableList(informations);
     }
 
     private static String[] getMessages(List<FormatError> formatErrors) {

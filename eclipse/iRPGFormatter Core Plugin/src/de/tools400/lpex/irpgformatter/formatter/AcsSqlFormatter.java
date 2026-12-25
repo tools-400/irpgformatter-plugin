@@ -17,6 +17,7 @@ import com.ibm.ibmi.sql.formatter.impl.SqlFormatterException;
 import com.ibm.ibmi.sql.formatter.impl.SqlFormattingSettings;
 import com.ibm.ibmi.sql.formatter.impl.SqlFormattingSettings.UPPERCASE_SETTING;
 
+import de.tools400.lpex.irpgformatter.formatter.SqlNotFormattedException.Reason;
 import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.preferences.SqlBreakStyle;
 import de.tools400.lpex.irpgformatter.preferences.SqlCasingStyle;
@@ -52,19 +53,22 @@ final class AcsSqlFormatter {
     }
 
     /**
-     * Formats an SQL statement.
+     * Formats an SQL statement. The method is synchronized, because the SQL
+     * formatter is not thread-safe: called by two format jobs at the same time,
+     * it returns other indents and line breaks.
      *
      * @param sql - the SQL statement without <code>EXEC SQL</code>
      * @param config - the formatter configuration
      * @param initialIndent - the indent of the first line
      * @param lineLength - the maximum length of the lines
      * @param adjustCaseOnly - <code>true</code>, if only the casing is changed
-     * @return the formatted statement or <code>null</code>, if the SQL
-     *         formatter reports a syntax error or if the lines are too short
-     *         for it
+     * @return the formatted statement
+     * @throws SqlNotFormattedException if the SQL formatter reports a syntax
+     *         error or if the lines are too short for it
      * @throws Exception if the SQL formatter fails
      */
-    static String format(String sql, FormatterConfig config, int initialIndent, int lineLength, boolean adjustCaseOnly) throws Exception {
+    static synchronized String format(String sql, FormatterConfig config, int initialIndent, int lineLength, boolean adjustCaseOnly)
+        throws Exception {
 
         SqlFormattingSettings settings = new LimitedSettings(MINIMUM_QUERIES + (long)QUERIES_PER_CHARACTER * sql.length());
         settings.setIndent(config.getSqlIndent());
@@ -85,11 +89,11 @@ final class AcsSqlFormatter {
         } catch (SqlFormatterException e) {
             // Not an exception, but an error: the lines are too short, either
             // for the SQL formatter or because of the limit of the queries.
-            return null;
+            throw new SqlNotFormattedException(Reason.LINE_TOO_SHORT);
         }
 
         if (!formatter.getMessageHandler().getMessages().isEmpty()) {
-            return null;
+            throw new SqlNotFormattedException(Reason.NOT_UNDERSTOOD);
         }
 
         return formatted;

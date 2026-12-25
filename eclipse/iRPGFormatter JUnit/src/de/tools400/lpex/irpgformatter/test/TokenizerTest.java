@@ -551,4 +551,52 @@ public class TokenizerTest extends AbstractTestCase {
             assertSameTokens(statement, expected[i].getChildren(), actual[i].getChildren());
         }
     }
+
+    /**
+     * The value of a constant can follow its name without a blank (tested on
+     * IBM i 7.5).
+     */
+    @Test
+    public void test_valueDirectlyBehindName() throws RpgleFormatterException {
+
+        for (String value : new String[] { "'abc'", "*on", "*all'a: b'", "-5", "+5", "-1,5", ",5", "%size(b)" }) {
+            for (String name : new String[] { "A", "TEXT", "x5", "Bd", "A_$1" }) {
+                assertNameAndValue(name, value, tokenizer.tokenize("dcl-c " + name + value + ";", StatementType.DCL_C), 1);
+                assertNameAndValue(name, value, tokenizer.tokenize(name + value + ";", StatementType.DCL_SUBF), 0);
+            }
+        }
+    }
+
+    private void assertNameAndValue(String name, String value, IToken[] tokens, int index) {
+
+        assertEquals(name + value, index + 3, tokens.length);
+        assertEquals(TokenType.NAME, tokens[index].getType());
+        assertEquals(name, tokens[index].getValue());
+        assertEquals(value, tokens[index + 1].getRawValue());
+        assertEquals(TokenType.EOL, tokens[index + 2].getType());
+    }
+
+    /**
+     * An indicator with an index is no special word.
+     */
+    @Test
+    public void test_specialWordWithIndex_isFunction() throws RpgleFormatterException {
+
+        IToken[] tokens = tokenizer.tokenize("dcl-s x like(*in(3));", StatementType.DCL_S);
+
+        assertEquals(TokenType.FUNCTION, tokens[2].getChildren()[0].getType());
+    }
+
+    /**
+     * A name in front of the brackets of a later parameter is no function.
+     */
+    @Test
+    public void test_nameInFrontOfFunction() throws RpgleFormatterException {
+
+        IToken[] children = tokenizer.tokenize("inz(a:b(3));")[0].getChildren();
+
+        assertEquals(2, children.length);
+        assertEquals(TokenType.NAME, children[0].getType());
+        assertEquals(TokenType.FUNCTION, children[1].getType());
+    }
 }
