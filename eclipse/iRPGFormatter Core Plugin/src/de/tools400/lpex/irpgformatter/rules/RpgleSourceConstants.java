@@ -40,4 +40,13 @@ public interface RpgleSourceConstants {
      */
     static final String NAME_SYMBOLS = "$#@§£¥";
 
+    /**
+     * The end of a word in a pattern: no character of a name follows. A name
+     * may start like an operation code or a directive, such as
+     * <code>if#</code>. It consists of letters, digits, the underscore and
+     * {@link #NAME_SYMBOLS}, which a word boundary (<code>\b</code>) does not
+     * know.
+     */
+    static final String END_OF_WORD = "(?![\\p{L}\\p{Nd}_" + NAME_SYMBOLS + "])";
+
 }

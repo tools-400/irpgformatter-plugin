@@ -163,15 +163,6 @@ public enum StatementType {
     /** Other statement types (not formatted) */
     OTHER (null);
 
-    /**
-     * End of an operation code: no character of a name follows. A name may
-     * start like an operation code, such as <code>if#</code>. It consists of
-     * letters, digits, the underscore and
-     * {@link RpgleSourceConstants#NAME_SYMBOLS}, which a word boundary
-     * (<code>\b</code>) does not know.
-     */
-    private static final String END_OF_OPERATION_CODE = "(?![\\p{L}\\p{Nd}_" + RpgleSourceConstants.NAME_SYMBOLS + "])";
-
     private Pattern pattern;
     private boolean hasSubFields;
     private StatementType endOfBlockType;
@@ -196,7 +187,7 @@ public enum StatementType {
      *        as <code>ELSE</code>
      */
     private StatementType(String pattern, StatementType endOfBlockType, boolean isBranchOfBlock) {
-        this(pattern + END_OF_OPERATION_CODE, false, endOfBlockType, isBranchOfBlock, true);
+        this(pattern + RpgleSourceConstants.END_OF_WORD, false, endOfBlockType, isBranchOfBlock, true);
     }
 
     private StatementType(String pattern, boolean hasSubFields, StatementType endOfBlockType, boolean isBranchOfBlock, boolean isCalculation) {

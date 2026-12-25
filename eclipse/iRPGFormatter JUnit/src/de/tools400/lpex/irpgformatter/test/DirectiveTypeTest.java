@@ -68,6 +68,17 @@ public class DirectiveTypeTest extends AbstractTestCase {
     }
 
     @Test
+    public void of_nameThatStartsLikeDirective_isOther() {
+        // a continued calculation, such as a division by the variable if#
+        assertEquals(DirectiveType.OTHER, DirectiveType.of("/if#;"));
+        assertEquals(DirectiveType.OTHER, DirectiveType.of("/elseif$count;"));
+        assertEquals(DirectiveType.OTHER, DirectiveType.of("/else@x;"));
+        assertEquals(DirectiveType.OTHER, DirectiveType.of("/endif\u00A7;"));
+        assertEquals(DirectiveType.OTHER, DirectiveType.of("/eof#;"));
+        assertEquals(DirectiveType.OTHER, DirectiveType.of("/if_count;"));
+    }
+
+    @Test
     public void of_comment_isNone() {
         assertEquals(DirectiveType.NONE, DirectiveType.of("// /eof"));
     }

@@ -584,9 +584,9 @@ The optional name on `end-proc` follows **Remove end-proc name**:
 
 ### Compiler Directives
 
-Compiler directives (`/copy`, `/include`, `/if`, `/define`, `/eof` etc.) get the keyword casing. Their parameters are not
-changed. With **Unindent compiler directives** (default), the directives start in column 1, otherwise they are indented like
-the enclosing block.
+Compiler directives (`/copy`, `/include`, `/if`, `/define`, `/eof` etc.) and their keywords, such as `NOT` and `DEFINED`,
+get the keyword casing. Their parameters, such as names, are not changed. With **Unindent compiler directives** (default), the
+directives start in column 1, otherwise they are indented like the enclosing block.
 
 #### Conditional Compilation
 
@@ -611,8 +611,11 @@ end-pr;
   or `DCL-PI` in the first group and `END-PR` or `END-PI` in the second one, or have its alternative headers in the groups
   `/IF DEFINED(A)` and `/IF NOT DEFINED(A)`. A line, that all branches share, is indented like after the first branch.
 - If the source cannot be compiled with each of the branches, e.g. because a block ends in one of them only, the formatter
-  shows a warning, because the indentation of the following lines may be wrong. It does not warn, if all branches of an
-  `/IF` group with `/ELSEIF`, but without `/ELSE`, end with the same blocks.
+  shows a warning, because the indentation of the following lines may be wrong. If a declaration block is not closed on the
+  way through the first branches, it shows an error instead and does not format the source. It does not warn, if all branches
+  of an `/IF` group with `/ELSEIF`, but without `/ELSE`, end with the same blocks.
+- If the branches start a procedure with different names, the formatter does not restore the name of its `DCL-PI`, when
+  **Replace dcl-pi name with \*N** is off, and of its `END-PROC`, when **Remove end-proc name** is off, but keeps the names.
 - After a branch with an `/EOF` directive, the formatter continues with the other branches.
 - `/IF`, `/ELSEIF`, `/ELSE` and `/ENDIF` may appear between the lines of a control option, file or data declaration or
   procedure. They split the declaration into sections, which are formatted on lines of their own. The directives are indented

@@ -128,6 +128,29 @@ public class FormatCompilerDirectiveRuleTest extends AbstractTestCase {
     }
 
     @Test
+    public void ifNotDefined_allStyles() {
+        assertEquals("/IF NOT DEFINED(MyDef)", createRule(KeywordCasingStyle.UPPERCASE).format("/if not defined(MyDef)"));
+        assertEquals("/if not defined(MyDef)", createRule(KeywordCasingStyle.LOWERCASE).format("/IF NOT DEFINED(MyDef)"));
+        assertEquals("/if not defined(MyDef)", createRule(KeywordCasingStyle.LOWER_CAMEL).format("/IF NOT DEFINED(MyDef)"));
+        assertEquals("/If Not Defined(MyDef)", createRule(KeywordCasingStyle.UPPER_CAMEL).format("/IF NOT DEFINED(MyDef)"));
+        assertEquals("/If Not Defined(MyDef)", createRule(KeywordCasingStyle.FIRST_UPPER).format("/if not defined(MyDef)"));
+    }
+
+    @Test
+    public void elseIfNotDefined_withComment() {
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
+        assertEquals("/elseif not defined(MyDef) // NOT here", rule.format("/ELSEIF NOT DEFINED(MyDef) // NOT here"));
+    }
+
+    @Test
+    public void conditionNameNot_isKept() {
+        FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.LOWERCASE);
+        assertEquals("/if defined(NOT)", rule.format("/IF DEFINED(NOT)"));
+        assertEquals("/if not defined(NOT)", rule.format("/IF NOT DEFINED(NOT)"));
+        assertEquals("/define NOT", rule.format("/DEFINE NOT"));
+    }
+
+    @Test
     public void uppercase_define() {
         FormatCompilerDirectiveRule rule = createRule(KeywordCasingStyle.UPPERCASE);
         assertEquals("/DEFINE MYDEF", rule.format("/define MYDEF"));

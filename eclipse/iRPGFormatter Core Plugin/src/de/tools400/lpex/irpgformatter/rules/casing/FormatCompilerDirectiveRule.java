@@ -30,12 +30,13 @@ import de.tools400.lpex.irpgformatter.tokenizer.Tokenizer;
  * <code>/copy library/file.member</code>
  * <code>/include library/file.member</code>
  * </ul>
- * The name of the directive gets the keyword casing. The operand of
- * <code>/copy</code>, <code>/include</code>, <code>/define</code> and
- * <code>/undefine</code> and the text behind it are kept as they are, because
- * the compiler takes that text as a comment. The same applies to the text of
- * <code>/title</code>, <code>/eject</code> and <code>/space</code>. Only the
- * blanks between the parts are reduced to one.
+ * The name of the directive gets the keyword casing, and so do <code>NOT</code>
+ * and <code>DEFINED</code> of a condition. The operand of <code>/copy</code>,
+ * <code>/include</code>, <code>/define</code> and <code>/undefine</code> and
+ * the text behind it are kept as they are, because the compiler takes that text
+ * as a comment. The same applies to the text of <code>/title</code>,
+ * <code>/eject</code> and <code>/space</code>. Only the blanks between the
+ * parts are reduced to one.
  * <p>
  * The parameters of the keywords of the other directives, e.g. of
  * <code>/set ccsid(*char : 37)</code>, are joined like the parameters of a
@@ -54,6 +55,11 @@ public class FormatCompilerDirectiveRule extends AbstractCasingRule implements I
      * comment behind /eject and /space.
      */
     private static final Set<String> TEXT_DIRECTIVES = new HashSet<>(Arrays.asList("TITLE", "EJECT", "SPACE"));
+
+    /** Directives, whose condition may start with <code>NOT</code>. */
+    private static final Set<String> CONDITION_DIRECTIVES = new HashSet<>(Arrays.asList("IF", "ELSEIF"));
+
+    private static final String NOT = "NOT";
 
     private final FormatParameterRule parameterRule;
     private final Tokenizer tokenizer;
@@ -97,9 +103,12 @@ public class FormatCompilerDirectiveRule extends AbstractCasingRule implements I
         try {
             IToken[] tokens = tokenizer.tokenize(trimmed);
             StringBuilder buffer = new StringBuilder();
-            for (IToken token : tokens) {
+            for (int index = 0; index < tokens.length; index++) {
+                IToken token = tokens[index];
                 TokenType type = token.getType();
-                if (buffer.length() == 0 || type == TokenType.FUNCTION || type == TokenType.KEYWORD) {
+                boolean isNegation = index == 1 && NOT.equalsIgnoreCase(token.getValue())
+                    && CONDITION_DIRECTIVES.contains(name.toUpperCase(Locale.ROOT));
+                if (index == 0 || isNegation || type == TokenType.FUNCTION || type == TokenType.KEYWORD) {
                     buffer.append(applyDirectiveCasing(token.getValue(), style));
                     if (token.haveChildren()) {
                         IToken[] children = token.getChildren();

@@ -1095,6 +1095,24 @@ public class BlockFinderTest extends AbstractTestCase {
         assertRange(source, 6, 4, 8);
     }
 
+    @Test
+    public void expandSelection_firstBranchEndsWithEof_usesOtherBranch() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(SHORT)",
+            "/eof",
+            "/else",
+            "dcl-pr p;",
+            "/endif",
+            "  a char(10);",
+            "end-pr;"
+        };
+        // @formatter:on
+
+        assertRange(source, 6, 4, 7);
+    }
+
     private static void assertRange(String[] source, int line, int startLine, int endLine) throws RpgleFormatterException {
         assertArrayEquals("Line " + line, new int[] { startLine, endLine }, BlockFinder.expandSelection(source, line, line));
     }

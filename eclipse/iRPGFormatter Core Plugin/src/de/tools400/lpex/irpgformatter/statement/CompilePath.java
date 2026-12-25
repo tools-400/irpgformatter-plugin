@@ -161,9 +161,17 @@ class CompilePath {
     }
 
     /**
-     * Merges a way with the same open blocks into this one.
+     * Merges a way with the same open blocks into this one. Its headers of
+     * these blocks are alternatives of those of this way.
      */
     void merge(CompilePath path) {
+
+        for (int i = 0; i < parents.size(); i++) {
+            if (parents.get(i) != path.parents.get(i)) {
+                parents.get(i).addAlternativeHeader(path.parents.get(i));
+            }
+        }
+
         definedNames.retainCommon(path.definedNames);
     }
 }

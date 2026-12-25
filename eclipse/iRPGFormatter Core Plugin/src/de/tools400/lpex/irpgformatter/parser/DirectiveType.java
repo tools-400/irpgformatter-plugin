@@ -10,6 +10,8 @@ package de.tools400.lpex.irpgformatter.parser;
 
 import java.util.regex.Pattern;
 
+import de.tools400.lpex.irpgformatter.rules.RpgleSourceConstants;
+
 /**
  * Enumeration of the compiler directives that control which source lines the
  * compiler reads.
@@ -20,19 +22,19 @@ import java.util.regex.Pattern;
 public enum DirectiveType {
 
     /** Start of a conditional group (/if) */
-    IF ("^\\s*/if\\b"),
+    IF ("^\\s*/if" + RpgleSourceConstants.END_OF_WORD),
 
     /** Further condition of a conditional group (/elseif) */
-    ELSEIF ("^\\s*/elseif\\b"),
+    ELSEIF ("^\\s*/elseif" + RpgleSourceConstants.END_OF_WORD),
 
     /** Last branch of a conditional group (/else) */
-    ELSE ("^\\s*/else\\b"),
+    ELSE ("^\\s*/else" + RpgleSourceConstants.END_OF_WORD),
 
     /** End of a conditional group (/endif) */
-    ENDIF ("^\\s*/endif\\b"),
+    ENDIF ("^\\s*/endif" + RpgleSourceConstants.END_OF_WORD),
 
     /** End of the source member (/eof) */
-    EOF ("^\\s*/eof\\b"),
+    EOF ("^\\s*/eof" + RpgleSourceConstants.END_OF_WORD),
 
     /** Other compiler directive (/copy, /define, etc.) */
     OTHER ("^\\s*/[a-zA-Z]"),

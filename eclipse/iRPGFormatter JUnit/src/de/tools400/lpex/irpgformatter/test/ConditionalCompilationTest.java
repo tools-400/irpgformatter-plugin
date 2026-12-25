@@ -22,6 +22,7 @@ import org.junit.Test;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.input.TextLinesInput;
+import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 
 /**
  * Unit tests for sources with conditional compilation (<code>/IF</code>,
@@ -150,6 +151,134 @@ public class ConditionalCompilationTest extends AbstractTestCase {
     }
 
     @Test
+    public void format_procedureWithOtherNameInEachBranch_keepsNames() throws RpgleFormatterException {
+
+        // The names of DCL-PI and END-PROC must be the name of the procedure
+        // (RNF3767, RNF1511), which depends on the branch.
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-proc p1;",
+            "/else",
+            "dcl-proc p2;",
+            "/endif",
+            "  dcl-pi *n;",
+            "  end-pi;",
+            "/if defined(A)",
+            "end-proc p1;",
+            "/else",
+            "end-proc p2;",
+            "/endif"
+        };
+        // @formatter:on
+
+        formatter = createFormatterWithProcedureNames();
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_procedureWithOtherNameInEachBranch_replacesNamesByDefault() throws RpgleFormatterException {
+
+        // *N and END-PROC without a name fit to each branch.
+        // @formatter:off
+        String[] result = format(
+            "/if defined(A)",
+            "dcl-proc p1;",
+            "/else",
+            "dcl-proc p2;",
+            "/endif",
+            "/if defined(A)",
+            "dcl-pi p1;",
+            "/else",
+            "dcl-pi p2;",
+            "/endif",
+            "end-pi;",
+            "/if defined(A)",
+            "end-proc p1;",
+            "/else",
+            "end-proc p2;",
+            "/endif"
+        );
+        // @formatter:on
+
+        assertEquals("  dcl-pi *n;", result[6]);
+        assertEquals("  dcl-pi *n;", result[8]);
+        assertEquals("end-proc;", result[12]);
+        assertEquals("end-proc;", result[14]);
+    }
+
+    @Test
+    public void format_procedureWithOtherNameInNestedBranch_keepsNames() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined(A)",
+            "dcl-proc p1;",
+            "/else",
+            "/if defined(B)",
+            "dcl-proc p1 export;",
+            "/else",
+            "dcl-proc p2;",
+            "/endif",
+            "/endif",
+            "  dcl-pi *n;",
+            "  end-pi;",
+            "end-proc;"
+        };
+        // @formatter:on
+
+        formatter = createFormatterWithProcedureNames();
+        assertFormattedWithoutWarning(source);
+    }
+
+    @Test
+    public void format_interfaceInEachBranchOfProcedure_getsNameOfItsBranch() throws RpgleFormatterException {
+
+        formatter = createFormatterWithProcedureNames();
+
+        // @formatter:off
+        String[] result = format(
+            "/if defined(A)",
+            "dcl-proc p1;",
+            "dcl-pi *n;",
+            "end-pi;",
+            "/else",
+            "dcl-proc p2;",
+            "dcl-pi *n;",
+            "end-pi;",
+            "/endif",
+            "end-proc;"
+        );
+        // @formatter:on
+
+        assertEquals("  dcl-pi p1;", result[2]);
+        assertEquals("  dcl-pi p2;", result[6]);
+        assertEquals("end-proc;", result[9]);
+    }
+
+    @Test
+    public void format_procedureWithSameNameInBranches_restoresName() throws RpgleFormatterException {
+
+        formatter = createFormatterWithProcedureNames();
+
+        // @formatter:off
+        String[] result = format(
+            "/if defined(A)",
+            "dcl-proc myProc export;",
+            "/else",
+            "dcl-proc MYPROC;",
+            "/endif",
+            "dcl-pi *n;",
+            "end-pi;",
+            "end-proc;"
+        );
+        // @formatter:on
+
+        assertEquals("  dcl-pi myProc;", result[5]);
+        assertEquals("end-proc myProc;", result[7]);
+    }
+
+    @Test
     public void format_alternativeIfHeaders_keepsDirectives() throws RpgleFormatterException {
 
         // @formatter:off
@@ -261,6 +390,26 @@ public class ConditionalCompilationTest extends AbstractTestCase {
         assertEquals(7, result.length);
         assertEquals("  f int(10);", result[5]);
         assertEquals("end-ds;", result[6]);
+    }
+
+    @Test
+    public void format_blockIsNotOpenAfterFirstBranch_warns() throws RpgleFormatterException {
+
+        // @formatter:off
+        format(
+            "/if defined(X)",
+            "dcl-ds a likeds(t);",
+            "/else",
+            "dcl-ds a;",
+            "/endif",
+            "f int(10);",
+            "end-ds;"
+        );
+        // @formatter:on
+
+        assertEquals(0, formatter.getErrorCount());
+        assertEquals(1, formatter.getWarningCount());
+        assertEquals(5, formatter.getWarnings().get(0).getStartLineNumber());
     }
 
     @Test
@@ -932,6 +1081,27 @@ public class ConditionalCompilationTest extends AbstractTestCase {
     }
 
     @Test
+    public void format_blankBetweenDefinedAndName_groupsBelongTogether() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] source = {
+            "/if defined (A)",
+            "dcl-proc p;",
+            "/endif",
+            "  dcl-s x int(10);",
+            "/if defined(A)",
+            "end-proc;",
+            "/endif"
+        };
+        // @formatter:on
+
+        format(source);
+
+        assertEquals(0, formatter.getErrorCount());
+        assertEquals(0, formatter.getWarningCount());
+    }
+
+    @Test
     public void format_headersInAllBranchesOfElseIfWithoutElse_doesNotWarn() throws RpgleFormatterException {
 
         // Taken from FDINFDS of iRPGUnit: without one of the names, the source
@@ -1235,6 +1405,22 @@ public class ConditionalCompilationTest extends AbstractTestCase {
         // @formatter:on
 
         assertFormattedWithoutWarning(source);
+    }
+
+    /**
+     * Creates a formatter, that restores the name of the procedure in
+     * <code>DCL-PI</code> and <code>END-PROC</code>.
+     */
+    private static RpgleFormatter createFormatterWithProcedureNames() {
+
+        FormatterConfig config = createFormatterConfig();
+        config.setReplacePiName(false);
+        config.setRemoveEndProcName(false);
+
+        RpgleFormatter formatter = new RpgleFormatter(config);
+        formatter.setSourceLength(MAX_LINE_LENGTH);
+
+        return formatter;
     }
 
     private void assertFormattedWithoutWarning(String[] formattedSource) throws RpgleFormatterException {

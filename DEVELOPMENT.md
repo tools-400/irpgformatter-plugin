@@ -71,7 +71,8 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
      branch starts with the blocks that are open there, and a known name selects the branch. At `/ENDIF`, the ways with the
      same open blocks are one way again, so that there is only one, as long as the branches agree. The others stay, until a
      later group closes the difference. The first way decides the indent and the errors, the others only see the statements
-     (`nestStatement()`). It stays the first one behind a group, whatever branch it takes.
+     (`nestStatement()`). It stays the first one behind a group, whatever branch it takes. A statement behind a group knows
+     all alternative headers of its block (`getHeadersOfBlock()`), because the name of a procedure can depend on the branch.
    * A `/COPY` or `/INCLUDE` member can define names, therefore the names of `/DEFINE` and `/UNDEFINE` directives are not known
      behind it. But a name, with which a condition was tested, stays known, so that groups in front of and behind the member
      belong together.
@@ -566,7 +567,8 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
 * 2026-12-22: the keys of the pages **Formatter** and **Free-form SQL Formatting**, the missing default value of `column80`
   and `LpexSQLFormatter.toggleSqlFormatterPreference()` are the same in RDi 9.6.0.12, 9.8 and 9.9 (`javap` of `edit.jar`).
 * IBM i 7.5, 2026-10-28: a continued line, that starts with `/count;`, compiles as a division (severity 00). Within a
-  statement, only `/IF`, `/ELSEIF`, `/ELSE` and `/ENDIF` are taken as directives.
+  declaration, only `/IF`, `/ELSEIF`, `/ELSE` and `/ENDIF` are taken as directives. Within a calculation, `/if` is a
+  division, too (TGTRLS `*CURRENT` and `V7R3M0`, 2026-12-25).
 * IBM i 7.5, 2026-10-28: `if(found) and x;` is rejected with RNF5048 (operation extender not valid). A parenthesis directly
   after the operation code is an operation extender.
 * IBM i 7.5, 2026-12-25: `if(x=y);`, `if(%len(c)=1);` and `if(e) x=y;` are rejected, too (RNF5048, RNF5374, RNF5049), the

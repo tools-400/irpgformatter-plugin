@@ -9,10 +9,13 @@
 package de.tools400.lpex.irpgformatter.statement;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import de.tools400.lpex.irpgformatter.formatter.CannotAddLineSegmentException;
 import de.tools400.lpex.irpgformatter.formatter.IncompleteStatementException;
@@ -28,7 +31,8 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
 public class CollectedStatement implements Iterable<String>, RpgleSourceConstants {
 
     private CollectedStatement parent;
-    private CollectedStatement matchingDclProc;
+    private List<CollectedStatement> headersOfBlock = Collections.emptyList();
+    private final Set<CollectedStatement> alternativeHeaders = new LinkedHashSet<>();
     private CollectedStatement followingStatement;
 
     private List<String> collectedLines;
@@ -59,6 +63,12 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         this();
 
         this.parent = parent;
+
+        if (parent != null) {
+            this.headersOfBlock = new ArrayList<>();
+            this.headersOfBlock.add(parent);
+            this.headersOfBlock.addAll(parent.alternativeHeaders);
+        }
     }
 
     public CollectedStatement() {
@@ -130,12 +140,24 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
     }
 
     /**
-     * For an END-PROC statement, returns the matching DCL-PROC statement that
-     * this END-PROC closes. Returns {@code null} for any other statement type
-     * or when no matching DCL-PROC was found.
+     * Returns the statements, that can start the block, that encloses this
+     * statement or that this statement ends. It is more than one, if a
+     * conditional group in front of this statement has alternative headers in
+     * its branches. The first one is that of the first way of the compiler.
+     *
+     * @return the headers, empty outside of all blocks
      */
-    public CollectedStatement getMatchingDclProc() {
-        return matchingDclProc;
+    public List<CollectedStatement> getHeadersOfBlock() {
+        return Collections.unmodifiableList(headersOfBlock);
+    }
+
+    /**
+     * Adds a header of the same block in another branch of a conditional group.
+     * It applies to the statements, that follow the group.
+     */
+    void addAlternativeHeader(CollectedStatement header) {
+        alternativeHeaders.add(header);
+        alternativeHeaders.addAll(header.alternativeHeaders);
     }
 
     public boolean isComplete() {
@@ -466,11 +488,6 @@ public class CollectedStatement implements Iterable<String>, RpgleSourceConstant
         if (parent != null) {
             StatementType parentEndOfBLockType = parent.getType().getEndOfBlockType();
             if (statementType == parentEndOfBLockType) {
-                // Remember the matching DCL-PROC for END-PROC, before
-                // replacing the parent reference.
-                if (statementType == StatementType.END_PROC && parent.getType() == StatementType.DCL_PROC) {
-                    matchingDclProc = parent;
-                }
                 // Replace parent with super parent on END-* statements
                 parent = parent.getParent();
             }

@@ -960,6 +960,30 @@ public class RpgleFormatter implements ILineNumberProvider {
     }
 
     /**
+     * Returns the name of the procedure for its <code>DCL-PI</code> or
+     * <code>END-PROC</code> statement.
+     *
+     * @return the name or <code>null</code>, if the statement does not belong
+     *         to a procedure or if the name depends on the branch of a
+     *         conditional group, that the compiler reads
+     */
+    private String getNameOfProcedure(CollectedStatement statement) throws RpgleFormatterException {
+
+        String procedureName = null;
+        for (CollectedStatement header : statement.getHeadersOfBlock()) {
+            String name = header.getType() == StatementType.DCL_PROC ? getProcName(header) : null;
+            if (name == null || procedureName != null && !name.equalsIgnoreCase(procedureName)) {
+                return null;
+            }
+            if (procedureName == null) {
+                procedureName = name;
+            }
+        }
+
+        return procedureName;
+    }
+
+    /**
      * Extracts the procedure name (NAME token) from a DCL-PROC statement.
      */
     private String getProcName(CollectedStatement procStatement) throws RpgleFormatterException {
@@ -1058,15 +1082,15 @@ public class RpgleFormatter implements ILineNumberProvider {
             return formatConstKeywordRule.apply(tokens);
         case DCL_PI:
             CollectedStatement parent = statement.getParent();
-            String procName = null;
-            if (parent != null && parent.getType() == StatementType.DCL_PROC) {
-                procName = getProcName(parent);
+            if (parent == null || parent.getType() != StatementType.DCL_PROC) {
+                return tokens;
             }
+            // *N replaces any name, but only a name, that does not depend on
+            // the branch, can be restored
+            String procName = config.isReplacePiName() ? getProcName(parent) : getNameOfProcedure(statement);
             return new FormatPiNameRule(procName, config.isReplacePiName()).apply(tokens);
         case END_PROC:
-            CollectedStatement procStmt = statement.getMatchingDclProc();
-            String endProcName = (procStmt != null) ? getProcName(procStmt) : null;
-            return new FormatEndProcNameRule(endProcName, config.isRemoveEndProcName()).apply(tokens);
+            return new FormatEndProcNameRule(getNameOfProcedure(statement), config.isRemoveEndProcName()).apply(tokens);
         default:
             return tokens;
         }

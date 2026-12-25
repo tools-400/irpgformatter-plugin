@@ -503,6 +503,38 @@ public class CalcIndentationTest extends AbstractTestCase {
     }
 
     @Test
+    public void format_divisionByNameThatStartsLikeDirective_isNotADirective() throws RpgleFormatterException {
+
+        // @formatter:off
+        String[] result = format(
+            "dcl-proc p;",
+            "x = a",
+            "    /if#;",
+            "if y = 1;",
+            "z = 1;",
+            "endif;",
+            "x = a",
+            "    /endif$;",
+            "end-proc;"
+        );
+        // @formatter:on
+
+        // @formatter:off
+        assertArrayEquals(new String[] {
+            "dcl-proc p;",
+            "  x = a",
+            "      /if#;",
+            "  if y = 1;",
+            "    z = 1;",
+            "  endif;",
+            "  x = a",
+            "      /endif$;",
+            "end-proc;"
+        }, result);
+        // @formatter:on
+    }
+
+    @Test
     public void format_execSql_shiftsContinuedLines() throws RpgleFormatterException {
 
         // @formatter:off
