@@ -511,6 +511,25 @@ public class TokenizerTest extends AbstractTestCase {
         }
     }
 
+    /**
+     * The name of a file, prototype, procedure interface, procedure or
+     * enumeration can be spelled like a keyword or a data type.
+     */
+    @Test
+    public void test_nameOfDclStatement_matchesKeyword() throws RpgleFormatterException {
+
+        StatementType[] types = { StatementType.DCL_F, StatementType.DCL_PR, StatementType.DCL_PI, StatementType.DCL_PROC, StatementType.DCL_ENUM };
+        for (StatementType type : types) {
+            for (String name : new String[] { "Main", "Date" }) {
+                IToken[] tokens = tokenizer.tokenize(type.name().replace('_', '-') + " " + name + ";", type);
+                assertEquals(TokenType.DCL, tokens[0].getType());
+                assertEquals(type + " " + name, TokenType.NAME, tokens[1].getType());
+                assertEquals(name, tokens[1].getValue());
+                assertEquals(TokenType.EOL, tokens[2].getType());
+            }
+        }
+    }
+
     @Test
     public void test_nameOfEndStatement_matchesKeyword() throws RpgleFormatterException {
 

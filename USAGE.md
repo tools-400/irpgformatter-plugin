@@ -543,7 +543,8 @@ The blanks around the colons between keyword parameters follow **Parameter spaci
 
 ### Constants
 
-- With **Use const() keyword in dcl-c statements**, the value is wrapped in `const()`: `dcl-c MY_CONST const(42);`
+- With **Use const() keyword in dcl-c statements**, the value is wrapped in `const()`: `dcl-c MY_CONST const(42);`. When the
+  setting is off (default), `const()` is removed: `dcl-c MY_CONST 42;`.
 - With **Sort const/value to end**, the `const()` keyword is moved after all other keywords.
 
 ### Procedure Interface Name
