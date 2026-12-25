@@ -493,6 +493,26 @@ public class CalculationCasingTest extends AbstractTestCase {
         assertEquals("for-each in in arr;", format("FOR-EACH in in arr;", "ENDFOR;")[0]);
     }
 
+    @Test
+    public void operators_stayUnchanged() throws RpgleFormatterException {
+
+        setSpecialWordsStyle(KeywordCasingStyle.LOWERCASE);
+
+        assertEquals("if a AND b OR NOT c;", format("IF a AND b OR NOT c;", "ENDIF;")[0]);
+        assertEquals("for i = 1 TO n BY 2;", format("FOR i = 1 TO n BY 2;", "ENDFOR;")[0]);
+        assertEquals("for i = n DOWNTO 1;", format("FOR i = n DOWNTO 1;", "ENDFOR;")[0]);
+        assertEquals("for-each b IN arr;", format("FOR-EACH b IN arr;", "ENDFOR;")[0]);
+        assertEquals("if a IN arr;", format("IF a IN arr;", "ENDIF;")[0]);
+
+        setSpecialWordsStyle(KeywordCasingStyle.UPPERCASE);
+
+        assertEquals("IF a and b or not c;", format("if a and b or not c;", "endif;")[0]);
+        assertEquals("FOR i = 1 to n by 2;", format("for i = 1 to n by 2;", "endfor;")[0]);
+        assertEquals("FOR i = n downto 1;", format("for i = n downto 1;", "endfor;")[0]);
+        assertEquals("FOR-EACH b in arr;", format("for-each b in arr;", "endfor;")[0]);
+        assertEquals("IF a in arr;", format("if a in arr;", "endif;")[0]);
+    }
+
     /** The parts of a name, that is continued with ..., are one name. */
     @Test
     public void continuedName_isOneOperand() throws RpgleFormatterException {

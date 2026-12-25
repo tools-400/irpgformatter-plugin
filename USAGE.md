@@ -721,7 +721,8 @@ in the keyword casing style, using the lists **Operation Codes** and **Built-in 
 | lowerCamelCase   | `setll`         | `%subDt`         |
 | All Lowercase    | `setll`         | `%subdt`         |
 
-Literals, comments, operation extenders and embedded SQL are not changed.
+Literals, comments, operation extenders and embedded SQL are not changed. The operators `AND`, `OR`, `NOT`, `IN`, `TO`,
+`DOWNTO` and `BY` keep their spelling, too: with All Lowercase, `IF a AND b;` becomes `if a AND b;`.
 
 #### Casing of Special Words in Calculations
 
