@@ -24,7 +24,8 @@ context menu:
 
 - **Remote Systems**: object filters, libraries, source files and source members of type RPGLE or SQLRPGLE, IFS filters,
   folders and files with the extension RPGLE or SQLRPGLE, and the same for local files.
-- **Project Explorer**: folders and files with the extension RPGLE or SQLRPGLE.
+- **Project Explorer**: projects, folders and files with the extension RPGLE or SQLRPGLE. A project or a folder is formatted
+  with all of its subfolders.
 
 The sources are formatted in the background. Locked members are skipped. At the end a message tells how many sources were
 formatted. If sources have errors or warnings, the view **iRPGFormatter Problems** opens instead and shows the result above

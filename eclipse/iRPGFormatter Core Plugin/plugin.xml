@@ -43,6 +43,77 @@
             type="org.eclipse.core.resources.IFile">
         </propertyTester>
 
+        <propertyTester
+            class="de.tools400.lpex.irpgformatter.expressions.WebToolsMenuPropertyTester"
+            id="de.tools400.lpex.irpgformatter.expressions.WebToolsMenuPropertyTester"
+            namespace="de.tools400.lpex.irpgformatter.expressions.webtools"
+            properties="hasSourceMenu"
+            type="org.eclipse.core.runtime.Platform">
+        </propertyTester>
+
+   </extension>
+
+   <!--
+     ==========================================
+       Selection of the "Project Explorer", that iFormat formats
+     ==========================================
+   -->
+   <extension
+         point="org.eclipse.core.expressions.definitions">
+      <definition
+            id="de.tools400.lpex.irpgformatter.definitions.projectExplorerSelection">
+         <iterate
+               ifEmpty="false"
+               operator="or">
+            <or>
+               <!-- ================== -->
+               <!--  All File Systems  -->
+               <!-- ================== -->
+               <adapt
+                     type="org.eclipse.core.resources.IFolder"/>
+               <!-- not "adapt": in RDi 9.8 and later every Java element, e.g.
+                    a class, is adapted to its project -->
+               <and>
+                  <instanceof
+                        value="org.eclipse.core.resources.IProject">
+                  </instanceof>
+                  <test
+                        property="org.eclipse.core.resources.open"
+                        value="true">
+                  </test>
+                  <not>
+                     <test
+                           property="org.eclipse.core.resources.name"
+                           value="RemoteSystemsTempFiles">
+                     </test>
+                  </not>
+               </and>
+               <adapt
+                     type="org.eclipse.core.resources.IFile">
+                  <or>
+                     <test
+                           property="de.tools400.lpex.irpgformatter.expressions.file.extension"
+                           value="RPGLE">
+                     </test>
+                     <test
+                           property="de.tools400.lpex.irpgformatter.expressions.file.extension"
+                           value="SQLRPGLE">
+                     </test>
+                  </or>
+               </adapt>
+            </or>
+         </iterate>
+      </definition>
+      <definition
+            id="de.tools400.lpex.irpgformatter.definitions.hasWebToolsSourceMenu">
+         <with
+               variable="org.eclipse.core.runtime.Platform">
+            <test
+                  forcePluginActivation="true"
+                  property="de.tools400.lpex.irpgformatter.expressions.webtools.hasSourceMenu">
+            </test>
+         </with>
+      </definition>
    </extension>
 
    <!--
@@ -359,8 +430,39 @@
       <!--
          ==========================================
            "Project Explorer"
+
+           The Web Tools of Eclipse (WTP) add a menu "Source" with the
+           option "Format" to the popup menus. iFormat is added to that menu
+           instead of adding one more menu "Source". Without that menu, e.g. in
+           RDi 9.8, it gets a menu of its own.
          ==========================================
       -->
+      <menuContribution
+            allPopups="false"
+            locationURI="popup:sourceMenuId?after=additions">
+         <command
+               commandId="de.tools400.lpex.irpgformatter.commands.format"
+               label="%Label_formatCommand"
+               style="push">
+            <visibleWhen
+                  checkEnabled="false">
+               <and>
+                  <with
+                        variable="activePartId">
+                     <equals
+                           value="org.eclipse.ui.navigator.ProjectExplorer">
+                     </equals>
+                  </with>
+                  <reference
+                        definitionId="de.tools400.lpex.irpgformatter.definitions.hasWebToolsSourceMenu">
+                  </reference>
+                  <reference
+                        definitionId="de.tools400.lpex.irpgformatter.definitions.projectExplorerSelection">
+                  </reference>
+               </and>
+            </visibleWhen>
+         </command>
+      </menuContribution>
       <menuContribution
             allPopups="false"
             locationURI="popup:org.eclipse.ui.navigator.ProjectExplorer#PopupMenu?after=additions">
@@ -373,30 +475,16 @@
                   style="push">
                <visibleWhen
                      checkEnabled="false">
-                  <iterate
-                        ifEmpty="false"
-                        operator="or">
-                     <or>
-                        <!-- ================== -->
-                        <!--  All File Systems  -->
-                        <!-- ================== -->
-                        <adapt
-                              type="org.eclipse.core.resources.IFolder"/>
-                        <adapt
-                              type="org.eclipse.core.resources.IFile">
-                           <or>
-                              <test
-                                    property="de.tools400.lpex.irpgformatter.expressions.file.extension"
-                                    value="RPGLE">
-                              </test>
-                              <test
-                                    property="de.tools400.lpex.irpgformatter.expressions.file.extension"
-                                    value="SQLRPGLE">
-                              </test>
-                           </or>
-                        </adapt>
-                     </or>
-                  </iterate>
+                  <and>
+                     <not>
+                        <reference
+                              definitionId="de.tools400.lpex.irpgformatter.definitions.hasWebToolsSourceMenu">
+                        </reference>
+                     </not>
+                     <reference
+                           definitionId="de.tools400.lpex.irpgformatter.definitions.projectExplorerSelection">
+                     </reference>
+                  </and>
                </visibleWhen>
             </command>
          </menu>

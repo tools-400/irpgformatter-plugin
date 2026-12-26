@@ -15,12 +15,12 @@ import java.util.Locale;
 
 import org.eclipse.core.resources.IContainer;
 import org.eclipse.core.resources.IFile;
-import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IAdaptable;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.rse.core.SystemResourceManager;
 
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.handlers.FormatLocalStreamFileHandler;
@@ -56,22 +56,28 @@ public class LocalStreamFileResolver extends AbstractResolver {
         if (element instanceof IFile) {
             // IFile (Project Explorer)
             addFileIfSupported((IFile)element);
-        } else if (element instanceof IFolder) {
-            // IFolder (Project Explorer)
-            addFilesFromContainer((IFolder)element);
+        } else if (element instanceof IContainer) {
+            // IFolder or IProject (Project Explorer)
+            addFilesFromContainer((IContainer)element);
         } else if (element instanceof IAdaptable) {
             IResource resource = ((IAdaptable)element).getAdapter(IResource.class);
             if (resource instanceof IFile) {
                 // IAdaptable -> IFile
                 addFileIfSupported((IFile)resource);
-            } else if (resource instanceof IFolder) {
-                // IAdaptable -> IFolder
-                addFilesFromContainer((IFolder)resource);
+            } else if (resource instanceof IContainer) {
+                // IAdaptable -> IFolder or IProject
+                addFilesFromContainer((IContainer)resource);
             }
         }
     }
 
     private void addFilesFromContainer(IContainer container) {
+
+        if (container.equals(SystemResourceManager.getRemoteSystemsTempFilesProject())) {
+            // The local copies of Remote Systems are not formatted, if their
+            // project is selected together with other projects.
+            return;
+        }
 
         try {
             IResource[] members = container.members();
