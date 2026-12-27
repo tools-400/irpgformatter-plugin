@@ -46,8 +46,8 @@ All classes are below `de.tools400.lpex.irpgformatter` in `iRPGFormatter Core Pl
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
 | (root)                     | `IRpgleFormatterPlugin` (activator, logging), `Messages`, `Preload` (LPEX menu entry and format on save) |
 | `actions`                  | `FormatLpexSourceAction` (action `iRPGFormatter.Format`, **Source > iFormat**), `FormatOnSaveListener` |
-| `api`                      | Exported API for other plug-ins: `FileFormatter` formats a file like **Source > iFormat**, see [iAgentBridge](#iagentbridge) |
-| `handlers`, `handlers/jobs`, `handlers/resolvers` | **Source > iFormat** in the Remote Systems view and in the Project Explorer: the resolvers expand the selection to sources, a job formats them in the background |
+| `api`                      | Exported API for other plug-ins: `FileFormatter` formats a file like **Source > iFormat (RPG)**, see [iAgentBridge](#iagentbridge) |
+| `handlers`, `handlers/jobs`, `handlers/resolvers` | **Source > iFormat (RPG)** in the Remote Systems view and in the Project Explorer: the resolvers expand the selection to sources, a job formats them in the background |
 | `input`                    | Reading and writing a source: LPEX view (whole or selected lines), source member, stream file, local file |
 | `parser`                   | `StatementType`, `StatementIdentifier`, `DirectiveType`, `BlockFinder` (expands a selection to whole blocks), `ConditionalBranches` and `DefinedNames` (conditional compilation) |
 | `lexer`                    | `RpgLexer` splits a statement into words, literals and comments, see [Lexer](#lexer)                   |

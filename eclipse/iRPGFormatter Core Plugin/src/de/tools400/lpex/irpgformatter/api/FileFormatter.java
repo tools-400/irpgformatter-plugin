@@ -32,11 +32,11 @@ import de.tools400.lpex.irpgformatter.problems.LocalFileSource;
 import de.tools400.lpex.irpgformatter.problems.WorkspaceFileSource;
 
 /**
- * Formats stream files like <i>iFormat</i> of their context menu, for other
- * plug-ins. The file is formatted by the same job as by the menu, with the same
- * settings, and its problems replace its problems in the view <i>iRPGFormatter
- * Problems</i> and its markers. Unlike the menu, no dialog is shown and the
- * view is not activated.
+ * Formats stream files like <i>iFormat (RPG)</i> of their context menu, for
+ * other plug-ins. The file is formatted by the same job as by the menu, with
+ * the same settings, and its problems replace its problems in the view
+ * <i>iRPGFormatter Problems</i> and its markers. Unlike the menu, no dialog is
+ * shown and the view is not activated.
  * <p>
  * The methods block, until the file is formatted. Do not call them in the UI
  * thread. They neither check, whether an editor has unsaved changes of the

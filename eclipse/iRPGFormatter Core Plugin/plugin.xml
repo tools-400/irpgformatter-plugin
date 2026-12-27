@@ -254,6 +254,19 @@
 
    <!--
      ==========================================
+       Images of the commands
+     ==========================================
+   -->
+   <extension
+         point="org.eclipse.ui.commandImages">
+      <image
+            commandId="de.tools400.lpex.irpgformatter.commands.format"
+            icon="icons/iformat.png">
+      </image>
+   </extension>
+
+   <!--
+     ==========================================
        Handlers
      ==========================================
    -->
@@ -286,7 +299,7 @@
                label="%Label_sourceMenu">
             <command
                   commandId="de.tools400.lpex.irpgformatter.commands.format"
-                  label="%Label_formatCommand"
+                  label="%Label_formatMenuItem"
                   style="push">
                <visibleWhen
                      checkEnabled="false">
@@ -442,7 +455,7 @@
             locationURI="popup:sourceMenuId?after=additions">
          <command
                commandId="de.tools400.lpex.irpgformatter.commands.format"
-               label="%Label_formatCommand"
+               label="%Label_formatMenuItem"
                style="push">
             <visibleWhen
                   checkEnabled="false">
@@ -471,7 +484,7 @@
                label="%Label_sourceMenu">
             <command
                   commandId="de.tools400.lpex.irpgformatter.commands.format"
-                  label="%Label_formatCommand"
+                  label="%Label_formatMenuItem"
                   style="push">
                <visibleWhen
                      checkEnabled="false">

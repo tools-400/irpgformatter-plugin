@@ -19,13 +19,14 @@ Right-click in the LPEX editor and select **Source > iFormat**.
 
 ### Formatting Several Sources
 
-Select the sources in the **Remote Systems** view or in the **Project Explorer** and select **Source > iFormat** in the
-context menu:
+Select the sources in the **Remote Systems** view or in the **Project Explorer** and select **Source > iFormat (RPG)** in
+the context menu:
 
 - **Remote Systems**: object filters, libraries, source files and source members of type RPGLE or SQLRPGLE, IFS filters,
   folders and files with the extension RPGLE or SQLRPGLE, and the same for local files.
 - **Project Explorer**: projects, folders and files with the extension RPGLE or SQLRPGLE. A project or a folder is formatted
-  with all of its subfolders.
+  with all of its subfolders. The option **Format** in the same menu does not belong to iRPGFormatter: it formats other files,
+  e.g. XML and JSON files.
 
 The sources are formatted in the background. Locked members are skipped. At the end a message tells how many sources were
 formatted. If sources have errors or warnings, the view **iRPGFormatter Problems** opens instead and shows the result above
@@ -63,9 +64,9 @@ adds the tool `format_rpg` to the MCP server of the plug-in iAgentBridge, which 
 the agent to its server as described in its usage, then install the feature and restart RDi. In Claude Code the tool is
 called e.g. `mcp__rdi096__format_rpg`.
 
-`format_rpg` formats files and saves them like **Source > iFormat**, with the same job and the same settings: a file of
-the workspace like the menu in the **Project Explorer**, a file outside of the workspace like the menu on a local file in
-the **Remote Systems** view.
+`format_rpg` formats files and saves them like **Source > iFormat (RPG)**, with the same job and the same settings: a file
+of the workspace like the menu in the **Project Explorer**, a file outside of the workspace like the menu on a local file
+in the **Remote Systems** view.
 
 - A file of an open project of the workspace is formatted with the settings of its project, if the project has
   [project specific settings](#project-specific-settings), otherwise with the settings of the workspace. The file is read
@@ -102,7 +103,7 @@ The tool does not format a file and returns an `error` in these cases:
 The result is a tool error, if a file has an `error` or the status `failed` or `canceled`. A skipped file is no error.
 
 The problems also replace the problems of the file in the view **iRPGFormatter Problems** and its markers, like
-**Source > iFormat**. Unlike the menu, the tool shows no dialog and does not activate the view. If the formatting is
+**Source > iFormat (RPG)**. Unlike the menu, the tool shows no dialog and does not activate the view. If the formatting is
 canceled in the view **Progress**, the following files of the call are not formatted and have the status `canceled`.
 
 An editor, that shows a formatted file without unsaved changes, shows the formatted file at once, if the file belongs to

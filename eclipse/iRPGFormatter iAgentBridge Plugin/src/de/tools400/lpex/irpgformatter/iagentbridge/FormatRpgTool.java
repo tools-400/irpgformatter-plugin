@@ -44,15 +44,15 @@ import de.tools400.lpex.irpgformatter.api.FileFormatter;
 
 /**
  * Tool <code>format_rpg</code> of the MCP server of iAgentBridge: formats RPG
- * source files with iRPGFormatter like <i>iFormat</i> of their context menu,
- * with the settings, that apply in RDi.
+ * source files with iRPGFormatter like <i>iFormat (RPG)</i> of their context
+ * menu, with the settings, that apply in RDi.
  */
 public class FormatRpgTool implements IMcpTool {
 
     private static final String ARGUMENT_FILES = "files"; //$NON-NLS-1$
 
     private static final String DESCRIPTION = "Formats free-form ILE RPG source files (**FREE, extension .rpgle or .sqlrpgle) " //$NON-NLS-1$
-        + "with iRPGFormatter of this RDi (Eclipse), like 'iFormat' of their context menu, and saves them. " //$NON-NLS-1$
+        + "with iRPGFormatter of this RDi (Eclipse), like 'iFormat (RPG)' of their context menu, and saves them. " //$NON-NLS-1$
         + "It uses the iRPGFormatter settings, that apply in RDi: the ones of the project, if the file belongs to an open project " //$NON-NLS-1$
         + "of the RDi workspace with project specific settings, otherwise the ones of the workspace. " //$NON-NLS-1$
         + "Returns for each file the status (formatted, skipped e.g. because it is not **FREE, failed), whether the file changed, " //$NON-NLS-1$
