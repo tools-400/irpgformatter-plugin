@@ -119,6 +119,7 @@ Open **Window > Preferences > iRPGFormatter**. This page leads to the preference
 **Remote Systems > Remote Systems LPEX Editor > IBM i Parsers > ILE RPG > iRPGFormatter**, next to the IBM formatter settings.
 
 The preview on the right side of the page shows the effect of the settings immediately. Its colors follow the RDi theme.
+The top of the page shows the first error of the preview source or, if there is none, its first warning.
 
 ### IBM Settings
 
@@ -710,8 +711,10 @@ parentheses or freed of them:
 - Continued lines, that are aligned with the condition, are shifted with it.
 - A missing blank behind the operation code or its operation extender is added with the parentheses: `if%eof(file);` becomes
   `if (%eof(file));`, and `if(m)(a = 1);` becomes `if(m) a = 1;`.
-- In rare cases the statement is left unchanged, e.g. `if(a = 1);` without a blank, because the compiler takes the
-  parenthesis for an operation extender and rejects the statement.
+- If a blank is missing in front of the parenthesis, as in `if(a = 1);`, the parentheses are not changed and a
+  [warning](#problems) is reported. The compiler takes this parenthesis for an operation extender and rejects the statement.
+- In rare cases the parentheses stay unchanged and nothing is reported, e.g. if a literal of the condition is continued on the
+  next line.
 
 #### Casing of Operation Codes and Built-in Functions
 
@@ -784,7 +787,8 @@ can also open it with **Window > Show View > Other... > iRPGFormatter**.
   other statements are formatted. A declaration also stays unchanged, if more than its blanks and its casing would change,
   because the formatter does not understand a part of it, such as the expression in `DIM(MAX + 1)`, which the compiler
   rejects, too.
-- **Warnings**: The source is formatted, but the indentation after the reported line may be wrong.
+- **Warnings**: The source is formatted, but the indentation after the reported line may be wrong, the last statement is not
+  complete, or the [parentheses of a condition](#outer-parentheses-of-conditions) were not changed, because a blank is missing.
 - **Source not formatted**: Each declaration block, that is not closed, is an error, e.g.
   `Error on line #196: DCL-DS SYNCIFSWRF is not closed before END-PROC of line #374.` The source stays unchanged.
 - **Information messages**: A source, that is not in `**FREE` format, is skipped. An embedded SQL statement, that cannot be

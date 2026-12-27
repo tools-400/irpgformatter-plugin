@@ -173,7 +173,8 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
         settingsContainer.setLayoutData(new GridData(GridData.FILL_BOTH));
 
         // Create preview panel second (right column in grid)
-        previewPanel = new PreviewPanel(container, this::createPreviewConfig, this::setPreviewError, Preferences.getInstance());
+        previewPanel = new PreviewPanel(container, this::createPreviewConfig, this::setPreviewError, this::setPreviewWarning,
+            Preferences.getInstance());
 
         // Populate settings panel (needs previewPanel for addPreviewTrigger)
         settingsBlock = new FormatterSettingsBlock(previewPanel, preferences, this::refreshPreview);
@@ -315,6 +316,13 @@ public class IRPGFormatterPreferencePage extends PreferencePage implements IWork
     private void setPreviewError(String error) {
         previewError = error;
         updateErrorMessage();
+    }
+
+    /**
+     * Shows a warning of the preview. The page shows it, if there is no error.
+     */
+    private void setPreviewWarning(String warning) {
+        setMessage(warning, WARNING);
     }
 
     /**

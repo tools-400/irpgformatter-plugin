@@ -70,6 +70,7 @@ public class PreviewPanel implements IPropertyChangeListener {
 
     private final Supplier<FormatterConfig> configSupplier;
     private final Consumer<String> errorHandler;
+    private final Consumer<String> warningHandler;
 
     /* UI controls */
     private Group previewGroup;
@@ -105,12 +106,15 @@ public class PreviewPanel implements IPropertyChangeListener {
      *        UI controls; returns {@code null} when the UI is not yet fully
      *        initialised
      * @param errorHandler receives error messages (or {@code null} to clear)
+     * @param warningHandler receives warnings (or {@code null} to clear)
      * @param preferences used only for initial default values
      */
-    public PreviewPanel(Composite parent, Supplier<FormatterConfig> configSupplier, Consumer<String> errorHandler, Preferences preferences) {
+    public PreviewPanel(Composite parent, Supplier<FormatterConfig> configSupplier, Consumer<String> errorHandler, Consumer<String> warningHandler,
+        Preferences preferences) {
 
         this.configSupplier = configSupplier;
         this.errorHandler = errorHandler;
+        this.warningHandler = warningHandler;
 
         createPreviewPanel(parent, preferences);
 
@@ -423,8 +427,8 @@ public class PreviewPanel implements IPropertyChangeListener {
                     // Entering edit mode: show raw/unformatted source
                     previewGroup.setText(Messages.Label_Preview_Edit);
                     previewViewer.getDocument().set(getCurrentRawSource());
-                    // Clear error message
-                    errorHandler.accept(null);
+                    // Clear error message and warning
+                    showMessages(null, null);
                 } else {
                     // Leaving edit mode: capture raw source, then format
                     setCurrentRawSource(previewViewer.getDocument().get());
@@ -530,7 +534,7 @@ public class PreviewPanel implements IPropertyChangeListener {
             String rawSource = getCurrentRawSource();
             if (rawSource == null || rawSource.isEmpty()) {
                 previewViewer.getDocument().set("");
-                errorHandler.accept(null);
+                showMessages(null, null);
                 return;
             }
 
@@ -545,14 +549,14 @@ public class PreviewPanel implements IPropertyChangeListener {
             if (e instanceof RuntimeException) {
                 IRpgleFormatterPlugin.logError("Unexpected error while formatting the preview.", e);
             }
-            errorHandler.accept(ExceptionUtils.getLocalizedMessage(e));
+            showMessages(ExceptionUtils.getLocalizedMessage(e), null);
         }
     }
 
     /**
      * Formats the raw source with the line width of the preview and the start
      * column of the configuration, e.g. of the project, and shows the first
-     * error or clears the error message.
+     * error and the first warning or clears them.
      */
     private FormattedResult formatSource(String rawSource, FormatterConfig config) throws RpgleFormatterException {
 
@@ -564,15 +568,23 @@ public class PreviewPanel implements IPropertyChangeListener {
         String[] unformatted = rawSource.split("\n");
         FormattedResult newResult = previewFormatter.format(new TextLinesInput(unformatted), defaultIndent);
 
-        if (previewFormatter.getErrorCount() == 0) {
-            errorHandler.accept(null);
-        } else {
-            // Surface the concrete reason inline (no modal dialog —
-            // would be intrusive while the user adjusts the spinner).
-            errorHandler.accept(previewFormatter.getErrors().get(0).getMessage());
-        }
+        // Surface the concrete reason inline (no modal dialog — would be
+        // intrusive while the user adjusts the spinner).
+        showMessages(getFirstMessage(previewFormatter.getErrorMessages()), getFirstMessage(previewFormatter.getWarningMessages()));
 
         return newResult;
+    }
+
+    private static String getFirstMessage(String[] messages) {
+        return messages.length == 0 ? null : messages[0];
+    }
+
+    /**
+     * Shows an error and a warning on the page, <code>null</code> clears them.
+     */
+    private void showMessages(String error, String warning) {
+        errorHandler.accept(error);
+        warningHandler.accept(warning);
     }
 
     /**

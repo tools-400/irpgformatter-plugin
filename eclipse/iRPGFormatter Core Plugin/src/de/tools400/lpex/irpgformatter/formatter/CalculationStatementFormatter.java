@@ -36,6 +36,7 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
 final class CalculationStatementFormatter {
 
     private final FormatterConfig config;
+    private final List<FormatError> warnings;
     private final List<FormatError> informations;
     private final EmbeddedSqlFormatter embeddedSqlFormatter;
     private final ConditionParenthesesRule conditionParenthesesRule;
@@ -45,11 +46,14 @@ final class CalculationStatementFormatter {
      * Creates a formatter of the calculation statements.
      *
      * @param config - the formatter configuration
+     * @param warnings - receives the reason, why the parentheses of a condition
+     *        were not changed
      * @param informations - receives the reason, why an embedded SQL statement
      *        is only indented
      */
-    CalculationStatementFormatter(FormatterConfig config, List<FormatError> informations) {
+    CalculationStatementFormatter(FormatterConfig config, List<FormatError> warnings, List<FormatError> informations) {
         this.config = config;
+        this.warnings = warnings;
         this.informations = informations;
         this.embeddedSqlFormatter = new EmbeddedSqlFormatter(config);
         this.conditionParenthesesRule = new ConditionParenthesesRule(config);
@@ -78,7 +82,14 @@ final class CalculationStatementFormatter {
         }
         lines = calculationCasingRule.apply(lines);
 
-        return indent(statement, lines, false, indent, endColumn);
+        List<String> indentedLines = indent(statement, lines, false, indent, endColumn);
+        if (ConditionParenthesesRule.isCondition(type) && conditionParenthesesRule.isBlankMissing(statement)) {
+            warnings.add(new FormatError(statement.getStartLineNumber(), statement.getEndLineNumber(), type, Messages
+                .bind(Messages.Warning_Warning_on_line_A_Parentheses_not_changed_Blank_missing_behind_B, statement.getStartLineNumber(), type.name()),
+                null));
+        }
+
+        return indentedLines;
     }
 
     /**

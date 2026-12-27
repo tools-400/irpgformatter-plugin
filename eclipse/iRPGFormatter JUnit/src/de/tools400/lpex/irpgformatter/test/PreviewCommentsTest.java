@@ -22,6 +22,8 @@ import org.junit.Test;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.input.TextLinesInput;
 import de.tools400.lpex.irpgformatter.preferencepages.PreviewComments;
+import de.tools400.lpex.irpgformatter.preferences.ConditionParentheses;
+import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.preferences.Preferences;
 
 /**
@@ -61,6 +63,25 @@ public class PreviewCommentsTest extends AbstractTestCase {
 
         for (String comment : getAllComments()) {
             assertTrue("Missing in the formatted preview: " + comment, PreviewComments.findLine(lines, comment) >= 0);
+        }
+    }
+
+    /**
+     * The page shows the first warning of the preview.
+     */
+    @Test
+    public void defaultPreviewSource_hasNoWarnings() throws Exception {
+
+        for (ConditionParentheses style : ConditionParentheses.values()) {
+            FormatterConfig config = createFormatterConfig();
+            config.setConditionParentheses(style);
+            RpgleFormatter formatter = new RpgleFormatter(config);
+            formatter.setSourceLength(100);
+
+            formatter.format(new TextLinesInput(getDefaultPreviewSource()), 0);
+
+            assertEquals(style.name(), 0, formatter.getErrorCount());
+            assertEquals(style.name(), 0, formatter.getWarningCount());
         }
     }
 

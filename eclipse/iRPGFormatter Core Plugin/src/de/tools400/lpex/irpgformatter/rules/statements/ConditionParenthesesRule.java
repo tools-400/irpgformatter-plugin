@@ -49,7 +49,8 @@ import de.tools400.lpex.irpgformatter.utils.StringUtils;
  * <li>a literal is continued on the next line,</li>
  * <li>a parenthesis, that is not the operation extender <code>(M)</code> or
  * <code>(R)</code>, follows the operation code without a blank: the compiler
- * takes it for an invalid operation extender.</li>
+ * takes it for an invalid operation extender, see
+ * {@link #isBlankMissing(CollectedStatement)}.</li>
  * </ul>
  * </p>
  */
@@ -59,7 +60,7 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
         StatementType.DOW, StatementType.DOU);
 
     /** The only valid extenders of a condition */
-    private static final Set<String> EXTENDERS = new HashSet<>(Arrays.asList("", "(M)", "(R)"));
+    private static final Set<String> EXTENDERS = new HashSet<>(Arrays.asList("(M)", "(R)"));
 
     private final FormatterConfig config;
 
@@ -73,6 +74,27 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
      */
     public static boolean isCondition(StatementType type) {
         return CONDITION_TYPES.contains(type);
+    }
+
+    /**
+     * Returns <code>true</code>, if the parentheses of the statement are not
+     * changed, because a blank is missing between the operation code and the
+     * opening parenthesis, such as in {@code if(a = 1);}.
+     *
+     * @param statement - an <code>IF</code>, <code>ELSEIF</code>,
+     *        <code>WHEN</code>, <code>DOW</code> or <code>DOU</code> statement
+     * @return always <code>false</code>, if the preference is "Off"
+     */
+    public boolean isBlankMissing(CollectedStatement statement) {
+
+        if (config.getConditionParentheses() == ConditionParentheses.OFF) {
+            return false;
+        }
+
+        List<List<RpgToken>> tokens = RpgLexer.tokenize(statement.getOriginalStatements());
+        OperationCode operationCode = OperationCode.find(tokens.get(0));
+
+        return operationCode != null && isBlankMissing(tokens, operationCode);
     }
 
     /**
@@ -93,7 +115,7 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
 
         List<List<RpgToken>> tokens = RpgLexer.tokenize(lines);
         OperationCode operationCode = OperationCode.find(tokens.get(0));
-        if (operationCode == null || !EXTENDERS.contains(operationCode.getExtender())) {
+        if (operationCode == null || isBlankMissing(tokens, operationCode)) {
             return lines;
         }
 
@@ -106,9 +128,6 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
 
         int startColumn = code.get(0).getStart();
         boolean isBehindBlank = Character.isWhitespace(lines.get(0).charAt(startColumn - 1));
-        if (code.get(0).is(RpgToken.Type.OPEN_BRACKET) && !isBehindBlank && operationCode.getExtender().isEmpty()) {
-            return lines;
-        }
 
         // Skip all outer parentheses
         int innerStart = 0;
@@ -156,6 +175,25 @@ public class ConditionParenthesesRule implements RpgleSourceConstants {
         }
 
         return result;
+    }
+
+    /**
+     * Returns <code>true</code>, if a parenthesis, that is no valid operation
+     * extender, follows the operation code directly. In {@code if(m);} the
+     * parenthesis is the condition, because no other one follows.
+     *
+     * @param tokens - the tokens of all lines of the statement
+     */
+    private static boolean isBlankMissing(List<List<RpgToken>> tokens, OperationCode operationCode) {
+
+        int next = operationCode.getNumTokens();
+        if (!operationCode.getExtender().isEmpty()) {
+            return !EXTENDERS.contains(operationCode.getExtender()) || findTerminatingSemicolon(getCode(tokens, next)) == 0;
+        }
+
+        List<RpgToken> firstLine = tokens.get(0);
+
+        return next < firstLine.size() && firstLine.get(next).is(RpgToken.Type.OPEN_BRACKET);
     }
 
     private void replace(List<String> lines, int lineIndex, int fromColumn, int toColumn, String replacement) {

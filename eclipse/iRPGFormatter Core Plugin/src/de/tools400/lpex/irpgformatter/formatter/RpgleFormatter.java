@@ -92,7 +92,7 @@ public class RpgleFormatter implements ILineNumberProvider {
         this.sortConstValueToEndRule = new SortConstValueToEndRule(config);
         this.removeEmptyCommentLinesRule = new RemoveEmptyCommentLinesRule();
         this.removeEmptyLinesBeforeDclPiRule = new RemoveEmptyLinesBeforeDclPiRule();
-        this.calculationStatementFormatter = new CalculationStatementFormatter(config, informations);
+        this.calculationStatementFormatter = new CalculationStatementFormatter(config, warnings, informations);
     }
 
     public static boolean isSupportedSourceType(String sourceType) {
@@ -601,8 +601,10 @@ public class RpgleFormatter implements ILineNumberProvider {
 
     /**
      * Returns the warnings of the last {@link #format(IRpgleInput, int)} call,
-     * such as a conditional group, whose branches end with different blocks.
-     * Unlike errors, warnings do not leave statements unchanged.
+     * such as a conditional group, whose branches end with different blocks, or
+     * a condition, whose parentheses were not changed, because a blank is
+     * missing in front of them. Unlike errors, warnings do not leave statements
+     * unchanged.
      *
      * @return an unmodifiable list of formatting warnings
      */

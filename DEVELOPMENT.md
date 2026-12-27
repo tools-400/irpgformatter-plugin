@@ -575,6 +575,9 @@ New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) n
   same with `ELSEIF`, `WHEN`, `DOW` and `DOU`. Only `(M)` or `(R)` without blanks is a valid extender, `if(m)a;` and
   `if(m)(x=y);` compile. Without an extender, `if%len(c)=1;`, `if'a'=c;`, `if*in01;`, `if+1=n;`, `if.5=n;` and `if,5=n;`
   compile, but `if-1=n;` is taken as an assignment (RNF5347), as is `dow-=2;`.
+* IBM i 7.5, 2026-12-27 (TGTRLS `V7R3M0`): `if((a) and (b));` is rejected, too (RNF5048), the same with `ELSEIF`, `WHEN`,
+  `DOW` and `DOU`, as is an assignment to an array with the name of the operation code, e.g. `when(1) = 2;`. It needs an
+  `EVAL`. A parenthesis on the line below the operation code compiles. The warning about the missing blank relies on this.
 * RDi 9.8: `LpexView.elementText()` returns `null` behind the last element.
 * LPEX 4.6.12, 4.23.5 and 4.31.5 (RDi 9.6, 9.8 and 9.9), 2026-11-20: show elements, e.g. the messages of the syntax check
   of RDi, are elements, but no lines of the document. `queryInt("lines")` does not count them, `elementOfLine()` returns

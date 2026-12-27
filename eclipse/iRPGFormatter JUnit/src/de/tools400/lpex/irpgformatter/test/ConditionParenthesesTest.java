@@ -11,6 +11,8 @@ package de.tools400.lpex.irpgformatter.test;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
+import java.util.Locale;
+
 import org.junit.Before;
 import org.junit.Test;
 
@@ -18,6 +20,7 @@ import de.tools400.lpex.irpgformatter.formatter.RpgleFormatter;
 import de.tools400.lpex.irpgformatter.formatter.RpgleFormatterException;
 import de.tools400.lpex.irpgformatter.input.TextLinesInput;
 import de.tools400.lpex.irpgformatter.preferences.ConditionParentheses;
+import de.tools400.lpex.irpgformatter.preferences.KeywordCasingStyle;
 
 /**
  * Unit tests for the outer parentheses of the conditions of IF, ELSEIF, WHEN,
@@ -252,6 +255,97 @@ public class ConditionParenthesesTest extends AbstractTestCase {
     }
 
     @Test
+    public void blankMissing_isReportedAsWarning() throws RpgleFormatterException {
+
+        for (ConditionParentheses style : new ConditionParentheses[] { ConditionParentheses.WITH_PARENTHESES,
+            ConditionParentheses.WITHOUT_PARENTHESES }) {
+            setStyle(style);
+            for (String opCode : OPERATION_CODES) {
+                assertBlankMissing(opCode, opCode + "((%parms() >= 2) and (a = *on));");
+                assertBlankMissing(opCode, opCode + "(a=b) or (c=d);");
+                assertBlankMissing(opCode, opCode + "(found);");
+                assertBlankMissing(opCode, opCode + "(e) and b;");
+                assertBlankMissing(opCode, opCode + "(m);");
+                assertBlankMissing(opCode, opCode + "(R); // comment");
+            }
+        }
+    }
+
+    /**
+     * Only the parentheses stay unchanged, the statement is indented and gets
+     * the casing of the preferences. The warning has the line of the source.
+     */
+    @Test
+    public void blankMissing_statementIsFormatted() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITH_PARENTHESES);
+        formatter.getConfig().setFormatOperationCodesAndBuiltInFunctions(true);
+        formatter.getConfig().setKeywordCasingStyle(KeywordCasingStyle.LOWERCASE);
+
+        // @formatter:off
+        String[] result = format(
+            "dow a = 1;",
+            "IF((%PARMS() >= 2)",
+            "   and (b = 'x+",
+            "            y'));",
+            "endif;",
+            "enddo;"
+        );
+        // @formatter:on
+
+        assertEquals("dow (a = 1);", result[0]);
+        assertEquals("  if((%parms() >= 2)", result[1]);
+        assertEquals(1, formatter.getWarningCount());
+        assertEquals(2, formatter.getWarnings().get(0).getStartLineNumber());
+        assertEquals(4, formatter.getWarnings().get(0).getEndLineNumber());
+        assertEquals(0, formatter.getErrorCount());
+    }
+
+    @Test
+    public void blankMissing_off_isNotReported() throws RpgleFormatterException {
+
+        format("if((a = 1) and (b = 2));", "endif;");
+
+        assertEquals(0, formatter.getWarningCount());
+    }
+
+    @Test
+    public void blankMissing_lineTooLong_isReportedAsErrorOnly() throws RpgleFormatterException {
+
+        setStyle(ConditionParentheses.WITH_PARENTHESES);
+        formatter.setSourceLength(12);
+
+        String[] result = format("dow a = 1;", "if((a = 1));", "endif;", "enddo;");
+
+        assertEquals("if((a = 1));", result[1]);
+        assertEquals(1, formatter.getErrorCount());
+        assertEquals(0, formatter.getWarningCount());
+    }
+
+    /**
+     * Conditions, that the compiler accepts, and assignments to a field, that
+     * has the name of an operation code.
+     */
+    @Test
+    public void noBlankMissing_isNotReported() throws RpgleFormatterException {
+
+        for (ConditionParentheses style : ConditionParentheses.values()) {
+            setStyle(style);
+            for (String opCode : OPERATION_CODES) {
+                assertNoWarning(opCode + " ((a = 1) and (b = 2));");
+                assertNoWarning(opCode + "(m)(found) and x;");
+                assertNoWarning(opCode + "(R) ((a = 1));");
+                assertNoWarning(opCode + "(m)", "  found;");
+                assertNoWarning(opCode + "(R) // comment", "  // comment", "  (found);");
+                assertNoWarning(opCode + "%parms() >= 2;");
+                assertNoWarning(opCode, "((found) and x);");
+                assertNoWarning("eval " + opCode + "(1) = 2;");
+                assertNoWarning(opCode + "# = (1);");
+            }
+        }
+    }
+
+    @Test
     public void assignmentToNameOfOperationCode_isNoCondition() throws RpgleFormatterException {
 
         for (ConditionParentheses style : ConditionParentheses.values()) {
@@ -386,6 +480,20 @@ public class ConditionParenthesesTest extends AbstractTestCase {
     private void assertStatement(String expected, String source) throws RpgleFormatterException {
         assertEquals(expected, format(source)[0].trim());
         assertEquals(expected, format(expected)[0].trim());
+    }
+
+    private void assertBlankMissing(String opCode, String source) throws RpgleFormatterException {
+
+        assertEquals(source, format(source)[0].trim());
+
+        assertEquals(source, 1, formatter.getWarningCount());
+        assertEquals("Warning on line #1: The parentheses of the condition were not changed, because a blank is missing between "
+            + opCode.toUpperCase(Locale.ROOT) + " and the parenthesis.", formatter.getWarningMessages()[0]);
+    }
+
+    private void assertNoWarning(String... source) throws RpgleFormatterException {
+        format(source);
+        assertEquals(String.join(" ", source), 0, formatter.getWarningCount());
     }
 
     private String[] format(String... source) throws RpgleFormatterException {
