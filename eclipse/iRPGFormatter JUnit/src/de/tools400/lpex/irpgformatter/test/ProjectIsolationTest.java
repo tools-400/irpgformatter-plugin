@@ -36,6 +36,7 @@ import de.tools400.lpex.irpgformatter.preferences.FormatterConfig;
 import de.tools400.lpex.irpgformatter.preferences.ParameterSpacingStyle;
 import de.tools400.lpex.irpgformatter.preferences.PreferenceStoreProvider;
 import de.tools400.lpex.irpgformatter.preferences.Preferences;
+import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
 
 /**
  * The result of a source of a project with settings of its own depends on the
@@ -155,27 +156,28 @@ public class ProjectIsolationTest extends AbstractTestCase {
     // --- Word lists ---
 
     /**
-     * LIKEDS tells, that a data structure has no END-DS: this is the syntax of
-     * RPG and does not depend on the word list of the workspace.
+     * An original cannot be missing in the workspace: the whole list of a
+     * former version without LIKEDS gets it back. The project is not affected.
      */
     @Test
-    public void format_likedsMissingInWorkspace_formatsSource() throws RpgleFormatterException {
+    public void format_likedsMissingInWholeListOfWorkspace_formatsSource() throws RpgleFormatterException {
 
-        Preferences.getInstance().setKeywords(without(Preferences.getInstance().getKeywords(), "LIKEDS"));
+        PreferenceStoreProvider.setTestValue("keywords", KeywordUtils.keywordsToString(without(Preferences.getInstance().getKeywords(), "LIKEDS")));
 
+        assertTrue(Preferences.getInstance().getKeywords().containsKey("LIKEDS"));
         assertArrayEquals(new String[] { "dcl-ds a likeds(b);", "dcl-s x char(1);" }, format("DCL-DS a LIKEDS(b);", "DCL-S x CHAR(1);"));
     }
 
     /**
-     * A word, that the project removed from its list, keeps its spelling, and
-     * the source is formatted nevertheless.
+     * Versions 2.3 and 2.4 could remove a word from the list of a project. An
+     * original cannot be removed any more: the removal is ignored.
      */
     @Test
-    public void format_likedsRemovedInProject_keepsSpelling() throws RpgleFormatterException {
+    public void format_likedsRemovedByFormerVersion_isFormatted() throws RpgleFormatterException {
 
         projectFile.put("keywordChanges", "LIKEDS=\n");
 
-        assertArrayEquals(new String[] { "dcl-ds a LikeDS(b);", "dcl-s x char(1);" }, format("DCL-DS a LikeDS(b);", "DCL-S x CHAR(1);"));
+        assertArrayEquals(new String[] { "dcl-ds a likeds(b);", "dcl-s x char(1);" }, format("DCL-DS a LikeDS(b);", "DCL-S x CHAR(1);"));
     }
 
     @Test
@@ -215,7 +217,9 @@ public class ProjectIsolationTest extends AbstractTestCase {
 
     /**
      * Returns the file of a project with values of all settings, that differ
-     * from the default values, and with all kinds of changes of a word list.
+     * from the default values, and with all kinds of changes of a word list:
+     * another spelling, an added word and the removal of an original by version
+     * 2.3 or 2.4, which is ignored.
      */
     private static Map<String, String> createProjectFile() {
 
@@ -246,7 +250,8 @@ public class ProjectIsolationTest extends AbstractTestCase {
 
     /**
      * Changes every setting of RDi and of the workspace and every word list:
-     * one word is missing, one has another spelling and one is new.
+     * one word has another spelling and one is new. An original cannot be
+     * removed.
      */
     private static void changeEnvironment() {
 
@@ -284,20 +289,19 @@ public class ProjectIsolationTest extends AbstractTestCase {
         workspace.setFormatDeclarations(!workspace.isFormatDeclarations());
         workspace.setCalculationFormatter(CalculationFormatter.OFF);
 
-        workspace.setDataTypes(changeWordList(workspace.getDataTypes(), "INT", "VARCHAR"));
-        workspace.setDeclarationTypes(changeWordList(workspace.getDeclarationTypes(), "END-PI", "DCL-S"));
-        workspace.setKeywords(changeWordList(workspace.getKeywords(), "LIKEDS", "INZ"));
-        workspace.setSpecialWords(changeWordList(workspace.getSpecialWords(), "*OMIT", "*NOPASS"));
-        workspace.setOperationCodes(changeWordList(workspace.getOperationCodes(), "CLEAR", "RETURN"));
-        workspace.setBuiltInFunctions(changeWordList(workspace.getBuiltInFunctions(), "%SCAN", "%TRIM"));
+        workspace.setDataTypes(changeWordList(workspace.getDataTypes(), "VARCHAR"));
+        workspace.setDeclarationTypes(changeWordList(workspace.getDeclarationTypes(), "DCL-S"));
+        workspace.setKeywords(changeWordList(workspace.getKeywords(), "INZ"));
+        workspace.setSpecialWords(changeWordList(workspace.getSpecialWords(), "*NOPASS"));
+        workspace.setOperationCodes(changeWordList(workspace.getOperationCodes(), "RETURN"));
+        workspace.setBuiltInFunctions(changeWordList(workspace.getBuiltInFunctions(), "%TRIM"));
     }
 
-    private static Map<String, String> changeWordList(Map<String, String> wordList, String missingWord, String changedWord) {
+    private static Map<String, String> changeWordList(Map<String, String> wordList, String changedWord) {
 
-        assertTrue(missingWord, wordList.containsKey(missingWord));
         assertTrue(changedWord, wordList.containsKey(changedWord));
 
-        Map<String, String> changed = with(without(wordList, missingWord), changedWord, changedWord.toUpperCase(Locale.ROOT));
+        Map<String, String> changed = with(wordList, changedWord, changedWord.toUpperCase(Locale.ROOT));
         assertFalse(changed.containsKey("NEWWORD"));
         changed.put("NEWWORD", "NewWord");
 

@@ -144,6 +144,23 @@ public final class PreferenceStoreProvider {
     }
 
     /**
+     * Returns a value of the test preference store, as the file of the
+     * preferences would contain it, see {@link #setTestValue(String, boolean)}.
+     *
+     * @return the value or <code>null</code>, if the store has no value
+     * @throws IllegalStateException if test mode is not enabled
+     */
+    public static String getTestValue(String name) {
+
+        IPreferenceStore store = getTestPreferenceStore();
+        if (store.isDefault(name)) {
+            return null;
+        }
+
+        return store.getString(name);
+    }
+
+    /**
      * Sets a value of the test store of the IBM preferences, for example the
      * style of <i>Automatic closure of control block</i>. Unlike
      * {@link #getIbmPreferenceStore()}, the tests can call it without the type

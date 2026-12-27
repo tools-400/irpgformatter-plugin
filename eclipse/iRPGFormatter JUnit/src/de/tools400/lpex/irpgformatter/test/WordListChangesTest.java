@@ -18,19 +18,28 @@ import org.junit.Test;
 import de.tools400.lpex.irpgformatter.preferences.WordListChanges;
 
 /**
- * Checks the changes of a word list, that a project stores instead of the
- * complete list.
+ * Checks the changes of a word list, that the workspace and a project store
+ * instead of the complete list.
  */
 public class WordListChangesTest extends AbstractTestCase {
 
     private static final Map<String, String> DEFAULTS = wordList("CHAR", "Char", "LIKEDS", "LikeDs", "OPDESC", "OpDesc");
 
     @Test
-    public void apply_changesAddsAndRemovesWords() {
+    public void apply_changesSpellingsAndAddsWords() {
 
-        Map<String, String> changes = wordList("LIKEDS", "lIkEdS", "MYWORD", "MyWord", "OPDESC", "");
+        Map<String, String> changes = wordList("LIKEDS", "lIkEdS", "MYWORD", "MyWord");
 
-        assertEquals(wordList("CHAR", "Char", "LIKEDS", "lIkEdS", "MYWORD", "MyWord"), WordListChanges.apply(DEFAULTS, changes));
+        assertEquals(wordList("CHAR", "Char", "LIKEDS", "lIkEdS", "MYWORD", "MyWord", "OPDESC", "OpDesc"), WordListChanges.apply(DEFAULTS, changes));
+    }
+
+    /**
+     * Versions 2.3 and 2.4 stored an empty spelling for a removed word. An
+     * original cannot be removed: it keeps its default spelling.
+     */
+    @Test
+    public void apply_ignoresRemovalOfFormerVersion() {
+        assertEquals(DEFAULTS, WordListChanges.apply(DEFAULTS, wordList("OPDESC", "", "UNKNOWN", "")));
     }
 
     @Test
@@ -41,40 +50,51 @@ public class WordListChangesTest extends AbstractTestCase {
         assertEquals("NewWord", WordListChanges.apply(laterDefaults, wordList("LIKEDS", "lIkEdS")).get("NEWWORD"));
     }
 
+    /**
+     * A word, that the user added, becomes an original, when a later version
+     * adds it to the default list. The spelling of the user stays.
+     */
     @Test
-    public void update_returnsOnlyDifferences() {
+    public void apply_keepsSpellingOfAddedWordOfLaterDefaultList() {
 
-        Map<String, String> edited = wordList("CHAR", "Char", "LIKEDS", "lIkEdS", "MYWORD", "MyWord");
+        Map<String, String> laterDefaults = wordList("CHAR", "Char", "LIKEDS", "LikeDs", "OPDESC", "OpDesc", "MYWORD", "Myword");
 
-        assertEquals(wordList("LIKEDS", "lIkEdS", "MYWORD", "MyWord", "OPDESC", ""), WordListChanges.update(DEFAULTS, wordList(), edited));
+        assertEquals("MyWord", WordListChanges.apply(laterDefaults, wordList("MYWORD", "MyWord")).get("MYWORD"));
     }
 
     @Test
-    public void update_withDefaultSpelling_removesChange() {
-        assertEquals(wordList(), WordListChanges.update(DEFAULTS, wordList("LIKEDS", "lIkEdS", "OPDESC", ""), DEFAULTS));
+    public void diff_returnsOnlyDifferences() {
+
+        Map<String, String> edited = wordList("CHAR", "Char", "LIKEDS", "lIkEdS", "MYWORD", "MyWord", "OPDESC", "OpDesc");
+
+        assertEquals(wordList("LIKEDS", "lIkEdS", "MYWORD", "MyWord"), WordListChanges.diff(DEFAULTS, edited));
+    }
+
+    @Test
+    public void diff_ofDefaultList_isEmpty() {
+        assertEquals(wordList(), WordListChanges.diff(DEFAULTS, DEFAULTS));
     }
 
     /**
-     * A later version removed one of its new words. This version does not know
-     * the word and must not remove the change, when the page is only saved.
+     * An original cannot be removed. A word, that is missing in the list, e.g.
+     * in the whole list of a former version, is no change.
      */
     @Test
-    public void update_keepsRemovalOfUnknownWord() {
-
-        Map<String, String> changes = wordList("NEWWORD", "");
-
-        assertEquals(changes, WordListChanges.update(DEFAULTS, changes, WordListChanges.apply(DEFAULTS, changes)));
+    public void diff_ignoresMissingOriginal() {
+        assertEquals(wordList("MYWORD", "MyWord"), WordListChanges.diff(DEFAULTS, wordList("CHAR", "Char", "MYWORD", "MyWord")));
     }
 
     /**
-     * A former version added a word, that is a default word of this version.
+     * The changes of a project, that an older version stored, after the new
+     * version saved them without an edit: a removal and a spelling, that is the
+     * default spelling of this version, are gone.
      */
     @Test
-    public void update_keepsAdditionOfDefaultWord() {
+    public void diff_ofAppliedChangesOfFormerVersion_returnsOnlyRealChanges() {
 
-        Map<String, String> changes = wordList("CHAR", "Char");
+        Map<String, String> formerChanges = wordList("CHAR", "Char", "LIKEDS", "", "MYWORD", "MyWord");
 
-        assertEquals(changes, WordListChanges.update(DEFAULTS, changes, WordListChanges.apply(DEFAULTS, changes)));
+        assertEquals(wordList("MYWORD", "MyWord"), WordListChanges.diff(DEFAULTS, WordListChanges.apply(DEFAULTS, formerChanges)));
     }
 
     /**
@@ -91,26 +111,27 @@ public class WordListChangesTest extends AbstractTestCase {
     }
 
     /**
-     * A default word, that is missing in the profile, does not change: it stays
-     * removed or keeps its spelling. The project gets the other words of the
-     * profile and loses an own word, that the profile does not contain.
+     * A default word, that is missing in the profile, does not change: it keeps
+     * its spelling. The editor gets the other words of the profile and loses an
+     * own word, that the profile does not contain.
      */
     @Test
     public void takeOver_keepsWordsMissingInProfile() {
 
-        Map<String, String> current = wordList("CHAR", "Char", "LIKEDS", "LIKEds", "OWNWORD", "OwnWord");
+        Map<String, String> current = wordList("CHAR", "Char", "LIKEDS", "LIKEds", "OPDESC", "OpDesc", "OWNWORD", "OwnWord");
         Map<String, String> profile = wordList("CHAR", "CHAR", "MYWORD", "MyWord");
 
-        assertEquals(wordList("CHAR", "CHAR", "LIKEDS", "LIKEds", "MYWORD", "MyWord"), WordListChanges.takeOver(DEFAULTS, current, profile));
+        assertEquals(wordList("CHAR", "CHAR", "LIKEDS", "LIKEds", "MYWORD", "MyWord", "OPDESC", "OpDesc"),
+            WordListChanges.takeOver(DEFAULTS, current, profile));
     }
 
     /**
-     * The import of the own profile of a project changes nothing.
+     * The import of the own profile changes nothing.
      */
     @Test
     public void takeOver_ofSameList_changesNothing() {
 
-        Map<String, String> current = wordList("CHAR", "Char", "LIKEDS", "lIkEdS", "MYWORD", "MyWord");
+        Map<String, String> current = wordList("CHAR", "Char", "LIKEDS", "lIkEdS", "MYWORD", "MyWord", "OPDESC", "OpDesc");
 
         assertEquals(current, WordListChanges.takeOver(DEFAULTS, current, current));
     }

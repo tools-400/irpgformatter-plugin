@@ -220,7 +220,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
     /**
      * The file of the project contains only the changes of a word list, with
-     * the same line separator on every system.
+     * the same line separator on every system. An original, that is missing in
+     * the list, cannot be removed: it keeps its default spelling.
      */
     @Test
     public void setKeywords_ofProject_storesOnlyChanges() {
@@ -232,19 +233,37 @@ public class ProjectPreferencesTest extends AbstractTestCase {
 
         project.setKeywords(keywords);
 
+        keywords.put("OPDESC", project.getDefaultKeywords().get("OPDESC"));
         assertEquals(keywords, project.getKeywords());
-        assertEquals("LIKEDS=lIkEdS\nMYWORD=MyWord\nOPDESC=\n", project.getProjectSettingValues().get("keywordChanges"));
+        assertEquals("LIKEDS=lIkEdS\nMYWORD=MyWord\n", project.getProjectSettingValues().get("keywordChanges"));
         assertEquals(workspace.getDefaultKeywords(), workspace.getKeywords());
     }
 
     @Test
     public void setKeywords_ofProject_withDefaultList_removesChanges() {
 
-        project.setKeywords(singleKeyword("INZ", "InZ"));
+        project.setKeywords(withDefaults(project.getDefaultKeywords(), "INZ", "InZ"));
         project.setKeywords(project.getDefaultKeywords());
 
         assertNull(project.getProjectSettingValues().get("keywordChanges"));
         assertEquals(project.getDefaultKeywords(), project.getKeywords());
+    }
+
+    /**
+     * "Use Default List" empties the changes completely: also the removal of an
+     * original by version 2.3 or 2.4 and a spelling, that is the default
+     * spelling of this version.
+     */
+    @Test
+    public void setKeywords_ofProject_withDefaultList_removesChangesOfFormerVersion() {
+
+        Map<String, String> file = new LinkedHashMap<>();
+        file.put("keywordChanges", "LIKEDS=\nNOMAIN=NoMain\n");
+        Preferences former = PreferenceStoreProvider.createTestProjectPreferences(file);
+
+        former.setKeywords(former.getDefaultKeywords());
+
+        assertNull(former.getProjectSettingValues().get("keywordChanges"));
     }
 
     /**
@@ -260,12 +279,12 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         project.setOperationCodes(singleKeyword("SETLL", "SETLL"));
         project.setBuiltInFunctions(singleKeyword("%SUBDT", "%SUBDT"));
 
-        assertEquals(singleKeyword("CHAR", "CHAR"), project.getDataTypes());
-        assertEquals(singleKeyword("DCL-S", "dcl-S"), project.getDeclarationTypes());
-        assertEquals(singleKeyword("INZ", "inZ"), project.getKeywords());
-        assertEquals(singleKeyword("*NOPASS", "*NOPASS"), project.getSpecialWords());
-        assertEquals(singleKeyword("SETLL", "SETLL"), project.getOperationCodes());
-        assertEquals(singleKeyword("%SUBDT", "%SUBDT"), project.getBuiltInFunctions());
+        assertEquals(withDefaults(project.getDefaultDataTypes(), "CHAR", "CHAR"), project.getDataTypes());
+        assertEquals(withDefaults(project.getDefaultDeclarationTypes(), "DCL-S", "dcl-S"), project.getDeclarationTypes());
+        assertEquals(withDefaults(project.getDefaultKeywords(), "INZ", "inZ"), project.getKeywords());
+        assertEquals(withDefaults(project.getDefaultSpecialWords(), "*NOPASS", "*NOPASS"), project.getSpecialWords());
+        assertEquals(withDefaults(project.getDefaultOperationCodes(), "SETLL", "SETLL"), project.getOperationCodes());
+        assertEquals(withDefaults(project.getDefaultBuiltInFunctions(), "%SUBDT", "%SUBDT"), project.getBuiltInFunctions());
     }
 
     // --- File of the project ---
@@ -1132,6 +1151,17 @@ public class ProjectPreferencesTest extends AbstractTestCase {
     }
 
     /**
+     * Returns the default list with the spelling of one word.
+     */
+    private static Map<String, String> withDefaults(Map<String, String> defaults, String key, String value) {
+
+        Map<String, String> keywords = new LinkedHashMap<>(defaults);
+        keywords.put(key, value);
+
+        return keywords;
+    }
+
+    /**
      * Returns <code>true</code> for a setter of a single setting, e.g.
      * <code>setMaxNameLength(int)</code>. The setter of the IBM settings has
      * tests of its own, see
@@ -1173,7 +1203,8 @@ public class ProjectPreferencesTest extends AbstractTestCase {
         } else if (type.isEnum()) {
             return type.getEnumConstants();
         } else if (type == Map.class) {
-            return new Object[] { Collections.emptyMap() };
+            // A word list: an added word changes it, the originals stay.
+            return new Object[] { Collections.singletonMap("OWNWORD", "OwnWord") };
         }
 
         throw new AssertionError("Unexpected parameter type: " + type.getName());

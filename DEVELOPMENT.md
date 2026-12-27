@@ -434,18 +434,37 @@ correspond to the ILE RPG Reference for IBM i 7.6 (SC09-2508-13) as of 2026-12-2
 to the second half of 2026, which belong to IBM i 7.6 TR3 and 7.5 TR9 (available since 2026-12-04). The chapter "What's
 New since 7.6?" and the [RPG Cafe](https://www.ibm.com/support/pages/rpg-cafe) name the enhancements of a later refresh.
 
+`resources/word_lists.properties` holds the level of the lists, that the editor shows below every list: `LEVEL`, the
+release and the Technology Refreshes of IBM i, and `DATE`, the day of the comparison with the reference (`yyyy-mm-dd`).
+Change it together with the lists.
+
 * The list of special words is used for the declarations and for the calculations. A word added for the calculations is
   formatted in the declarations, too.
-* Once a user changed a list, the preference store of the workspace holds the whole list. New entries of the defaults do
-  not reach it.
-* A project stores only its changes of the default lists (`WordListChanges`, keys `keywordChanges` etc.), one word per
-  line, an empty spelling removes the word. The line separator is always `\n`. Saving changes only the words, that were
-  edited: a change, that was made with another version and other default lists, must not get lost. If a default word is
-  missing in a list, that is taken over from the workspace or from a profile, it stays as it is in the project, because
-  the list of a former version does not contain the new words.
+* A word of a default list is an original: it cannot be removed and its key cannot be changed, only its spelling. A word,
+  that is no original, was added by the user. The origin is not stored but derived from the default lists of the running
+  version (`WordOrigin`): a word, that a user added, becomes an original, when a later version adds it to the defaults.
+* The workspace and a project store only the differences of a list to the default list (`WordListChanges`, keys
+  `keywordChanges` etc.), one word per line; the line separator is always `\n`. `diff()` computes them from the list, that
+  the editor shows, without the former value: "Use Default List" and "Restore Defaults" remove all changes, and an
+  original, that is missing in a list, is ignored. A change, that equals the default spelling of the running version, is
+  removed, when the list is saved, so that colleagues with other versions may format differently; the team uses one
+  version (`USAGE.md`).
+* Versions 2.3 and 2.4 stored an empty spelling for a removed word. `apply()` ignores it, and the next save removes it.
+* Up to version 2.4 the workspace stored the whole list under `dataTypes`, `declarationTypes`, `keywords`,
+  `keywordParameters`, `operationCodes` and `builtInFunctions`, once a user changed it. As long as such a key exists and
+  the changes do not, e.g. after an update, `WordListCache` reads its differences with `diff()`; saving the list removes
+  it. The changes apply before it: **File > Import > Preferences** with "Import all" adds the keys of the file and keeps
+  the others (tested in RDi 9.6), so that the import of an `.epf` file of this version must win over a whole list, that
+  was never saved again. An `.epf` file of version 2.4 changes the lists only, until they are saved with this version.
+  The whole list contains the default words of the version, that wrote it: words removed from the defaults by version
+  2.3.1, e.g. `*BYREF`, and former spellings, e.g. `Nomain`, appear as added or changed until "Use Default List". After
+  a downgrade to version 2.4 the workspace has the default lists.
+* A profile contains the whole lists, because a former version would read a profile with differences only as complete
+  lists. If a default word is missing in a profile, it keeps its current spelling (`takeOver()`), because the list of a
+  former version does not contain the new words.
 * `StatementIdentifier` always uses the default lists (`FormatterConfig.fromDefaultWordLists()`): `LIKEDS` tells, that a
   data structure has no `END-DS`, and `OVERLOAD`, that a prototype has no `END-PR` (ILE RPG Reference 7.3, page 459).
-  This is syntax, and a source could not be formatted, if a user removed the word.
+  This is syntax and independent of the word lists of the user.
 
 ## Translations
 

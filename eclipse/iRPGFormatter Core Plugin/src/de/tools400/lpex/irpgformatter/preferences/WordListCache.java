@@ -17,44 +17,47 @@ import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
 
 /**
  * Caches a word list of the preferences, e.g. the keywords. The list is parsed
- * again, when its value in the preference store changes, also past the setters
+ * again, when its values in the preference store change, also past the setters
  * of the preferences, e.g. when an <code>.epf</code> file is imported or the
  * file of a project is updated.
  * <p>
- * The workspace stores the whole list, a project stores only its changes of the
- * default list, see {@link WordListChanges}.
+ * The workspace and a project store only the changes of the default list, see
+ * {@link WordListChanges}. Up to version 2.4 the workspace stored the whole
+ * list under another name: it applies, as long as there are no changes, e.g.
+ * after an update. The changes apply before it, because the import of an
+ * <code>.epf</code> file of this version adds them and keeps it. Saving the
+ * list removes it.
  * </p>
  */
 final class WordListCache {
 
-    private final String name;
+    private final String formerName;
     private final String changesName;
     private final Supplier<Map<String, String>> defaults;
 
     /**
-     * The value and the list parsed from it. They are replaced together, so
+     * The values and the list parsed from them. They are replaced together, so
      * that a job, that reads the list, while the preferences are changed, gets
-     * a list, that matches a value.
+     * a list, that matches the values.
      */
     private volatile Entry entry;
 
     /**
      * Creates the cache of a word list.
      *
-     * @param name - the name of the word list in the preference store of the
-     *        workspace
-     * @param changesName - the name of the changes in the preference store of a
-     *        project
+     * @param formerName - the name of the whole list, that the workspace stored
+     *        up to version 2.4
+     * @param changesName - the name of the changes
      * @param defaults - returns the default list
      */
-    WordListCache(String name, String changesName, Supplier<Map<String, String>> defaults) {
-        this.name = name;
+    WordListCache(String formerName, String changesName, Supplier<Map<String, String>> defaults) {
+        this.formerName = formerName;
         this.changesName = changesName;
         this.defaults = defaults;
     }
 
     /**
-     * Returns the word list of the current value in the preference store.
+     * Returns the word list of the current values in the preference store.
      *
      * @param preferenceStore - the preference store
      * @param project - <code>true</code> for the preference store of a project
@@ -62,49 +65,62 @@ final class WordListCache {
      */
     Map<String, String> get(IPreferenceStore preferenceStore, boolean project) {
 
-        String value = preferenceStore.getString(project ? changesName : name);
+        String formerList = project ? "" : preferenceStore.getString(formerName);
+        String changes = preferenceStore.getString(changesName);
 
         Entry current = entry;
-        if (current == null || !current.value.equals(value)) {
-            if (project) {
-                current = new Entry(value, WordListChanges.apply(defaults.get(), WordListChanges.parse(value)));
-            } else {
-                current = new Entry(value, KeywordUtils.stringToKeywords(value));
-            }
+        if (current == null || !current.matches(formerList, changes)) {
+            current = new Entry(formerList, changes, WordListChanges.apply(defaults.get(), getChanges(formerList, changes)));
             entry = current;
         }
 
         return current.wordList;
     }
 
+    private Map<String, String> getChanges(String formerList, String changes) {
+
+        if (changes.isEmpty() && !formerList.isEmpty()) {
+            return WordListChanges.diff(defaults.get(), KeywordUtils.stringToKeywords(formerList));
+        }
+
+        return WordListChanges.parse(changes);
+    }
+
     /**
-     * Stores the word list: the workspace the whole list, a project its changes
-     * of the default list. A project without changes has no value.
+     * Stores the differences of the word list to the default list. Without
+     * differences the preferences have no value. The workspace removes the
+     * whole list of a former version.
      */
     void set(IPreferenceStore preferenceStore, boolean project, Map<String, String> wordList) {
 
-        if (!project) {
-            preferenceStore.setValue(name, KeywordUtils.keywordsToString(wordList));
-            return;
-        }
-
-        Map<String, String> changes = WordListChanges.parse(preferenceStore.getString(changesName));
-        String value = WordListChanges.toText(WordListChanges.update(defaults.get(), changes, wordList));
+        String value = WordListChanges.toText(WordListChanges.diff(defaults.get(), wordList));
         if (value.isEmpty()) {
             preferenceStore.setToDefault(changesName);
-        } else {
+        } else if (project) {
             preferenceStore.putValue(changesName, value);
+        } else {
+            preferenceStore.setValue(changesName, value);
+        }
+
+        if (!project) {
+            preferenceStore.setToDefault(formerName);
         }
     }
 
     private static final class Entry {
 
-        private final String value;
+        private final String formerList;
+        private final String changes;
         private final Map<String, String> wordList;
 
-        private Entry(String value, Map<String, String> wordList) {
-            this.value = value;
+        private Entry(String formerList, String changes, Map<String, String> wordList) {
+            this.formerList = formerList;
+            this.changes = changes;
             this.wordList = wordList;
+        }
+
+        private boolean matches(String formerList, String changes) {
+            return this.formerList.equals(formerList) && this.changes.equals(changes);
         }
     }
 }

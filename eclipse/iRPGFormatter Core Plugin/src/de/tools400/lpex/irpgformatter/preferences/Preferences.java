@@ -82,18 +82,22 @@ public final class Preferences implements RpgleSourceConstants {
     private static final String CALCULATION_FORMATTER = "formatCalculations";
     private static final String FORMAT_ON_SAVE = "formatOnSave";
 
-    private static final String DATA_TYPES = "dataTypes";
-    private static final String DECLARATION_TYPES = "declarationTypes";
-    private static final String KEYWORDS = "keywords";
-    private static final String SPECIAL_WORDS = "keywordParameters";
-    private static final String OPERATION_CODES = "operationCodes";
-    private static final String BUILT_IN_FUNCTIONS = "builtInFunctions";
     private static final String USER_KEY_ACTIONS = "userKeyActions";
 
     /*
-     * Only in the preferences of a project: the changes of the default word
-     * lists, see WordListChanges. The names differ from those of the workspace,
-     * because their values are no complete lists.
+     * Up to version 2.4 only in the preferences of the workspace: the whole
+     * word lists. They apply until the word lists are saved, see WordListCache.
+     */
+    private static final String FORMER_DATA_TYPES = "dataTypes";
+    private static final String FORMER_DECLARATION_TYPES = "declarationTypes";
+    private static final String FORMER_KEYWORDS = "keywords";
+    private static final String FORMER_SPECIAL_WORDS = "keywordParameters";
+    private static final String FORMER_OPERATION_CODES = "operationCodes";
+    private static final String FORMER_BUILT_IN_FUNCTIONS = "builtInFunctions";
+
+    /*
+     * The changes of the default word lists, in the preferences of the
+     * workspace and of a project, see WordListChanges.
      */
     private static final String DATA_TYPE_CHANGES = "dataTypeChanges";
     private static final String DECLARATION_TYPE_CHANGES = "declarationTypeChanges";
@@ -287,15 +291,15 @@ public final class Preferences implements RpgleSourceConstants {
     /** The names of the IBM settings, that the preferences have */
     private final List<String> ibmSettingNames;
 
-    private final WordListCache cachedDataTypes = new WordListCache(DATA_TYPES, DATA_TYPE_CHANGES, KeywordUtils::getDefaultDataTypes);
-    private final WordListCache cachedDeclarationTypes = new WordListCache(DECLARATION_TYPES, DECLARATION_TYPE_CHANGES,
+    private final WordListCache cachedDataTypes = new WordListCache(FORMER_DATA_TYPES, DATA_TYPE_CHANGES, KeywordUtils::getDefaultDataTypes);
+    private final WordListCache cachedDeclarationTypes = new WordListCache(FORMER_DECLARATION_TYPES, DECLARATION_TYPE_CHANGES,
         KeywordUtils::getDefaultDeclarationTypes);
-    private final WordListCache cachedKeywords = new WordListCache(KEYWORDS, KEYWORD_CHANGES, KeywordUtils::getDefaultKeywords);
-    private final WordListCache cachedKeywordParameters = new WordListCache(SPECIAL_WORDS, SPECIAL_WORD_CHANGES,
+    private final WordListCache cachedKeywords = new WordListCache(FORMER_KEYWORDS, KEYWORD_CHANGES, KeywordUtils::getDefaultKeywords);
+    private final WordListCache cachedKeywordParameters = new WordListCache(FORMER_SPECIAL_WORDS, SPECIAL_WORD_CHANGES,
         KeywordUtils::getDefaultSpecialWords);
-    private final WordListCache cachedOperationCodes = new WordListCache(OPERATION_CODES, OPERATION_CODE_CHANGES,
+    private final WordListCache cachedOperationCodes = new WordListCache(FORMER_OPERATION_CODES, OPERATION_CODE_CHANGES,
         KeywordUtils::getDefaultOperationCodes);
-    private final WordListCache cachedBuiltInFunctions = new WordListCache(BUILT_IN_FUNCTIONS, BUILT_IN_FUNCTION_CHANGES,
+    private final WordListCache cachedBuiltInFunctions = new WordListCache(FORMER_BUILT_IN_FUNCTIONS, BUILT_IN_FUNCTION_CHANGES,
         KeywordUtils::getDefaultBuiltInFunctions);
 
     private Preferences(IPreferenceStore preferenceStore, IPreferenceStore ibmPreferenceStore, boolean project, List<String> ibmSettingNames) {
@@ -1485,12 +1489,6 @@ public final class Preferences implements RpgleSourceConstants {
         preferenceStore.setDefault(CALCULATION_FORMATTER, getDefaultCalculationFormatter().name());
         preferenceStore.setDefault(FORMAT_ON_SAVE, getDefaultFormatOnSave());
         preferenceStore.setDefault(USER_KEY_ACTIONS, getDefaultUserKeyActions());
-        preferenceStore.setDefault(DATA_TYPES, getDefaultDataTypesAsString());
-        preferenceStore.setDefault(DECLARATION_TYPES, getDefaultDeclarationTypesAsString());
-        preferenceStore.setDefault(KEYWORDS, getDefaultKeywordsAsString());
-        preferenceStore.setDefault(SPECIAL_WORDS, getDefaultSpecialWordsAsString());
-        preferenceStore.setDefault(OPERATION_CODES, KeywordUtils.keywordsToString(getDefaultOperationCodes()));
-        preferenceStore.setDefault(BUILT_IN_FUNCTIONS, KeywordUtils.keywordsToString(getDefaultBuiltInFunctions()));
         preferenceStore.setDefault(MAX_NAME_LENGTH, getDefaultMaxNameLength());
         preferenceStore.setDefault(MIN_NAME_LENGTH, getDefaultMinLiteralLength());
         preferenceStore.setDefault(DEFAULT_FORMATTER_SOURCE, getDefaultPluginFormatterSource());
@@ -1623,21 +1621,5 @@ public final class Preferences implements RpgleSourceConstants {
 
     public Map<String, String> getDefaultSpecialWords() {
         return KeywordUtils.getDefaultSpecialWords();
-    }
-
-    private String getDefaultDataTypesAsString() {
-        return KeywordUtils.dataTypesToString(getDefaultDataTypes());
-    }
-
-    private String getDefaultDeclarationTypesAsString() {
-        return KeywordUtils.declarationTypesToString(getDefaultDeclarationTypes());
-    }
-
-    private String getDefaultKeywordsAsString() {
-        return KeywordUtils.keywordsToString(getDefaultKeywords());
-    }
-
-    private String getDefaultSpecialWordsAsString() {
-        return KeywordUtils.keywordsToString(getDefaultSpecialWords());
     }
 }

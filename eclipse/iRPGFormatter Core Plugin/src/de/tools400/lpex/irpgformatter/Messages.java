@@ -262,6 +262,15 @@ public class Messages extends NLS {
     public static String Error_Project_settings_incomplete_A;
     public static String Label_Use_default_list;
     public static String Tooltip_Use_default_list;
+    public static String Label_Default_spelling;
+    public static String Tooltip_Default_spelling;
+    public static String ColumnLabel_Origin;
+    public static String Label_Origin_original;
+    public static String Label_Origin_changed;
+    public static String Label_Origin_added;
+    public static String Tooltip_Spelling_of_iRPGFormatter_A;
+    public static String Label_Default_list_A_as_of_B_C_changed_D_added;
+    public static String Label_Only_the_spelling_of_a_word_of_the_default_list_can_be_changed;
     public static String Error_Project_settings_not_saved_A;
 
     public static String Label_IBM_Settings_SQL_Indent;

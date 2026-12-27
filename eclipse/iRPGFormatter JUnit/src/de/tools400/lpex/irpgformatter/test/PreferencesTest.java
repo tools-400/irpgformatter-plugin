@@ -12,6 +12,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -349,10 +350,178 @@ public class PreferencesTest extends AbstractTestCase {
         assertFalse(specialWords.isEmpty());
     }
 
+    // --- Word lists of the workspace: only the changes are stored ---
+
+    @Test
+    public void setKeywords_ofWorkspace_storesOnlyChanges() {
+
+        Preferences preferences = Preferences.getInstance();
+        Map<String, String> keywords = new LinkedHashMap<>(preferences.getKeywords());
+        keywords.put("LIKEDS", "lIkEdS");
+        keywords.put("MYWORD", "MyWord");
+
+        preferences.setKeywords(keywords);
+
+        assertEquals(keywords, preferences.getKeywords());
+        assertEquals(changes("LIKEDS", "lIkEdS", "MYWORD", "MyWord"), getStoredChanges("keywordChanges"));
+    }
+
+    /**
+     * An original cannot be removed: a word, that is missing in the list, keeps
+     * its default spelling.
+     */
+    @Test
+    public void setKeywords_ofWorkspace_withoutOriginal_keepsOriginal() {
+
+        Preferences preferences = Preferences.getInstance();
+        Map<String, String> keywords = new LinkedHashMap<>(preferences.getKeywords());
+        keywords.remove("OPDESC");
+
+        preferences.setKeywords(keywords);
+
+        assertEquals(preferences.getDefaultKeywords(), preferences.getKeywords());
+        assertNull(PreferenceStoreProvider.getTestValue("keywordChanges"));
+    }
+
+    /**
+     * The whole list of a former version applies: its changed and added words,
+     * and the originals, that it does not contain, e.g. the new words of this
+     * version.
+     */
+    @Test
+    public void getKeywords_withWholeListOfFormerVersion_returnsItsChanges() {
+
+        Preferences preferences = Preferences.getInstance();
+        PreferenceStoreProvider.setTestValue("keywords", KeywordUtils.keywordsToString(formerWholeList(preferences)));
+
+        Map<String, String> expected = new LinkedHashMap<>(preferences.getDefaultKeywords());
+        expected.put("INZ", "INZ");
+        expected.put("MYWORD", "MyWord");
+        assertEquals(expected, preferences.getKeywords());
+    }
+
+    /**
+     * The import of an .epf file of this version adds the changes and keeps
+     * the whole list of a former version: the changes apply.
+     */
+    @Test
+    public void getKeywords_withWholeListOfFormerVersionAndChanges_returnsChanges() {
+
+        Preferences preferences = Preferences.getInstance();
+        PreferenceStoreProvider.setTestValue("keywords", KeywordUtils.keywordsToString(formerWholeList(preferences)));
+        PreferenceStoreProvider.setTestValue("keywordChanges", "OPDESC=OpDeSc\n");
+
+        Map<String, String> expected = new LinkedHashMap<>(preferences.getDefaultKeywords());
+        expected.put("OPDESC", "OpDeSc");
+        assertEquals(expected, preferences.getKeywords());
+    }
+
+    /**
+     * Saving the list stores the changes of the whole list of a former version
+     * and removes the whole list.
+     */
+    @Test
+    public void setKeywords_withWholeListOfFormerVersion_removesIt() {
+
+        Preferences preferences = Preferences.getInstance();
+        PreferenceStoreProvider.setTestValue("keywords", KeywordUtils.keywordsToString(formerWholeList(preferences)));
+
+        preferences.setKeywords(preferences.getKeywords());
+
+        assertNull(PreferenceStoreProvider.getTestValue("keywords"));
+        assertEquals(changes("INZ", "INZ", "MYWORD", "MyWord"), getStoredChanges("keywordChanges"));
+    }
+
+    /**
+     * "Use Default List" and "Restore Defaults" save the default list: the
+     * whole list of a former version and the changes are removed.
+     */
+    @Test
+    public void setKeywords_withDefaultList_removesWholeListAndChanges() {
+
+        Preferences preferences = Preferences.getInstance();
+        PreferenceStoreProvider.setTestValue("keywords", KeywordUtils.keywordsToString(formerWholeList(preferences)));
+        PreferenceStoreProvider.setTestValue("keywordChanges", "INZ=InZ\n");
+
+        preferences.setKeywords(preferences.getDefaultKeywords());
+
+        assertNull(PreferenceStoreProvider.getTestValue("keywords"));
+        assertNull(PreferenceStoreProvider.getTestValue("keywordChanges"));
+        assertEquals(preferences.getDefaultKeywords(), preferences.getKeywords());
+    }
+
+    /**
+     * A word, that the user added before a later version added it to the
+     * default list with the same spelling, is removed, too.
+     */
+    @Test
+    public void setKeywords_withDefaultList_removesChangeWithDefaultSpelling() {
+
+        Preferences preferences = Preferences.getInstance();
+        PreferenceStoreProvider.setTestValue("keywordChanges", "OPDESC=OpDesc\n");
+
+        preferences.setKeywords(preferences.getDefaultKeywords());
+
+        assertNull(PreferenceStoreProvider.getTestValue("keywordChanges"));
+    }
+
+    @Test
+    public void defaultListLevel_isSet() {
+
+        assertEquals("IBM i 7.6 TR3 / 7.5 TR9", KeywordUtils.getDefaultListLevel());
+        assertNotNull(KeywordUtils.getDefaultListDate());
+    }
+
+    /**
+     * Returns the whole list of a former version: one word has another
+     * spelling, one is added and one original is missing.
+     */
+    private static Map<String, String> formerWholeList(Preferences preferences) {
+
+        Map<String, String> wordList = new LinkedHashMap<>(preferences.getDefaultKeywords());
+        wordList.put("INZ", "INZ");
+        wordList.put("MYWORD", "MyWord");
+        wordList.remove("LIKEDS");
+
+        return wordList;
+    }
+
+    private static Map<String, String> getStoredChanges(String name) {
+        return KeywordUtils.stringToKeywords(PreferenceStoreProvider.getTestValue(name));
+    }
+
+    private static Map<String, String> changes(String... wordsAndSpellings) {
+
+        Map<String, String> changes = new LinkedHashMap<>();
+        for (int i = 0; i < wordsAndSpellings.length; i += 2) {
+            changes.put(wordsAndSpellings[i], wordsAndSpellings[i + 1]);
+        }
+
+        return changes;
+    }
+
     // --- Word lists changed past the setters, e.g. by an .epf import ---
 
     @Test
     public void wordLists_changedInPreferenceStore_areReadAgain() {
+
+        Preferences preferences = Preferences.getInstance();
+
+        assertReadAgain("dataTypeChanges", "CHAR", () -> preferences.getDataTypes());
+        assertReadAgain("declarationTypeChanges", "DCL-S", () -> preferences.getDeclarationTypes());
+        assertReadAgain("keywordChanges", "INZ", () -> preferences.getKeywords());
+        assertReadAgain("specialWordChanges", "*NOPASS", () -> preferences.getSpecialWords());
+        assertReadAgain("operationCodeChanges", "IF", () -> preferences.getOperationCodes());
+        assertReadAgain("builtInFunctionChanges", "%SUBST", () -> preferences.getBuiltInFunctions());
+    }
+
+    /**
+     * The whole lists of a former version are read again, too, e.g. after the
+     * import of an .epf file of a former version, as long as there are no
+     * changes.
+     */
+    @Test
+    public void wordLists_ofFormerVersion_changedInPreferenceStore_areReadAgain() {
 
         Preferences preferences = Preferences.getInstance();
 
@@ -367,7 +536,8 @@ public class PreferencesTest extends AbstractTestCase {
     /**
      * Reads a word list, so that the preferences cache it, changes the value of
      * the word in the preference store and checks, that the word list returns
-     * the new value.
+     * the new value. The value is a whole list, which also is a valid value of
+     * the changes.
      */
     private void assertReadAgain(String name, String word, Supplier<Map<String, String>> wordList) {
 

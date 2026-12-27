@@ -8,11 +8,14 @@
 
 package de.tools400.lpex.irpgformatter.preferencepages.keywordeditor;
 
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 import org.eclipse.jface.dialogs.MessageDialog;
+import org.eclipse.jface.viewers.ColumnLabelProvider;
 import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
@@ -27,6 +30,9 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.TabFolder;
+import org.eclipse.swt.widgets.TabItem;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 
@@ -34,25 +40,40 @@ import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.utils.KeywordUtils;
 
 /**
- * Self-contained keyword editor widget that combines a TableViewer with
- * Add/Change/Remove buttons. Used on the preference page tabs for Data Types,
- * Declaration Types, Keywords and Special Words.
+ * Editor of a word list on its own tab of the preference page: a table of the
+ * entries with their origin, the buttons to add, change and remove entries and
+ * to restore the default spelling or the default list, and the level of the
+ * default list. Used for the data types, declaration types, keywords, special
+ * words, operation codes and built-in functions.
+ * <p>
+ * A word of the default list, an original, cannot be removed and its key cannot
+ * be changed, only its spelling. The tab shows a <code>*</code>, if the list
+ * differs from the default list.
+ * </p>
  */
 public class KeywordEditor {
 
     private Composite control;
-    private Composite buttonPanel;
+    private TabItem tabItem;
     private TableViewer tableViewer;
     private List<KeywordEntry> entries;
     private Button addButton;
     private Button changeButton;
     private Button removeButton;
+    private Button defaultSpellingButton;
+    private Label levelLabel;
 
+    private final String title;
     private final String addDialogTitle;
     private final String changeDialogTitle;
     private final String duplicateDialogTitle;
     private final String duplicateErrorMessage;
     private final KeywordKind kind;
+    private final Map<String, String> defaults;
+
+    /** The level and the date of the default lists, as the editor shows them */
+    private final String level = KeywordUtils.getDefaultListLevel();
+    private final String date = KeywordUtils.getDefaultListDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM));
 
     /**
      * Called, when the user adds, changes or removes an entry, or
@@ -60,95 +81,97 @@ public class KeywordEditor {
      */
     private Runnable changeListener;
 
-    private KeywordEditor(String addDialogTitle, String changeDialogTitle, String duplicateDialogTitle, String duplicateErrorMessage,
-        KeywordKind kind) {
+    private KeywordEditor(String title, String addDialogTitle, String changeDialogTitle, String duplicateDialogTitle, String duplicateErrorMessage,
+        KeywordKind kind, Map<String, String> defaults) {
+        this.title = title;
         this.addDialogTitle = addDialogTitle;
         this.changeDialogTitle = changeDialogTitle;
         this.duplicateDialogTitle = duplicateDialogTitle;
         this.duplicateErrorMessage = duplicateErrorMessage;
         this.kind = kind;
+        this.defaults = defaults;
     }
 
     /**
-     * Creates a keyword editor for data types.
+     * Creates the tab of the data types.
      *
-     * @param parent the parent composite (typically a TabFolder)
+     * @param tabFolder - the tab folder of the preference page
+     * @param defaults - the default list
      */
-    public static KeywordEditor forDataTypes(Composite parent) {
-        KeywordEditor editor = new KeywordEditor(Messages.Title_Add_Data_Type, Messages.Title_Change_Data_Type, Messages.Title_Duplicate_Data_Type,
-            Messages.Error_A_data_type_with_key_A_already_exists, KeywordKind.KEYWORD);
-        editor.createControl(parent);
+    public static KeywordEditor forDataTypes(TabFolder tabFolder, Map<String, String> defaults) {
+        KeywordEditor editor = new KeywordEditor(Messages.Label_Data_Types, Messages.Title_Add_Data_Type, Messages.Title_Change_Data_Type,
+            Messages.Title_Duplicate_Data_Type, Messages.Error_A_data_type_with_key_A_already_exists, KeywordKind.KEYWORD, defaults);
+        editor.createControl(tabFolder);
         return editor;
     }
 
     /**
-     * Creates a keyword editor for declaration types.
+     * Creates the tab of the declaration types.
      *
-     * @param parent the parent composite (typically a TabFolder)
+     * @param tabFolder - the tab folder of the preference page
+     * @param defaults - the default list
      */
-    public static KeywordEditor forDeclarationTypes(Composite parent) {
-        KeywordEditor editor = new KeywordEditor(Messages.Title_Add_Declaration_Type, Messages.Title_Change_Declaration_Type,
-            Messages.Title_Duplicate_Declaration_Type, Messages.Error_A_declaration_type_with_key_A_already_exists, KeywordKind.KEYWORD);
-        editor.createControl(parent);
+    public static KeywordEditor forDeclarationTypes(TabFolder tabFolder, Map<String, String> defaults) {
+        KeywordEditor editor = new KeywordEditor(Messages.Label_Declaration_Types, Messages.Title_Add_Declaration_Type,
+            Messages.Title_Change_Declaration_Type, Messages.Title_Duplicate_Declaration_Type,
+            Messages.Error_A_declaration_type_with_key_A_already_exists, KeywordKind.KEYWORD, defaults);
+        editor.createControl(tabFolder);
         return editor;
     }
 
     /**
-     * Creates a keyword editor for keywords.
+     * Creates the tab of the keywords.
      *
-     * @param parent the parent composite (typically a TabFolder)
+     * @param tabFolder - the tab folder of the preference page
+     * @param defaults - the default list
      */
-    public static KeywordEditor forKeywords(Composite parent) {
-        KeywordEditor editor = new KeywordEditor(Messages.Title_Add_Keyword, Messages.Title_Change_Keyword, Messages.Title_Duplicate_Keyword,
-            Messages.Error_A_keyword_with_key_A_already_exists, KeywordKind.KEYWORD);
-        editor.createControl(parent);
+    public static KeywordEditor forKeywords(TabFolder tabFolder, Map<String, String> defaults) {
+        KeywordEditor editor = new KeywordEditor(Messages.Label_Keywords, Messages.Title_Add_Keyword, Messages.Title_Change_Keyword,
+            Messages.Title_Duplicate_Keyword, Messages.Error_A_keyword_with_key_A_already_exists, KeywordKind.KEYWORD, defaults);
+        editor.createControl(tabFolder);
         return editor;
     }
 
     /**
-     * Creates a keyword editor for special words (keyword parameters starting
-     * with *).
+     * Creates the tab of the special words (keyword parameters starting with
+     * *).
      *
-     * @param parent the parent composite (typically a TabFolder)
+     * @param tabFolder - the tab folder of the preference page
+     * @param defaults - the default list
      */
-    public static KeywordEditor forSpecialWords(Composite parent) {
-        KeywordEditor editor = new KeywordEditor(Messages.Title_Add_Special_Word, Messages.Title_Change_Special_Word,
-            Messages.Title_Duplicate_Special_Word, Messages.Error_A_special_word_with_key_A_already_exists, KeywordKind.SPECIAL_WORD);
-        editor.createControl(parent);
+    public static KeywordEditor forSpecialWords(TabFolder tabFolder, Map<String, String> defaults) {
+        KeywordEditor editor = new KeywordEditor(Messages.Label_Special_Words, Messages.Title_Add_Special_Word, Messages.Title_Change_Special_Word,
+            Messages.Title_Duplicate_Special_Word, Messages.Error_A_special_word_with_key_A_already_exists, KeywordKind.SPECIAL_WORD, defaults);
+        editor.createControl(tabFolder);
         return editor;
     }
 
     /**
-     * Creates a keyword editor for the operation codes of the calculations.
+     * Creates the tab of the operation codes of the calculations.
      *
-     * @param parent the parent composite (typically a TabFolder)
+     * @param tabFolder - the tab folder of the preference page
+     * @param defaults - the default list
      */
-    public static KeywordEditor forOperationCodes(Composite parent) {
-        KeywordEditor editor = new KeywordEditor(Messages.Title_Add_Operation_Code, Messages.Title_Change_Operation_Code,
-            Messages.Title_Duplicate_Operation_Code, Messages.Error_An_operation_code_with_key_A_already_exists, KeywordKind.OPERATION_CODE);
-        editor.createControl(parent);
+    public static KeywordEditor forOperationCodes(TabFolder tabFolder, Map<String, String> defaults) {
+        KeywordEditor editor = new KeywordEditor(Messages.Label_Operation_Codes, Messages.Title_Add_Operation_Code,
+            Messages.Title_Change_Operation_Code, Messages.Title_Duplicate_Operation_Code, Messages.Error_An_operation_code_with_key_A_already_exists,
+            KeywordKind.OPERATION_CODE, defaults);
+        editor.createControl(tabFolder);
         return editor;
     }
 
     /**
-     * Creates a keyword editor for built-in functions (starting with %).
+     * Creates the tab of the built-in functions (starting with %).
      *
-     * @param parent the parent composite (typically a TabFolder)
+     * @param tabFolder - the tab folder of the preference page
+     * @param defaults - the default list
      */
-    public static KeywordEditor forBuiltInFunctions(Composite parent) {
-        KeywordEditor editor = new KeywordEditor(Messages.Title_Add_Built_in_Function, Messages.Title_Change_Built_in_Function,
-            Messages.Title_Duplicate_Built_in_Function, Messages.Error_A_built_in_function_with_key_A_already_exists, KeywordKind.BUILT_IN_FUNCTION);
-        editor.createControl(parent);
+    public static KeywordEditor forBuiltInFunctions(TabFolder tabFolder, Map<String, String> defaults) {
+        KeywordEditor editor = new KeywordEditor(Messages.Label_Built_in_Functions, Messages.Title_Add_Built_in_Function,
+            Messages.Title_Change_Built_in_Function, Messages.Title_Duplicate_Built_in_Function,
+            Messages.Error_A_built_in_function_with_key_A_already_exists, KeywordKind.BUILT_IN_FUNCTION, defaults);
+        editor.createControl(tabFolder);
         return editor;
-    }
-
-    /**
-     * Returns the top-level control of this editor.
-     *
-     * @return the control
-     */
-    public Composite getControl() {
-        return control;
     }
 
     /**
@@ -163,15 +186,22 @@ public class KeywordEditor {
     }
 
     private void notifyChangeListener() {
+
+        refreshState();
+
         if (changeListener != null) {
             changeListener.run();
         }
     }
 
-    private void createControl(Composite parent) {
+    private void createControl(TabFolder tabFolder) {
 
-        control = new Composite(parent, SWT.NONE);
+        control = new Composite(tabFolder, SWT.NONE);
         control.setLayout(new GridLayout(2, false));
+
+        tabItem = new TabItem(tabFolder, SWT.NONE);
+        tabItem.setText(title);
+        tabItem.setControl(control);
 
         // Create table viewer
         tableViewer = createKeywordTableViewer(control);
@@ -179,74 +209,44 @@ public class KeywordEditor {
         tableData.heightHint = 200;
         tableViewer.getTable().setLayoutData(tableData);
 
-        // Button panel
-        buttonPanel = new Composite(control, SWT.NONE);
-        buttonPanel.setLayout(new GridLayout(1, false));
-        buttonPanel.setLayoutData(new GridData());
+        createButtonPanel(control);
 
-        // Add button
-        addButton = new Button(buttonPanel, SWT.PUSH);
-        addButton.setText(Messages.Label_Add);
-        addButton.setLayoutData(new GridData());
-        addButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                addEntry();
-            }
-        });
+        levelLabel = new Label(control, SWT.NONE);
+        GridData levelData = new GridData(SWT.FILL, SWT.CENTER, true, false);
+        levelData.horizontalSpan = 2;
+        levelLabel.setLayoutData(levelData);
 
-        // Change button
-        changeButton = new Button(buttonPanel, SWT.PUSH);
-        changeButton.setText(Messages.Label_Change);
-        changeButton.setLayoutData(new GridData());
-        changeButton.setEnabled(false);
-        changeButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                changeSelectedEntry();
-            }
-        });
-
-        // Remove button
-        removeButton = new Button(buttonPanel, SWT.PUSH);
-        removeButton.setText(Messages.Label_Remove);
-        removeButton.setLayoutData(new GridData());
-        removeButton.setEnabled(false);
-        removeButton.addSelectionListener(new SelectionAdapter() {
-            @Override
-            public void widgetSelected(SelectionEvent e) {
-                removeSelectedEntry();
-            }
-        });
-
-        // Enable/disable change and remove buttons based on selection
-        tableViewer.addSelectionChangedListener(event -> {
-            boolean hasSelection = !event.getSelection().isEmpty();
-            changeButton.setEnabled(hasSelection);
-            removeButton.setEnabled(hasSelection);
-        });
+        tableViewer.addSelectionChangedListener(event -> refreshState());
     }
 
-    /**
-     * Adds a button, that replaces the entries with the default list, e.g. for
-     * a project, whose button <i>Restore Defaults</i> disables the settings of
-     * the project.
-     *
-     * @param defaults - returns the default list
-     */
-    public void addDefaultListButton(Supplier<Map<String, String>> defaults) {
+    private void createButtonPanel(Composite parent) {
 
-        Button defaultListButton = new Button(buttonPanel, SWT.PUSH);
-        defaultListButton.setText(Messages.Label_Use_default_list);
-        defaultListButton.setToolTipText(Messages.Tooltip_Use_default_list);
-        defaultListButton.setLayoutData(new GridData());
-        defaultListButton.addSelectionListener(new SelectionAdapter() {
+        Composite buttonPanel = new Composite(parent, SWT.NONE);
+        buttonPanel.setLayout(new GridLayout(1, false));
+        buttonPanel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, false, false));
+
+        addButton = createButton(buttonPanel, Messages.Label_Add, null, this::addEntry);
+        changeButton = createButton(buttonPanel, Messages.Label_Change, null, this::changeSelectedEntry);
+        removeButton = createButton(buttonPanel, Messages.Label_Remove, null, this::removeSelectedEntry);
+        defaultSpellingButton = createButton(buttonPanel, Messages.Label_Default_spelling, Messages.Tooltip_Default_spelling,
+            this::restoreDefaultSpelling);
+        createButton(buttonPanel, Messages.Label_Use_default_list, Messages.Tooltip_Use_default_list, this::useDefaultList);
+    }
+
+    private static Button createButton(Composite buttonPanel, String text, String tooltip, Runnable action) {
+
+        Button button = new Button(buttonPanel, SWT.PUSH);
+        button.setText(text);
+        button.setToolTipText(tooltip);
+        button.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, false, false));
+        button.addSelectionListener(new SelectionAdapter() {
             @Override
             public void widgetSelected(SelectionEvent e) {
-                load(KeywordUtils.mapToEntries(defaults.get()));
-                notifyChangeListener();
+                action.run();
             }
         });
+
+        return button;
     }
 
     /**
@@ -257,6 +257,7 @@ public class KeywordEditor {
     public void load(List<KeywordEntry> entries) {
         this.entries = entries;
         tableViewer.setInput(entries);
+        refreshState();
     }
 
     /**
@@ -268,6 +269,57 @@ public class KeywordEditor {
         return entries;
     }
 
+    /**
+     * Updates the buttons, the tab and the level of the default list after the
+     * entries or the selection changed. The buttons are always set from the
+     * selection, because the preference page restores their former state, when
+     * the settings of a project are enabled again.
+     */
+    private void refreshState() {
+
+        WordOrigin origin = getSelectedOrigin();
+        changeButton.setEnabled(origin != null);
+        removeButton.setEnabled(origin == WordOrigin.ADDED);
+        defaultSpellingButton.setEnabled(origin == WordOrigin.CHANGED);
+
+        int changed = 0;
+        int added = 0;
+        if (entries != null) {
+            for (KeywordEntry entry : entries) {
+                WordOrigin entryOrigin = WordOrigin.of(defaults, entry);
+                if (entryOrigin == WordOrigin.CHANGED) {
+                    changed++;
+                } else if (entryOrigin == WordOrigin.ADDED) {
+                    added++;
+                }
+            }
+        }
+
+        tabItem.setText(changed + added > 0 ? title + " *" : title);
+        levelLabel.setText(Messages.bind(Messages.Label_Default_list_A_as_of_B_C_changed_D_added, new Object[] { level, date, changed, added }));
+        control.layout();
+    }
+
+    private KeywordEntry getSelectedEntry() {
+
+        IStructuredSelection selection = tableViewer.getStructuredSelection();
+        if (selection.isEmpty()) {
+            return null;
+        }
+
+        return (KeywordEntry)selection.getFirstElement();
+    }
+
+    private WordOrigin getSelectedOrigin() {
+
+        KeywordEntry entry = getSelectedEntry();
+        if (entry == null) {
+            return null;
+        }
+
+        return WordOrigin.of(defaults, entry);
+    }
+
     private TableViewer createKeywordTableViewer(Composite parent) {
         TableViewer viewer = new TableViewer(parent, SWT.BORDER | SWT.FULL_SELECTION | SWT.H_SCROLL | SWT.V_SCROLL);
 
@@ -276,22 +328,16 @@ public class KeywordEditor {
         table.setLinesVisible(true);
 
         // Key column (read-only)
-        TableViewerColumn keyColumn = new TableViewerColumn(viewer, SWT.NONE);
-        keyColumn.getColumn().setText(Messages.ColumnLabel_Key_read_only);
-        keyColumn.getColumn().setWidth(150);
-        keyColumn.getColumn().setResizable(true);
-        // No editing support - column is read-only
+        TableViewerColumn keyColumn = createColumn(viewer, Messages.ColumnLabel_Key_read_only, KeywordEntry::getKey, entry -> null);
 
         // Value column (editable)
-        TableViewerColumn valueColumn = new TableViewerColumn(viewer, SWT.NONE);
-        valueColumn.getColumn().setText(Messages.ColumnLabel_Value_editable);
-        valueColumn.getColumn().setWidth(150);
-        valueColumn.getColumn().setResizable(true);
+        TableViewerColumn valueColumn = createColumn(viewer, Messages.ColumnLabel_Value_editable, KeywordEntry::getValue, entry -> null);
         valueColumn.setEditingSupport(new KeywordEditingSupport(viewer, this::notifyChangeListener));
 
-        // Set providers
+        // Origin column, with the default spelling of a changed original
+        createColumn(viewer, Messages.ColumnLabel_Origin, entry -> WordOrigin.of(defaults, entry).getLabel(), this::getDefaultSpellingToolTip);
+
         viewer.setContentProvider(new KeywordContentProvider());
-        viewer.setLabelProvider(new KeywordLabelProvider());
 
         // Enable tooltips
         ColumnViewerToolTipSupport.enableFor(viewer);
@@ -320,6 +366,49 @@ public class KeywordEditor {
         return viewer;
     }
 
+    /**
+     * Creates a column of the table.
+     *
+     * @param viewer - the table viewer
+     * @param title - the title of the column
+     * @param text - returns the text of an entry
+     * @param toolTip - returns the tooltip of an entry or <code>null</code>
+     */
+    private static TableViewerColumn createColumn(TableViewer viewer, String title, Function<KeywordEntry, String> text,
+        Function<KeywordEntry, String> toolTip) {
+
+        TableViewerColumn column = new TableViewerColumn(viewer, SWT.NONE);
+        column.getColumn().setText(title);
+        column.getColumn().setWidth(150);
+        column.getColumn().setResizable(true);
+        column.setLabelProvider(new ColumnLabelProvider() {
+            @Override
+            public String getText(Object element) {
+                return text.apply((KeywordEntry)element);
+            }
+
+            @Override
+            public String getToolTipText(Object element) {
+                return toolTip.apply((KeywordEntry)element);
+            }
+        });
+
+        return column;
+    }
+
+    /**
+     * Returns the tooltip of the origin of an entry: the default spelling of a
+     * changed original, otherwise <code>null</code>.
+     */
+    private String getDefaultSpellingToolTip(KeywordEntry entry) {
+
+        if (WordOrigin.of(defaults, entry) != WordOrigin.CHANGED) {
+            return null;
+        }
+
+        return Messages.bind(Messages.Tooltip_Spelling_of_iRPGFormatter_A, defaults.get(entry.getKey()));
+    }
+
     private void addEntry() {
         AddKeywordDialog dialog = new AddKeywordDialog(addButton.getShell(), addDialogTitle, kind);
         if (dialog.open() == Window.OK) {
@@ -343,42 +432,78 @@ public class KeywordEditor {
         }
     }
 
+    /**
+     * Changes the selected entry. The key of an original cannot be changed.
+     */
     private void changeSelectedEntry() {
-        IStructuredSelection selection = tableViewer.getStructuredSelection();
-        if (!selection.isEmpty()) {
-            KeywordEntry entry = (KeywordEntry)selection.getFirstElement();
-            AddKeywordDialog dialog = new AddKeywordDialog(changeButton.getShell(), changeDialogTitle, kind, entry.getKey(), entry.getValue());
-            if (dialog.open() == Window.OK) {
-                String newKey = dialog.getKey();
-                String newValue = dialog.getValue();
 
-                // Check for duplicate (only if key changed)
-                if (!newKey.equalsIgnoreCase(entry.getKey())) {
-                    for (KeywordEntry existing : entries) {
-                        if (existing.getKey().equalsIgnoreCase(newKey)) {
-                            MessageDialog.openWarning(changeButton.getShell(), duplicateDialogTitle, Messages.bind(duplicateErrorMessage, newKey));
-                            return;
-                        }
+        KeywordEntry entry = getSelectedEntry();
+        if (entry == null) {
+            return;
+        }
+
+        boolean original = WordOrigin.of(defaults, entry).isOriginal();
+        AddKeywordDialog dialog = new AddKeywordDialog(changeButton.getShell(), changeDialogTitle, kind, entry.getKey(), entry.getValue(), !original);
+        if (dialog.open() == Window.OK) {
+            String newKey = original ? entry.getKey() : dialog.getKey();
+            String newValue = dialog.getValue();
+
+            // Check for duplicate (only if key changed)
+            if (!newKey.equalsIgnoreCase(entry.getKey())) {
+                for (KeywordEntry existing : entries) {
+                    if (existing.getKey().equalsIgnoreCase(newKey)) {
+                        MessageDialog.openWarning(changeButton.getShell(), duplicateDialogTitle, Messages.bind(duplicateErrorMessage, newKey));
+                        return;
                     }
                 }
-
-                // Replace entry
-                int index = entries.indexOf(entry);
-                entries.set(index, new KeywordEntry(newKey, newValue));
-                entries.sort((a, b) -> a.getKey().compareToIgnoreCase(b.getKey()));
-                tableViewer.refresh();
-                notifyChangeListener();
             }
-        }
-    }
 
-    private void removeSelectedEntry() {
-        IStructuredSelection selection = tableViewer.getStructuredSelection();
-        if (!selection.isEmpty()) {
-            KeywordEntry entry = (KeywordEntry)selection.getFirstElement();
-            entries.remove(entry);
+            // Replace entry
+            int index = entries.indexOf(entry);
+            entries.set(index, new KeywordEntry(newKey, newValue));
+            entries.sort((a, b) -> a.getKey().compareToIgnoreCase(b.getKey()));
             tableViewer.refresh();
             notifyChangeListener();
         }
+    }
+
+    /**
+     * Removes the selected entry, if the user added it. An original cannot be
+     * removed.
+     */
+    private void removeSelectedEntry() {
+
+        KeywordEntry entry = getSelectedEntry();
+        if (entry == null || WordOrigin.of(defaults, entry) != WordOrigin.ADDED) {
+            return;
+        }
+
+        entries.remove(entry);
+        tableViewer.refresh();
+        notifyChangeListener();
+    }
+
+    /**
+     * Sets the spelling of the selected original back to its default spelling.
+     */
+    private void restoreDefaultSpelling() {
+
+        KeywordEntry entry = getSelectedEntry();
+        if (entry == null || WordOrigin.of(defaults, entry) != WordOrigin.CHANGED) {
+            return;
+        }
+
+        entry.setValue(defaults.get(entry.getKey()));
+        tableViewer.update(entry, null);
+        notifyChangeListener();
+    }
+
+    /**
+     * Replaces the entries with the default list. Saved, the list has no
+     * changes any more.
+     */
+    private void useDefaultList() {
+        load(KeywordUtils.mapToEntries(defaults));
+        notifyChangeListener();
     }
 }

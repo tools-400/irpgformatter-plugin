@@ -12,6 +12,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -32,6 +33,7 @@ public final class KeywordUtils {
     private static final String SPECIAL_WORDS_RESOURCE = "/special_words.properties";
     private static final String OPERATION_CODES_RESOURCE = "/operation_codes.properties";
     private static final String BUILT_IN_FUNCTIONS_RESOURCE = "/built_in_functions.properties";
+    private static final String WORD_LISTS_RESOURCE = "/word_lists.properties";
 
     private KeywordUtils() {
         // Utility class
@@ -93,25 +95,19 @@ public final class KeywordUtils {
     }
 
     /**
-     * Converts a data-types map to a display string (KEY=value format, one per
-     * line).
-     *
-     * @param dataTypes the data-types map
-     * @return formatted string
+     * Returns the level of the default word lists: the release and the
+     * Technology Refreshes of IBM i, e.g. <code>IBM i 7.6 TR3 / 7.5 TR9</code>.
      */
-    public static String dataTypesToString(Map<String, String> dataTypes) {
-        return formatKeywordProperties(dataTypes);
+    public static String getDefaultListLevel() {
+        return ResourceUtils.loadFromPropertiesResource(WORD_LISTS_RESOURCE).get("LEVEL");
     }
 
     /**
-     * Converts a declaration-types map to a display string (KEY=value format,
-     * one per line).
-     *
-     * @param declarationTypes the declaration-types map
-     * @return formatted string
+     * Returns the date, on which the default word lists were compared with the
+     * ILE RPG Reference.
      */
-    public static String declarationTypesToString(Map<String, String> declarationTypes) {
-        return formatKeywordProperties(declarationTypes);
+    public static LocalDate getDefaultListDate() {
+        return LocalDate.parse(ResourceUtils.loadFromPropertiesResource(WORD_LISTS_RESOURCE).get("DATE"));
     }
 
     /**

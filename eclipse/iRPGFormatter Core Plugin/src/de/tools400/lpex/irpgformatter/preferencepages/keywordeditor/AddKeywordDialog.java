@@ -43,6 +43,9 @@ public class AddKeywordDialog extends TitleAreaDialog {
     private String initialKey;
     private String initialValue;
 
+    /** <code>false</code> for a word of the default list */
+    private boolean keyEditable = true;
+
     /**
      * Creates a new add keyword dialog.
      *
@@ -65,19 +68,27 @@ public class AddKeywordDialog extends TitleAreaDialog {
      * @param kind the kind of the entries
      * @param initialKey the initial key to display
      * @param initialValue the initial value to display
+     * @param keyEditable <code>false</code> for a word of the default list,
+     *        whose key cannot be changed
      */
-    public AddKeywordDialog(Shell parentShell, String title, KeywordKind kind, String initialKey, String initialValue) {
+    public AddKeywordDialog(Shell parentShell, String title, KeywordKind kind, String initialKey, String initialValue, boolean keyEditable) {
         this(parentShell, title, kind);
         this.initialKey = initialKey;
         this.initialValue = initialValue;
+        this.keyEditable = keyEditable;
     }
 
     @Override
     public void create() {
         super.create();
         setTitle(dialogTitle);
-        setMessage(Messages.Label_Enter_the_keyword_key_and_its_canonical_value + "\n"
-            + Messages.Label_The_key_will_be_converted_to_uppercase_automatically);
+        if (keyEditable) {
+            setMessage(Messages.Label_Enter_the_keyword_key_and_its_canonical_value + "\n"
+                + Messages.Label_The_key_will_be_converted_to_uppercase_automatically);
+        } else {
+            setMessage(Messages.Label_Only_the_spelling_of_a_word_of_the_default_list_can_be_changed);
+            keyText.setEditable(false);
+        }
         // Not in createDialogArea(): the listeners of the fields validate the
         // input and enable the OK button, which does not exist there yet.
         setInitialValues();

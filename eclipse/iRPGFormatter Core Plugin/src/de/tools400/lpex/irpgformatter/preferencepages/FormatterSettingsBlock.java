@@ -10,7 +10,6 @@ package de.tools400.lpex.irpgformatter.preferencepages;
 
 import java.util.Map;
 
-import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
@@ -18,7 +17,6 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Group;
 import org.eclipse.swt.widgets.Spinner;
 import org.eclipse.swt.widgets.TabFolder;
-import org.eclipse.swt.widgets.TabItem;
 
 import de.tools400.lpex.irpgformatter.Messages;
 import de.tools400.lpex.irpgformatter.preferencepages.keywordeditor.KeywordEditor;
@@ -191,56 +189,17 @@ public class FormatterSettingsBlock {
      */
     public void createWordListTabs(TabFolder tabFolder) {
 
-        // Data Types tab
-        dataTypesEditor = KeywordEditor.forDataTypes(tabFolder);
-        TabItem dataTypesTab = new TabItem(tabFolder, SWT.NONE);
-        dataTypesTab.setText(Messages.Label_Data_Types);
-        dataTypesTab.setControl(dataTypesEditor.getControl());
-
-        // Declaration Types tab
-        declarationTypesEditor = KeywordEditor.forDeclarationTypes(tabFolder);
-        TabItem declarationTypesTab = new TabItem(tabFolder, SWT.NONE);
-        declarationTypesTab.setText(Messages.Label_Declaration_Types);
-        declarationTypesTab.setControl(declarationTypesEditor.getControl());
-
-        // Keywords tab
-        keywordsEditor = KeywordEditor.forKeywords(tabFolder);
-        TabItem keywordsTab = new TabItem(tabFolder, SWT.NONE);
-        keywordsTab.setText(Messages.Label_Keywords);
-        keywordsTab.setControl(keywordsEditor.getControl());
-
-        // Keyword Parameters tab
-        specialWordsEditor = KeywordEditor.forSpecialWords(tabFolder);
-        TabItem paramsTab = new TabItem(tabFolder, SWT.NONE);
-        paramsTab.setText(Messages.Label_Special_Words);
-        paramsTab.setControl(specialWordsEditor.getControl());
-
-        // Operation Codes tab
-        operationCodesEditor = KeywordEditor.forOperationCodes(tabFolder);
-        TabItem operationCodesTab = new TabItem(tabFolder, SWT.NONE);
-        operationCodesTab.setText(Messages.Label_Operation_Codes);
-        operationCodesTab.setControl(operationCodesEditor.getControl());
-
-        // Built-in Functions tab
-        builtInFunctionsEditor = KeywordEditor.forBuiltInFunctions(tabFolder);
-        TabItem builtInFunctionsTab = new TabItem(tabFolder, SWT.NONE);
-        builtInFunctionsTab.setText(Messages.Label_Built_in_Functions);
-        builtInFunctionsTab.setControl(builtInFunctionsEditor.getControl());
+        dataTypesEditor = KeywordEditor.forDataTypes(tabFolder, preferences.getDefaultDataTypes());
+        declarationTypesEditor = KeywordEditor.forDeclarationTypes(tabFolder, preferences.getDefaultDeclarationTypes());
+        keywordsEditor = KeywordEditor.forKeywords(tabFolder, preferences.getDefaultKeywords());
+        specialWordsEditor = KeywordEditor.forSpecialWords(tabFolder, preferences.getDefaultSpecialWords());
+        operationCodesEditor = KeywordEditor.forOperationCodes(tabFolder, preferences.getDefaultOperationCodes());
+        builtInFunctionsEditor = KeywordEditor.forBuiltInFunctions(tabFolder, preferences.getDefaultBuiltInFunctions());
 
         // The preview formats with the word lists of the tabs.
         for (KeywordEditor editor : new KeywordEditor[] { dataTypesEditor, declarationTypesEditor, keywordsEditor, specialWordsEditor,
             operationCodesEditor, builtInFunctionsEditor }) {
             editor.setChangeListener(refreshPreview);
-        }
-
-        // The button Restore Defaults disables the settings of a project.
-        if (preferences.isProject()) {
-            dataTypesEditor.addDefaultListButton(preferences::getDefaultDataTypes);
-            declarationTypesEditor.addDefaultListButton(preferences::getDefaultDeclarationTypes);
-            keywordsEditor.addDefaultListButton(preferences::getDefaultKeywords);
-            specialWordsEditor.addDefaultListButton(preferences::getDefaultSpecialWords);
-            operationCodesEditor.addDefaultListButton(preferences::getDefaultOperationCodes);
-            builtInFunctionsEditor.addDefaultListButton(preferences::getDefaultBuiltInFunctions);
         }
     }
 
@@ -390,8 +349,8 @@ public class FormatterSettingsBlock {
     /**
      * Takes over the settings of the workspace, that the page shows, as the
      * start of the settings of a project, when they are enabled: the project
-     * gets the changed and the additional words of the word lists of the
-     * workspace and does not use the IBM formatter.
+     * gets the word lists of the workspace, which always contain all words of
+     * the default lists, and does not use the IBM formatter.
      *
      * @return <code>true</code>, if the workspace uses the IBM formatter
      */
@@ -399,12 +358,12 @@ public class FormatterSettingsBlock {
 
         Preferences workspacePreferences = Preferences.getInstance();
 
-        takeOverWordList(dataTypesEditor, preferences.getDefaultDataTypes(), workspacePreferences.getDataTypes());
-        takeOverWordList(declarationTypesEditor, preferences.getDefaultDeclarationTypes(), workspacePreferences.getDeclarationTypes());
-        takeOverWordList(keywordsEditor, preferences.getDefaultKeywords(), workspacePreferences.getKeywords());
-        takeOverWordList(specialWordsEditor, preferences.getDefaultSpecialWords(), workspacePreferences.getSpecialWords());
-        takeOverWordList(operationCodesEditor, preferences.getDefaultOperationCodes(), workspacePreferences.getOperationCodes());
-        takeOverWordList(builtInFunctionsEditor, preferences.getDefaultBuiltInFunctions(), workspacePreferences.getBuiltInFunctions());
+        dataTypesEditor.load(KeywordUtils.mapToEntries(workspacePreferences.getDataTypes()));
+        declarationTypesEditor.load(KeywordUtils.mapToEntries(workspacePreferences.getDeclarationTypes()));
+        keywordsEditor.load(KeywordUtils.mapToEntries(workspacePreferences.getKeywords()));
+        specialWordsEditor.load(KeywordUtils.mapToEntries(workspacePreferences.getSpecialWords()));
+        operationCodesEditor.load(KeywordUtils.mapToEntries(workspacePreferences.getOperationCodes()));
+        builtInFunctionsEditor.load(KeywordUtils.mapToEntries(workspacePreferences.getBuiltInFunctions()));
 
         CalculationFormatter calculationFormatter = getCalculationFormatter();
         formatCalculationsCombo.setItems(preferences.getCalculationFormatters());
@@ -413,22 +372,13 @@ public class FormatterSettingsBlock {
         return calculationFormatter == CalculationFormatter.IBM_FORMATTER;
     }
 
-    private static void takeOverWordList(KeywordEditor editor, Map<String, String> defaults, Map<String, String> wordList) {
-        editor.load(KeywordUtils.mapToEntries(WordListChanges.takeOver(defaults, defaults, wordList)));
-    }
-
     /**
-     * Shows a word list of a profile. In a project a default word, that is
-     * missing in the profile, stays as it is.
+     * Shows a word list of a profile. A default word, that is missing in the
+     * profile, stays as it is, because it cannot be removed, and the list of a
+     * former version does not contain the new words of this version.
      */
-    private void applyWordList(KeywordEditor editor, Map<String, String> defaults, Map<String, String> wordList) {
-
-        Map<String, String> applied = wordList;
-        if (preferences.isProject()) {
-            applied = WordListChanges.takeOver(defaults, KeywordUtils.entriesToMap(editor.getEntries()), wordList);
-        }
-
-        editor.load(KeywordUtils.mapToEntries(applied));
+    private static void applyWordList(KeywordEditor editor, Map<String, String> defaults, Map<String, String> wordList) {
+        editor.load(KeywordUtils.mapToEntries(WordListChanges.takeOver(defaults, KeywordUtils.entriesToMap(editor.getEntries()), wordList)));
     }
 
     private CalculationFormatter getCalculationFormatter() {

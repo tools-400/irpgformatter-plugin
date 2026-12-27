@@ -222,17 +222,38 @@ The tabs next to **Settings** contain the spelling of the words, that are format
 | **Operation Codes**    | Operation codes, such as `SETLL` or `EVAL-CORR`                                               |
 | **Built-in Functions** | Built-in functions, such as `%SUBDT`                                                          |
 
-- The lists correspond to the ILE RPG Reference for IBM i 7.6, including the enhancements by PTF up to the second half
-  of 2026 (IBM i 7.6 TR3 and 7.5 TR9). Words, that are not in a list, keep their spelling.
+- The default lists of iRPGFormatter correspond to the ILE RPG Reference for IBM i 7.6, including the enhancements by PTF up
+  to the second half of 2026 (IBM i 7.6 TR3 and 7.5 TR9). Below each list the tab shows this level and the date, on
+  which the lists were compared with the reference, e.g. *Default list: IBM i 7.6 TR3 / 7.5 TR9 (as of Dec 24, 2026)*,
+  and how many words are changed and added. Words, that are not in a list, keep their spelling.
+- The column **Origin** tells, where a word comes from:
+
+  | Origin                | Word                                                                                      |
+  | --------------------- | ----------------------------------------------------------------------------------------- |
+  | **Original**          | A word of the default list with the spelling of iRPGFormatter                             |
+  | **Original, changed** | A word of the default list with another spelling; the tooltip shows that of iRPGFormatter |
+  | **Added**             | A word, that you added                                                                    |
+
+- An original cannot be removed and its key cannot be changed, only its spelling. **Default Spelling** sets it back. A word,
+  that you added, can be changed and removed. A tab, whose list differs from the default list, shows a `*`.
+- The workspace and a project store only the changes of the default lists. A new version of iRPGFormatter brings its new
+  words into every list. If you added a word, that a new version adds to its default list, it becomes an original and
+  keeps your spelling.
+- **Use Default List** replaces a list with the default list; when the page is saved, all changes of the list are removed.
+  **Restore Defaults** does so for all lists and all other settings of the page.
+- Up to version 2.4 a word of the default list could be removed. Such a word is formatted again, and the removal is deleted,
+  when the list is saved.
+- A list of the workspace, that was changed with version 2.3.0 or earlier, also contains former words and spellings of the
+  default list, e.g. `*BYREF` or `Nomain`: they are shown as added or changed. **Use Default List** removes them.
+- After a downgrade to version 2.4 or earlier the workspace uses the default lists of that version. A preference file
+  (`.epf`) of version 2.4 or earlier changes the lists of the workspace only, until they are saved with this version. Use
+  **Export...** and **Import...** of the page to share the word lists.
 - The list **Special Words** is used for the declarations and, if enabled, for the calculations. A special word, that is added
   to it, is formatted in the declarations, too.
 - IBM writes operation codes and built-in functions in upper case only. Their UpperCamelCase spelling, such as `SetLL` or
   `%SubDt`, is a choice of iRPGFormatter and can be changed in the lists.
 - The spelling of a list is used as it is with the keyword casing style UpperCamelCase only. The other styles change the
   casing of the words themselves.
-- Once you changed a list, new entries of a later version of iRPGFormatter are not added to it. **Restore Defaults** brings
-  them in, but resets all settings and lists of the page. The lists of a project get new entries, see
-  [Project Specific Settings](#project-specific-settings).
 
 ### Import / Export
 
@@ -277,9 +298,14 @@ the same way. Right-click the project in the **Project Explorer**, select **Prop
   and **iRPGFormatter** only. If the workspace or an imported profile uses the IBM formatter, iRPGFormatter formats the
   calculations of the project; a message tells so.
 - The project stores only the changes of the [word lists](#word-lists), so that it gets the new entries of a later
-  version of iRPGFormatter. **Use Default List** removes the changes of a list. When the project takes over a list of
-  the workspace or of a profile, it gets the changed and the additional words. An entry of the default list, that is
-  missing there, stays as it is in the project, because the list of an earlier version does not contain the new entries.
+  version of iRPGFormatter. **Use Default List** removes the changes of a list. When the project takes over the lists of
+  the workspace, it gets their changes. A profile replaces the changed and the added words; an entry of the default list,
+  that is missing in a profile, keeps its spelling, because the list of an earlier version does not contain the new
+  entries.
+- Use the same version of iRPGFormatter in the team. Each version saves the changes of the lists against its own default
+  lists: a change, that equals the default spelling of the running version, is removed, and versions 2.3 and 2.4 still
+  remove words, that later versions format. Colleagues with different versions may therefore format the same source
+  differently.
 - A project, whose settings were created with version 2.2.0, has no IBM settings. Its sources are not formatted, until you
   open the page and save it: the missing settings are shown with the values of RDi. The same applies to an invalid value,
   e.g. after a merge of the file. An invalid setting of iRPGFormatter itself is shown with its default value,

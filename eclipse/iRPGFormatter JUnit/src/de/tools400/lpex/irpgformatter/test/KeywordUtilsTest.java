@@ -172,29 +172,6 @@ public class KeywordUtilsTest {
         assertTrue(map.isEmpty());
     }
 
-    // --- dataTypesToString ---
-
-    @Test
-    public void dataTypesToString_formatsCorrectly() {
-        Map<String, String> dataTypes = new LinkedHashMap<>();
-        dataTypes.put("CHAR", "Char");
-        dataTypes.put("VARCHAR", "VarChar");
-        String result = KeywordUtils.dataTypesToString(dataTypes);
-        assertNotNull(result);
-        assertTrue(result.contains("CHAR=Char"));
-    }
-
-    // --- declarationTypesToString ---
-
-    @Test
-    public void declarationTypesToString_formatsCorrectly() {
-        Map<String, String> declTypes = new LinkedHashMap<>();
-        declTypes.put("DCL-DS", "Dcl-Ds");
-        String result = KeywordUtils.declarationTypesToString(declTypes);
-        assertNotNull(result);
-        assertTrue(result.contains("DCL-DS=Dcl-Ds"));
-    }
-
     // --- mapToEntries ---
 
     @Test
